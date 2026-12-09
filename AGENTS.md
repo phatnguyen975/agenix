@@ -5,7 +5,7 @@
 These instructions govern building and maintaining Agenix. Consuming projects receive their own instructions from the workflow templates.
 
 - The approved proposal owns product scope, workflow behavior, artifact contracts and human authority. [Scope and Design Principles](docs/agenix-proposal.md#1-scope-and-design-principles)
-- The approved plan owns component selection, resource ownership and the order of implementation. Follow its six implementation phases. They describe work within the proposal's implementation stage. A checklist records work and progress. The human's current request authorizes the task. [V1 Implementation Sequence](docs/agenix-plan.md#4-v1-implementation-sequence)
+- The approved implementation plan records the v1 component choices, resource ownership and implementation sequence. [V1 Implementation Sequence](docs/agenix-plan.md#4-v1-implementation-sequence)
 - If a requested change affects an approved decision, identify the impact and update the owning baseline explicitly. Pause dependent work when a material decision remains unresolved.
 - Discuss work with the human in Vietnamese. Write repository instructions and documentation in English. Generated documentation follows the consuming project's approved `docs-language`.
 
@@ -17,6 +17,12 @@ These instructions govern building and maintaining Agenix. Consuming projects re
 4. Review the result, verify applicable checks and record progress in the owning plan task.
 
 Run maintainer work directly. Implement consuming-project markers and gates as product behavior and apply them when a user invokes a workflow in a consuming project. Treat `agx-*` invocations as host skill input.
+
+## Capability Optimization
+
+- Start with the [Capability Optimization Plan](CAPABILITY-OPTIMIZATION-PLAN.md). It owns the scope, authoring criteria, per-skill verification, execution order and progress for the 21 Agenix-authored Capability skills.
+- After the maintainer approves the plan and authorizes execution, resume from its progress table and work on one skill at a time. Keep the skill and its required resources usable on their own. Exclude imported skills and `agx-*` changes from this effort.
+- Record the actual checks and remaining limitations in the plan. Complete the authorized commit and push for the current skill before starting another. Follow the plan's publication procedure and the maintainer's Git authorization.
 
 ## Repository Scope
 

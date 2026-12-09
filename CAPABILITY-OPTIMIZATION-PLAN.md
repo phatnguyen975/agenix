@@ -1,0 +1,75 @@
+# Capability Optimization Plan
+
+**Status:** Approved.
+
+## Goal and Scope
+
+- Review and optimize the 21 Agenix-authored Capability skills listed in [Progress](#progress). Each skill directory must work when installed on its own on a compatible skill host.
+- Cover each skill's `SKILL.md` and its own supporting resources and metadata. Update its entry in [the skill catalog](skills/README.md) when its documented purpose or applicability changes.
+- Exclude imported skills, `agx-*` workflow changes, plugin-wide runtime changes and release work. Keep the plugin at `1.0.0`.
+- This plan proposes a dedicated Capability review beyond the composition-blocker work recorded in the [v1 implementation plan](docs/agenix-plan.md#phase-2---capability-preparation). The [proposal's standalone contract](docs/agenix-proposal.md#skill-contract) remains the design baseline.
+
+## Acceptance Criteria
+
+### Standalone and Portable
+
+- The skill can complete its core task from its own directory plus inputs and prerequisites declared to the caller. It requires no other skill, full Agenix installation, `agx-*` workflow, Agenix path, marker, tracker or gate.
+- Keep the method independent of project conventions, programming languages and frameworks. Use technology-specific examples only where they clarify the method. Declare inherent prerequisites such as Git for `autonomous-git-workflow` and an available CodeGraph index for `codegraph-intelligence`.
+- Keep skill-owned references, scripts and templates local to the skill directory. Take project paths, output formats and constraints from the caller or project context. Check inbound links before moving or changing an exposed resource. Preserve compatibility where possible and record any needed caller change for separate work.
+
+### Accurate and Actionable
+
+- Verify material claims, commands, tool behavior and version-sensitive examples against authoritative sources. Prefer official documentation, primary specifications, or the relevant implementation and its tests. Cite the narrowest useful source where it supports a decision or helps validate a claim.
+- State the applicability and limits of a practice. Remove unsupported claims, fabricated examples presented as evidence, and defaults that depend on unconfirmed project choices. Identify illustrative examples as examples.
+- Keep clear instructions for prerequisites, safety boundaries, essential checks and observable outputs. Let the agent choose techniques, tools and sequencing where the outcome permits. Preserve substantive checks and established behavior unless the evidence supports a correction within scope.
+
+### Concise and Consistent
+
+- Use a consistent order in `SKILL.md` where applicable: **Purpose and Scope**, **Inputs**, **Workflow**, **Outputs**, and **Verification**. Include applicability and exclusions in **Purpose and Scope**. Add sections only when the skill needs them.
+- Write a focused frontmatter description that distinguishes when to use the skill. Keep the common task path in `SKILL.md`. Load detailed guidance from a local reference only when the task calls for it. Give each instruction one owner within the skill.
+- Prefer direct wording, short bullets for discrete points and numbered lists when order matters. Use paragraphs when prose aids understanding and limit each paragraph to four sentences. Use tables for comparisons or structured lookups.
+- Use title case for headings, subheadings and table column headers. Capitalize principal words and keep articles, coordinating conjunctions and short prepositions lowercase unless they begin or end the title. Preserve literal identifiers and official product names.
+- Compare the before and after instructions for duplication, default reading load and clarity. Use word count or a token estimate when it helps explain a material change. Keep examples and details that support correct decisions.
+
+## Execution and Publication
+
+1. **Select one skill.** After plan approval, read `AGENTS.md`, this plan and the selected skill's local resources. Check the working tree and prior publication. Resume any unfinished skill before selecting another. Otherwise select the first pending row. The listed order is an execution convention. Skills have no implementation dependencies on one another.
+2. **Review and revise.** Check the row's focus and the common acceptance criteria. Inspect callers and sibling skill descriptions as needed to verify interfaces and clarify boundaries. Limit edits to the selected skill and applicable records. Record a verified no-change outcome when the existing skill already meets the criteria.
+3. **Verify.** Review the intended diff and check Markdown, UTF-8, frontmatter, local links and relevant inbound links. Inspect a standalone copy or equivalent isolated view for cross-skill and plugin dependencies. Walk through a representative task and one relevant boundary case using only the skill and its declared inputs. Label walkthroughs as such. Run affected executable helpers with safe inputs when applicable and record what actually ran.
+4. **Record progress and publish.** Add a short receipt for the selected skill, then commit the verified changes and plan update together under the maintainer's Git authorization. Push to the authorized remote and branch, and confirm the published revision. If publication fails or authority is missing, keep the work pending publication and resolve or report the blocker before starting another skill. Never broaden scope to resolve a publication issue.
+
+Execution and publication follow the maintainer's authorization for the selected skill. Confirm the permitted publication destination as part of that authorization.
+
+## Progress
+
+- The table is the progress record. Each row links to its skill and identifies the main review focus. The common acceptance criteria and verification procedure apply to every row.
+- Use `Pending`, `In Progress`, `Blocked`, or `Complete`. A row marked `Complete` is final only when the commit containing that update is confirmed on the authorized remote. An unpublished completion update must be reconciled before another skill starts.
+- Add one bullet under [Verification Receipts](#verification-receipts) for the current skill. Record the outcome, checks and results, material source references, remaining limitations or blockers, and the next action when unfinished. Use the commit that contains the receipt as the publication reference through Git history.
+
+| #   | Capability                                                                           | Review Focus                                                                             | Status  |
+| --- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------- |
+| 1   | [context-priming](skills/context-priming/SKILL.md)                                   | Select enough context and reconcile sources, scope and unresolved facts.                 | Pending |
+| 2   | [grilling](skills/grilling/SKILL.md)                                                 | Resolve consequential decisions and stop once dependent work is unblocked.               | Pending |
+| 3   | [ideation](skills/ideation/SKILL.md)                                                 | Explore meaningful options and document the basis for a direction.                       | Pending |
+| 4   | [prd-writing](skills/prd-writing/SKILL.md)                                           | Connect product outcomes, user journeys, requirements and success measures.              | Pending |
+| 5   | [domain-modeling](skills/domain-modeling/SKILL.md)                                   | Define business language, boundaries and invariants independently of implementation.     | Pending |
+| 6   | [evolutionary-architecture-design](skills/evolutionary-architecture-design/SKILL.md) | Connect drivers, trade-offs, incremental change and fitness functions.                   | Pending |
+| 7   | [codebase-design](skills/codebase-design/SKILL.md)                                   | Define source boundaries, ownership, dependencies and structural checks.                 | Pending |
+| 8   | [database-design](skills/database-design/SKILL.md)                                   | Derive data models, integrity rules and access patterns from requirements.               | Pending |
+| 9   | [spec-writing](skills/spec-writing/SKILL.md)                                         | Define feature behavior, states and verifiable acceptance scenarios.                     | Pending |
+| 10  | [api-contract-design](skills/api-contract-design/SKILL.md)                           | Define consumer-visible interactions and check compatibility across supported protocols. | Pending |
+| 11  | [data-impact-analysis](skills/data-impact-analysis/SKILL.md)                         | Trace persistence changes, affected consumers, migration risks and verification needs.   | Pending |
+| 12  | [test-strategy-design](skills/test-strategy-design/SKILL.md)                         | Match risks with checks, environments, run conditions and evidence.                      | Pending |
+| 13  | [work-breakdown-planning](skills/work-breakdown-planning/SKILL.md)                   | Define verifiable work, hard dependencies and execution order.                           | Pending |
+| 14  | [incremental-implementation](skills/incremental-implementation/SKILL.md)             | Execute verifiable increments and report partial work accurately.                        | Pending |
+| 15  | [tdd](skills/tdd/SKILL.md)                                                           | Derive behavior checks and preserve the Red–Green–Refactor feedback loop.                | Pending |
+| 16  | [systematic-debugging](skills/systematic-debugging/SKILL.md)                         | Isolate the cause of a failure and verify the authorized fix.                            | Pending |
+| 17  | [code-simplification](skills/code-simplification/SKILL.md)                           | Improve readability while preserving observable behavior.                                | Pending |
+| 18  | [codegraph-intelligence](skills/codegraph-intelligence/SKILL.md)                     | Declare tool and index prerequisites and verify graph findings against source.           | Pending |
+| 19  | [code-review](skills/code-review/SKILL.md)                                           | Review a bounded change and tie findings to evidence, impact and scope.                  | Pending |
+| 20  | [autonomous-git-workflow](skills/autonomous-git-workflow/SKILL.md)                   | Preserve ownership, authorization, repository state and verified publication.            | Pending |
+| 21  | [handoff](skills/handoff/SKILL.md)                                                   | Preserve decisions, evidence, incomplete work and the next safe action across sessions.  | Pending |
+
+## Verification Receipts
+
+Receipts are recorded as each skill is reviewed.
