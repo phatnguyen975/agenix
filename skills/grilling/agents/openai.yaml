@@ -1,4 +1,4 @@
 interface:
   display_name: "Grilling"
-  short_description: "Resolve an idea's ambiguities through an interview"
-  default_prompt: "Use $grilling to resolve the consequential open choices in this subject, reusing decisions already confirmed."
+  short_description: "Clarify intent and resolve choices through an interview"
+  default_prompt: "Use $grilling to interview me about this idea or plan, clarify ambiguities, and help me resolve the choices that matter."
