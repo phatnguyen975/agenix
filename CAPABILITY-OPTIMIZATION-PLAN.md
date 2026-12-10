@@ -46,30 +46,30 @@ Execution and publication follow the maintainer's authorization for the selected
 - Use `Pending`, `In Progress`, `Blocked`, or `Complete`. A row marked `Complete` is final only when the commit containing that update is confirmed on the authorized remote. An unpublished completion update must be reconciled before another skill starts.
 - Add one bullet under [Verification Receipts](#verification-receipts) for the current skill. Record the outcome, checks and results, material source references, remaining limitations or blockers, and the next action when unfinished. Use the commit that contains the receipt as the publication reference through Git history.
 
-| #   | Capability                                                                           | Review Focus                                                                             | Status  |
-| --- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------- |
-| 1   | [context-priming](skills/context-priming/SKILL.md)                                   | Select enough context and reconcile sources, scope and unresolved facts.                 | Pending |
-| 2   | [grilling](skills/grilling/SKILL.md)                                                 | Resolve consequential decisions and stop once dependent work is unblocked.               | Pending |
-| 3   | [ideation](skills/ideation/SKILL.md)                                                 | Explore meaningful options and document the basis for a direction.                       | Pending |
-| 4   | [prd-writing](skills/prd-writing/SKILL.md)                                           | Connect product outcomes, user journeys, requirements and success measures.              | Pending |
-| 5   | [domain-modeling](skills/domain-modeling/SKILL.md)                                   | Define business language, boundaries and invariants independently of implementation.     | Pending |
-| 6   | [evolutionary-architecture-design](skills/evolutionary-architecture-design/SKILL.md) | Connect drivers, trade-offs, incremental change and fitness functions.                   | Pending |
-| 7   | [codebase-design](skills/codebase-design/SKILL.md)                                   | Define source boundaries, ownership, dependencies and structural checks.                 | Pending |
-| 8   | [database-design](skills/database-design/SKILL.md)                                   | Derive data models, integrity rules and access patterns from requirements.               | Pending |
-| 9   | [spec-writing](skills/spec-writing/SKILL.md)                                         | Define feature behavior, states and verifiable acceptance scenarios.                     | Pending |
-| 10  | [api-contract-design](skills/api-contract-design/SKILL.md)                           | Define consumer-visible interactions and check compatibility across supported protocols. | Pending |
-| 11  | [data-impact-analysis](skills/data-impact-analysis/SKILL.md)                         | Trace persistence changes, affected consumers, migration risks and verification needs.   | Pending |
-| 12  | [test-strategy-design](skills/test-strategy-design/SKILL.md)                         | Match risks with checks, environments, run conditions and evidence.                      | Pending |
-| 13  | [work-breakdown-planning](skills/work-breakdown-planning/SKILL.md)                   | Define verifiable work, hard dependencies and execution order.                           | Pending |
-| 14  | [incremental-implementation](skills/incremental-implementation/SKILL.md)             | Execute verifiable increments and report partial work accurately.                        | Pending |
-| 15  | [tdd](skills/tdd/SKILL.md)                                                           | Derive behavior checks and preserve the Red–Green–Refactor feedback loop.                | Pending |
-| 16  | [systematic-debugging](skills/systematic-debugging/SKILL.md)                         | Isolate the cause of a failure and verify the authorized fix.                            | Pending |
-| 17  | [code-simplification](skills/code-simplification/SKILL.md)                           | Improve readability while preserving observable behavior.                                | Pending |
-| 18  | [codegraph-intelligence](skills/codegraph-intelligence/SKILL.md)                     | Declare tool and index prerequisites and verify graph findings against source.           | Pending |
-| 19  | [code-review](skills/code-review/SKILL.md)                                           | Review a bounded change and tie findings to evidence, impact and scope.                  | Pending |
-| 20  | [autonomous-git-workflow](skills/autonomous-git-workflow/SKILL.md)                   | Preserve ownership, authorization, repository state and verified publication.            | Pending |
-| 21  | [handoff](skills/handoff/SKILL.md)                                                   | Preserve decisions, evidence, incomplete work and the next safe action across sessions.  | Pending |
+| #   | Capability                                                                           | Review Focus                                                                             | Status   |
+| --- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | -------- |
+| 1   | [context-priming](skills/context-priming/SKILL.md)                                   | Select enough context and reconcile sources, scope and unresolved facts.                 | Complete |
+| 2   | [grilling](skills/grilling/SKILL.md)                                                 | Resolve consequential decisions and stop once dependent work is unblocked.               | Pending  |
+| 3   | [ideation](skills/ideation/SKILL.md)                                                 | Explore meaningful options and document the basis for a direction.                       | Pending  |
+| 4   | [prd-writing](skills/prd-writing/SKILL.md)                                           | Connect product outcomes, user journeys, requirements and success measures.              | Pending  |
+| 5   | [domain-modeling](skills/domain-modeling/SKILL.md)                                   | Define business language, boundaries and invariants independently of implementation.     | Pending  |
+| 6   | [evolutionary-architecture-design](skills/evolutionary-architecture-design/SKILL.md) | Connect drivers, trade-offs, incremental change and fitness functions.                   | Pending  |
+| 7   | [codebase-design](skills/codebase-design/SKILL.md)                                   | Define source boundaries, ownership, dependencies and structural checks.                 | Pending  |
+| 8   | [database-design](skills/database-design/SKILL.md)                                   | Derive data models, integrity rules and access patterns from requirements.               | Pending  |
+| 9   | [spec-writing](skills/spec-writing/SKILL.md)                                         | Define feature behavior, states and verifiable acceptance scenarios.                     | Pending  |
+| 10  | [api-contract-design](skills/api-contract-design/SKILL.md)                           | Define consumer-visible interactions and check compatibility across supported protocols. | Pending  |
+| 11  | [data-impact-analysis](skills/data-impact-analysis/SKILL.md)                         | Trace persistence changes, affected consumers, migration risks and verification needs.   | Pending  |
+| 12  | [test-strategy-design](skills/test-strategy-design/SKILL.md)                         | Match risks with checks, environments, run conditions and evidence.                      | Pending  |
+| 13  | [work-breakdown-planning](skills/work-breakdown-planning/SKILL.md)                   | Define verifiable work, hard dependencies and execution order.                           | Pending  |
+| 14  | [incremental-implementation](skills/incremental-implementation/SKILL.md)             | Execute verifiable increments and report partial work accurately.                        | Pending  |
+| 15  | [tdd](skills/tdd/SKILL.md)                                                           | Derive behavior checks and preserve the Red–Green–Refactor feedback loop.                | Pending  |
+| 16  | [systematic-debugging](skills/systematic-debugging/SKILL.md)                         | Isolate the cause of a failure and verify the authorized fix.                            | Pending  |
+| 17  | [code-simplification](skills/code-simplification/SKILL.md)                           | Improve readability while preserving observable behavior.                                | Pending  |
+| 18  | [codegraph-intelligence](skills/codegraph-intelligence/SKILL.md)                     | Declare tool and index prerequisites and verify graph findings against source.           | Pending  |
+| 19  | [code-review](skills/code-review/SKILL.md)                                           | Review a bounded change and tie findings to evidence, impact and scope.                  | Pending  |
+| 20  | [autonomous-git-workflow](skills/autonomous-git-workflow/SKILL.md)                   | Preserve ownership, authorization, repository state and verified publication.            | Pending  |
+| 21  | [handoff](skills/handoff/SKILL.md)                                                   | Preserve decisions, evidence, incomplete work and the next safe action across sessions.  | Pending  |
 
 ## Verification Receipts
 
-Receipts are recorded as each skill is reviewed.
+- **`context-priming`** reduced `SKILL.md` from 1,403 to 626 whitespace-delimited words and aligned the Codex invocation prompt. Checked the [standalone contract](docs/agenix-proposal.md#skill-contract) and [workflow binding](docs/agenix-plan.md#2-workflow-composition). The skill-creator validator, UTF-8 and YAML checks, Markdown structure and inbound links, and `git diff --check` passed. Inspection of the skill directory in isolation found no required external resources. In a manual walkthrough of an unfamiliar area, the applicable instructions, owning requirement, and affected source supported the next authorized action, so retrieval stopped. In a manual resume walkthrough, an old test result remained historical and an inaccessible contract blocked only the decision that needed it. These were walkthroughs of the instructions. The maintainer approved the changes.
