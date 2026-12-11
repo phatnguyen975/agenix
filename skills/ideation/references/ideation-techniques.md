@@ -1,103 +1,71 @@
 # Ideation Techniques
 
-Use during Explore to frame needs or generate alternatives, and during Compare to discover assumptions. Two tiers: core lenses (quick, single-question prompts for generating variations) and extended frameworks (deeper, multi-step methods). Pick what fits what's actually uncertain about the idea — running everything on every idea produces forced, shallow variations rather than real ones.
+Choose a quick lens to generate a different option. Use a framework for more structured framing, generation, or failure analysis. Treat hypothetical changes to audience or constraints as exploration. Verify expert insights before using them as evidence.
 
 ## Core Lenses
 
-Use hypothetical lenses to explore possibilities, then bring alternatives back to real constraints. Audience shifts and relaxed constraints are proposals, not permission to change approved scope. Expert-lens insights require evidence or must remain hypotheses.
+| Lens               | Prompt                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Inversion          | What if we did the opposite? Which assumption would that expose?                                                         |
+| Constraint Removal | What would we try if time, budget, or the current technology were flexible? Which limitation actually drives the design? |
+| Audience Shift     | What would change for a different audience? Which parts depend on the people we intend to serve?                         |
+| Combination        | What mechanism from an adjacent idea could solve a distinct part of this problem?                                        |
+| Simplification     | What would still deliver the core benefit with fewer steps, parts, or rules?                                             |
+| Scale              | What would break or become possible at a much larger or smaller scale?                                                   |
+| Expert Lens        | What would an experienced practitioner check first? What evidence could confirm it?                                      |
 
-- **Inversion** — _"What if we did the opposite?"_ — Flips the default assumption to reveal what's actually load-bearing in it.
-- **Constraint removal** — _"What if budget, time, or tech weren't factors?"_ — Separates what's actually wanted from what's just been accepted as a given.
-- **Audience shift** — _"What if this were for a completely different user?"_ — Tests whether the idea is genuinely tied to this audience, or just the first one considered.
-- **Combination** — _"What if we merged this with an adjacent idea?"_ — Looks for a stronger idea sitting at the intersection of two weaker ones.
-- **Simplification** — _"What's the version that's 10x simpler?"_ — Strips the idea down to find what's actually essential versus merely assumed necessary.
-- **Scale** — _"What would this look like at massive scale?"_ — Surfaces constraints and opportunities invisible at the scale currently being imagined.
-- **Expert lens** — _"What would a domain expert find obvious that an outsider wouldn't?"_ — Surfaces non-obvious context a first-pass framing is likely to miss.
-
-## Extended Frameworks
-
-Use these selectively, not as a checklist — the goal is unlocking thinking, not working through every method.
+## Frameworks
 
 ### SCAMPER
 
-Seven operations for transforming an existing idea:
+Use these prompts to vary an existing idea, product, or process. Select the operations that could change the outcome. [Creative Education Foundation](https://www.creativeeducationfoundation.org/wp-content/uploads/2015/06/EFC-Level-2-Final-electronic.pdf#page=62)
 
-- **Substitute:** What component, material, or process could you swap out? What if you replaced the core technology? The target audience? The business model?
-- **Combine:** What if you merged this with another product, service, or idea? What two things that don't usually go together would create something new?
-- **Adapt:** What else is like this? What ideas from other industries, domains, or time periods could you borrow? What parallel exists in nature?
-- **Modify (Magnify/Minimize):** What if you made it 10x bigger? 10x smaller? What if you exaggerated one feature? What if you stripped it to the absolute minimum?
-- **Put to other uses:** Who else could use this? What other problems could it solve? What happens if you use it in a completely different context?
-- **Eliminate:** What happens if you remove a feature entirely? What's the version with zero configuration? What would it look like with half the steps?
-- **Reverse/Rearrange:** What if you did the steps in the opposite order? What if the user did the work instead of the system (or vice versa)? What if you reversed the value chain?
-
-**Best for:** Improving or reimagining something that already exists. Less useful for a genuinely greenfield idea.
+- **Substitute.** What could replace a step, component, role, or technology?
+- **Combine.** Which activities, features, or services could work together?
+- **Adapt.** Which pattern from another setting would work here with changes?
+- **Modify (Magnify or Minimize).** What happens if we enlarge, shrink, or emphasize one aspect?
+- **Put to Other Uses.** Who else could use this, or where would it solve another problem?
+- **Eliminate.** What could we remove and still deliver the core outcome?
+- **Reverse or Rearrange.** What if we changed the order, switched roles, or reversed the flow?
 
 ### How Might We (HMW)
 
-Use a question to express an opportunity when it helps open the solution space:
+When the framing assumes a solution, ask how we might help the affected people make progress in their situation. Ground the question in evidence and make it specific enough to guide exploration while allowing several mechanisms. Try a second framing if changing the emphasis could reveal different options. [IDEO.org Design Kit](https://www.designkit.org/methods/how-might-we.html)
 
-- Narrow enough to be actionable, broad enough to allow creative solutions, and grounded in an actual need or relevant constraint.
-- Too broad ("How might we make users happy?"), too narrow ("...add a button to settings"), and solution-embedded ("...build a chatbot") all defeat the point.
-- Worth generating more than one HMW framing of the same problem — different framings unlock different solutions.
-
-**Best for:** Reframing stuck thinking, when someone is anchored on a particular solution.
+For example, replace “How might we add a chatbot?” with “How might we help first-time applicants resolve common form questions before submission?”
 
 ### First Principles Thinking
 
-1. What's actually true — not assumed, not just conventional?
-2. Identify assumptions that materially affect the problem or candidate solutions.
-3. For each, is this a hard constraint, or just how it's usually done?
-4. Explore alternatives from the supported facts, keeping uncertain premises explicit. Legal, safety and permission constraints cannot be discarded merely because they are inconvenient.
+Use when every option inherits the same convention.
 
-**Best for:** Breaking out of incremental thinking, when every variation feels like a small tweak on the status quo.
+1. What facts and requirements can we support?
+2. Which assumptions or conventions have we carried forward?
+3. What would we design from the supported facts? What would we need to confirm for that design to work?
+
+Carry forward binding legal, safety, and permission constraints.
 
 ### Jobs to Be Done (JTBD)
 
-Explore the progress behind the request while respecting stated constraints:
+Use when the requested solution obscures the progress people seek. Ask what they did in a specific situation and what influenced the choice. Use reports or observations to support interpretations. [Christensen Institute](https://www.christenseninstitute.org/theory/jobs-to-be-done/)
 
-- **Functional job:** What task are they trying to complete?
-- **Emotional job:** How do they want to feel?
-- **Social job:** How do they want to be perceived?
+- **Functional.** What were they trying to accomplish?
+- **Emotional.** How did they want to feel in that situation?
+- **Social.** How did they want to be perceived by others?
 
-**Useful framing:** "When I [situation], I want to [progress], so I can [expected outcome]." This job-story wording is a prompt, not a required JTBD standard or evidence that the need is validated.
-
-**Key insight:** Examine the progress people seek in their circumstances, including current workarounds outside the same product category. Functional, emotional and social dimensions are questions to investigate, not motives to invent for the user.
-
-**Best for:** Exploring the underlying need before generating solutions; confirm interpretations against user evidence.
+An optional job-story prompt is “When I [situation], I want to [make progress], so I can [reach the outcome].”
 
 ### Constraint-Based Ideation
 
-Deliberately impose constraints to force creative solutions:
+Use when the option space is too broad. Add a hypothetical limit and ask which part of the idea delivers the most value under it. Try a short timebox, one core feature, an unavailable technology, a small budget, a first-time user, or a different scale. Recheck the resulting options against actual constraints.
 
-- **Time constraint:** "What if you only had 1 day to build this?"
-- **Feature constraint:** "What if it could only have one feature?"
-- **Tech constraint:** "What if you couldn't use [the obvious technology]?"
-- **Cost constraint:** "What if it had to be free forever?"
-- **Audience constraint:** "What if your user had never used a computer before?"
-- **Scale constraint:** "What if it needed to work for 1 billion users? What about just 10?"
+### Pre-Mortem
 
-**Best for:** Cutting through complexity when an idea has grown too large or too vague.
+Use during comparison when a promising direction needs a risk check. [Gary Klein, Performing a Project Premortem](https://hbr.org/2007/09/performing-a-project-premortem)
 
-### Pre-mortem
-
-Imagine the idea has already failed. Work backwards:
-
-1. Imagine the idea failed at a relevant future checkpoint. What might have gone wrong?
-2. Identify plausible failure reasons relevant to the idea — technical, adoption, operational, team or timing.
-3. For each failure mode: Is this preventable? Is this a signal the idea needs to change?
-4. Prioritize by consequence and uncertainty. Identify prevention or validation steps, and ask who has authority to accept residual risk. Imagined failure reasons are hypotheses, not observed causes.
-
-**Best for:** Convergent evaluation — stress-testing an idea that feels good but hasn't been pressure-tested yet.
+1. Imagine that the direction failed at a relevant checkpoint. What might have gone wrong in adoption, technology, operations, team capacity, or timing?
+2. Treat possible causes as hypotheses. Which would have the greatest consequence if true? Which remain uncertain?
+3. What could prevent or test the most consequential failures? Who can accept the remaining risk?
 
 ### Analogous Inspiration
 
-Look at how other domains solved similar problems:
-
-- What industry has already solved a version of this problem?
-- What would this look like if [specific company/product] built it?
-- What natural system works this way?
-- What historical precedent exists?
-
-The key is finding _structural_ similarities, not surface-level ones. "Uber for X" is surface-level. "A two-sided marketplace that solves a trust problem between strangers" is structural.
-
-**Best for:** Divergent exploration, generating variations that feel genuinely different from the obvious approach.
+Use when options repeat the conventions of the current domain. Ask where else people solve the same underlying problem, such as coordinating a handoff or building trust between strangers. Identify the mechanism that transfers and the conditions that make it work. Look across industries, products, nature, or historical examples. [IDEO.org Design Kit](https://www.designkit.org/methods/analogous-inspiration.html)
