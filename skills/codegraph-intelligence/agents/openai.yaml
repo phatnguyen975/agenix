@@ -1,4 +1,4 @@
 interface:
   display_name: "CodeGraph Intelligence"
-  short_description: "Trace code structure and impact with CodeGraph"
-  default_prompt: "Use $codegraph-intelligence to trace the relevant symbols, callers, and change impact."
+  short_description: "Investigate code structure with CodeGraph CLI"
+  default_prompt: "Use $codegraph-intelligence to investigate my codebase question and summarize source-backed findings."
