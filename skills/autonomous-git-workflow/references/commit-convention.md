@@ -1,6 +1,6 @@
 # Commit Convention
 
-A project's own commit convention (lint config, contributing docs, consistent `git log` pattern) takes precedence over the defaults below. The [Conventional Commits specification](https://www.conventionalcommits.org/en/v1.0.0/#specification) defines the message structure; the length and style guidelines here are defaults, not requirements of that specification.
+Use the project's commit convention from its instructions, lint configuration or established history. The defaults here use the [Conventional Commits 1.0.0 specification](https://www.conventionalcommits.org/en/v1.0.0/#specification). Letter case, imperative wording, line length and the type choices beyond the specification are local style defaults.
 
 ## 1. Format
 
@@ -11,6 +11,8 @@ A project's own commit convention (lint config, contributing docs, consistent `g
 
 [footer(s)]
 ```
+
+Use the body for rationale, behavior changes or details the caller requires. Add applicable references, breaking-change notes and contributor trailers as footers. For the default convention, see [Types](#2-types), [Format Rules](#3-format-rules) and [Examples](#4-examples).
 
 ## 2. Types
 
@@ -42,14 +44,12 @@ These are Conventional Commit defaults, not universal versioning rules. The SemV
 | Body            | Separated from the header by one blank line; wrapped at 72 columns; explains **what** and **why**, with implementation details only when needed to assess the change                                            |
 | Footer          | Separated from the body by one blank line; trailer-like format (`Token: value` or `Token #value`); tokens use `-` instead of spaces, except the standard special tokens `BREAKING CHANGE` and `BREAKING-CHANGE` |
 | Breaking change | `!` before the colon and/or a `BREAKING CHANGE: <description>` footer (uppercase)                                                                                                                               |
-| Issue reference | `Refs: #123`; use the platform's closing keyword only when the commit fully resolves the issue                                                                                                                  |
+| Issue reference | `Refs: #123` where supported. Follow the [issue closure rules](branching-and-pr.md#create-or-update-a-pull-request).                                                                                            |
 | Language        | English unless the project uses another language                                                                                                                                                                |
 
-**Release-commit exception:** The release commit and its corresponding PR title `chore(release): <version>`, as defined in [release naming](release.md#5-tag-and-naming), are an intentional exception to the imperative-mood and lowercase-first-character guidelines above. In this format, `<version>` is a version literal rather than a prose description. Use this exception only for release-metadata commits and their corresponding PR titles; all other headers must follow the normal description rules.
+For release metadata, use the version literal in [Tag and Naming](release.md#5-tag-and-naming) as the description. For a revert, use the original header as shown below.
 
 ## 4. Examples
-
-**Good:**
 
 ```
 fix(session): reject expired tokens on refresh
@@ -71,57 +71,59 @@ BREAKING CHANGE: configuration files in the v1 format are no longer read.
 Convert them before upgrading.
 ```
 
-**Bad:**
-
-| Message                                    | Problem                                                  |
-| ------------------------------------------ | -------------------------------------------------------- |
-| `fix` / `update` / `wip` / `misc`          | No type/description pairing; says nothing                |
-| `feat: Added new feature.`                 | Past tense, capitalized, trailing period, no information |
-| `Fix: login bug`                           | Type not lowercase; description vague                    |
-| `feat: add search, fix login, update docs` | Three changes in one commit                              |
-
 ## 5. Revert Format
 
 ```
 revert: <header of the reverted commit>
 
-Refs: <sha>[, <sha>]
+<why the inverse is needed and what it changes>
+
+Refs: <reverted commit ID(s)>
 ```
+
+Use the relevant original header or shorten it if needed to make the revert easy to identify. Include applicable attribution and other required footers.
 
 ## 6. Atomic Commit Rules
 
 - One logical change per commit. Separate unrelated intents; a shared logical change can include implementation, tests and necessary documentation.
 - Keep unrelated refactoring, formatting, features, fixes and dependency updates separate. Do not split a tightly coupled change merely because it touches several file types.
 - A bug fix and its regression test belong in the same commit.
-- Keep each commit independently buildable and testable where practical. Run the applicable project verification before committing; if a required check cannot run, report that limitation rather than claiming it passed.
-- Size: target about 100 changed lines; around 300 is usually reviewable. Above 300, assess whether the change can be split; above 1000, normally split unless the changes are tightly coupled or project policy differs.
-- Commit messages are written for developers. Changelog entries are written for consumers (see `release.md`).
+- Keep each commit independently buildable and testable where practical. Assess size by whether each logical change can be reviewed and verified independently. Apply project limits where defined.
 
 ## 7. Staging and Pre-Commit Checks
 
-1. Confirm commit authority/cadence, then inspect `git status`, `git diff` and `git diff --staged`. Identify existing staged work before changing the index.
-2. Stage **explicit paths**. Do not use `git add .`, `git add -A`, or `git commit -a` unless every changed file has been matched to the intended change.
-3. Read `git diff --staged` and confirm the intended commit includes exactly the authorized change. Explicit add paths do not exclude unrelated entries already staged. If every change in selected paths is in scope, `git commit --only -m "<header>" -m "<body>" -- <paths>` can commit their working contents while preserving other staged entries; inspect the selected working diff, not just the index. For mixed hunks in the same file, use a reviewed selective patch/index operation that preserves excluded content, or resolve the specific ownership gap before committing. See Git's [commit options](https://git-scm.com/docs/git-commit#_options) for path-only semantics.
-4. Confirm the diff contains no secrets, credentials, private environment values, build output, or unintended large files. Placeholder-only templates such as `.env.example` may be committed when the project expects them and the diff contains no secrets.
-5. Run the project's verify commands (test, lint, typecheck, build) appropriate to the change. Verification must represent the proposed commit: unstaged or excluded changes can hide a missing dependency or fix. For a partial commit, inspect that distinction and use an isolated candidate checkout when necessary rather than treating tests on the combined dirty tree as proof. If no verify command can be found, do not invent one: state that verification was not possible.
-6. Verify the effective identity as described in [Identity and Attribution](#9-identity-and-attribution), then commit with hooks enabled. If a hook fails, inspect its effects, fix the cause, re-stage only intended content and reverify affected behavior before retrying. If a successful hook changes the candidate, inspect and verify the resulting change before publication; do not assume the earlier test result still applies.
-7. Read `git show --stat HEAD`, inspect the resulting commit and run `git status` to confirm exactly what was committed and that excluded staged/unstaged contents remain intact.
+1. Check commit authority and cadence. Inspect status, staged and unstaged diffs, and any active operation. Apply [Atomic Commit Rules](#6-atomic-commit-rules) and identify excluded changes before touching the index. For an in-progress merge, rebase, cherry-pick, or revert, use [Sync and Resolve Conflicts](workflows.md#w7-sync-and-resolve-conflicts).
+2. Choose how the commit will select its contents.
+   - **Entire index is in scope.** Stage the exact intended paths or confirm that every match is in scope before broad staging. For selected hunks, review a patch against the current index, run `git apply --cached --check -- "<patch>"`, then `git apply --cached -- "<patch>"`. Read the whole staged diff again before committing. An index-only patch leaves working files as they were.
+   - **Some staged paths are out of scope, but the selected paths are wholly in scope.** For paths known to Git, [`git commit --only -m "<header>" -m "<body>" -- <paths>`](https://git-scm.com/docs/git-commit#_options) records their working contents, including unstaged edits or deletions, and leaves other paths staged. Use the same pathspec handling for the diff, `--dry-run` and commit.
+     - **With an existing HEAD**, inspect `git diff HEAD -- <paths>`.
+     - **Before the first commit**, inspect both `git diff --staged -- <paths>` and `git diff -- <paths>` to account for the empty tree, index and working contents.
+   - **Out-of-scope staged entries cannot be excluded by whole path.** A selective patch adds to the current index. It cannot keep existing staged changes out of an ordinary commit. Use an authorized isolated candidate workflow that can preserve the original staged and unstaged contributions through integration, or pause the commit and report the exact overlap. Avoid resetting a mixed index to simplify staging.
+3. Inspect the complete candidate diff against its intended parent, or against an empty tree for the first commit. For an index-based first commit, `git diff --staged` shows all staged content even before HEAD exists. Apply [Repository Hygiene](#10-repository-hygiene) to secrets, private environment values, generated output and unintended large files.
+4. Run the applicable project checks on contents that represent the candidate. Excluded changes can mask a test failure, so use an isolated candidate when necessary. Report missing or unavailable checks.
+5. Check [Identity and Attribution](#9-identity-and-attribution) and run the authorized commit with required hooks and signing. If a hook fails, inspect its effects before fixing or retrying. If a hook changes the candidate, inspect the resulting diff and rerun affected checks before relying on earlier verification.
+6. Read back the resulting commit, parent, contents, identity and trailers. Compare excluded index and worktree changes to the starting state before any further action.
 
 ## 8. Amend and Fixup
 
 Only within commit/rewrite authority, after checking [Command Policy](command-policy.md#4-bounded-local-corrections):
 
-- **Current HEAD:** for an agent-authored commit in this session with reliable evidence it has never been published, `git commit --amend --no-edit` incorporates exactly the intended index; use a supplied message to correct the message. Preserve unrelated staged work first.
-- **Earlier unpublished commit:** use `git commit --fixup=<sha>` only with the intended correction staged. Autosquash with `git rebase -i --autosquash <base>` only when every rewritten commit is agent-authored in this session and confirmed unpublished, and the base is verified. For unattended execution set `GIT_SEQUENCE_EDITOR` to a known no-op using the active shell's syntax, scoped to this operation; do not change persistent editor settings.
+- **Current HEAD:** confirm it is agent-authored in this session and reliably unpublished. Use the inspection and verification steps in [Staging and Pre-Commit Checks](#7-staging-and-pre-commit-checks) to prepare an index containing only the intended amended contents, and verify the whole result against the original parent. Verify identity, then use `git commit --amend --no-edit` or provide the authorized replacement message. Read back the amended commit and confirm any unrelated changes are intact.
+- **Earlier unpublished commit**
+  - Confirm a verified base and rewrite authority for the range before creating a fixup for autosquash. Every rewritten commit must be agent-authored in this session and confirmed unpublished.
+  - Prepare and verify only the intended staged correction, then use `git commit --fixup=<sha>`. Before `git rebase -i --autosquash --no-autostash --no-update-refs <base>`, confirm a clean tracked checkout. For unattended execution, scope a verified nonblocking sequence editor to that operation.
+  - Apply the [Sync Rules](branching-and-pr.md#2-sync-rules) safeguards for rebase and verify the final range and trailers. Treat fixup commits as temporary corrections until the history is verified.
 - **Published, other-authored or uncertain:** add a new commit. Missing upstream configuration is not evidence that a commit is unpublished. Never amend/rebase a published commit or use force push to repair it.
 
 If ownership, publication status, the index or the rewrite range is uncertain, use an additive correction within authority rather than guessing.
 
 ## 9. Identity and Attribution
 
-When the human authorizes the agent to commit, use the human's intended Git identity as the commit author and add `Co-authored-by: <agent name> <agent email>` for the agent performing the commit. Use the attribution identity provided by the host or project; if it is unavailable or ambiguous, ask the human for it rather than inventing one. Add separate trailers for other contributors when applicable.
+For a new commit authored on the human's behalf, use their intended Git identity and add `Co-authored-by: <agent name> <agent email>`. Use the attribution supplied by the agent host or project. Ask for it if it is missing or ambiguous. Include other applicable contributor trailers.
 
-Before committing, inspect the effective author and committer with `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT` in the target worktree. If the intended human author is unclear or the effective author does not match, stop and ask the human to correct the configuration or environment. Do not set or override Git identity yourself. After committing, inspect the author, committer and trailers before publication; stop and report a mismatch. Do not rewrite published history. Never add `Signed-off-by` on the human's behalf.
+Before committing, inspect `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT` in the target worktree. A rebase or cherry-pick normally carries the source commit's author and uses the current committer. Preserve the source attribution on replay and verify the expected roles.
+
+If the identity expected from the local configuration is unclear or mismatched, ask the human to correct it. Keep the configured identity and inspect the resulting author, committer and trailers before publication. The human supplies any personal `Signed-off-by` certification.
 
 ## 10. Repository Hygiene
 

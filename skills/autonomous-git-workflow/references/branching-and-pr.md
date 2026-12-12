@@ -4,82 +4,99 @@
 
 Default to `<type>/<kebab-description>` or `<type>/<ticket-id>-<kebab-description>` using the project's commit types. Prefer a descriptive short name; retain the tracker ID's spelling. Release-metadata branches default to `chore/release-<version>`; optional maintenance lines use `release/<MAJOR>.<MINOR>` as described in [Release](release.md).
 
-Validate with `git check-ref-format --branch "<name>"`; this verifies Git syntax, not the project's naming policy. Lowercase descriptions are a style default, not a Git restriction. Never reuse an existing ref or checkout path without inspecting ownership and intent.
+Validate a literal branch name with `git check-ref-format --branch "<name>"` and check that the returned name equals the supplied name. Git can expand previous-checkout shorthand. Check project naming and ref ownership separately. See [Git Check-Ref-Format](https://git-scm.com/docs/git-check-ref-format).
 
 ## 2. Sync Rules
 
-Resolve the actual remote/trunk and refresh them when the action permits network/ref writes. On an owned branch:
+### Fetch the Incoming Revision
 
-| Branch-only Commits                                                  | Method                                                          |
-| -------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Agent-authored and confirmed never published, with rewrite authority | `git rebase origin/<trunk>` after preserving the starting state |
-| Published, other-authored or uncertain                               | `git merge --no-edit origin/<trunk>`; no history rewrite        |
+Identify the exact remote and branch, such as trunk or the remote counterpart of the topic branch. For an authorized [one-branch fetch](https://git-scm.com/docs/git-fetch#configured-remote-tracking-branches) that leaves tracking refs in place, use `git fetch --no-tags --no-prune --no-recurse-submodules --refmap= <remote> refs/heads/<branch>`. After a successful fetch, verify and record the incoming commit with `git rev-parse --verify "FETCH_HEAD^{commit}"` before another fetch can replace it. For a fetch-only request, report that commit and stop before integration.
 
-A missing upstream does not prove unpublished history. Preserve unrelated index/worktree changes before sync; if they prevent a safe operation, isolate or resolve ownership rather than automatically stashing them. Compare the actual base/candidate and incoming changes. Conflicts or integration changes need their relevant verification; material candidate drift may invalidate prior approval.
+### Select the Integration Method
 
-A local trunk can be fast-forwarded to its verified remote with `git merge --ff-only origin/<trunk>` in a clean, authorized checkout. This is not a remote PR merge or authority to push trunk. Do not switch another worker's checkout to do it.
+Use an owned checkout with a clean tracked worktree and index for integration. Inspect the starting tip, incoming changes, active operation and effective merge or rebase options. Compare untracked and ignored paths with paths the operation can write, including file and directory collisions.
+
+A divergent merge can overwrite ignored files even with `--no-overwrite-ignore` on some Git versions. If valuable data overlaps or its safety is uncertain, prepare the integration in an authorized isolated worktree on a distinct branch starting at the verified tip. Keep the original checkout and branch in place until the resulting change can be applied safely and within authority.
+
+Check ancestry with `git merge-base --is-ancestor <possible-ancestor> <other-commit>`. Exit 0 confirms ancestry and 1 means the first commit is not an ancestor. Investigate other errors, missing history or no shared base before choosing a path. See [Git Merge Base](https://git-scm.com/docs/git-merge-base).
+
+| Relationship or Condition                                                                                                                  | Action                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Incoming revision is an ancestor of HEAD                                                                                                   | Report that it is already integrated.                                                                                                                              |
+| HEAD is an ancestor of the incoming revision                                                                                               | Fast-forward with `git merge --ff-only --no-autostash --no-overwrite-ignore <incoming-sha>` if authorized.                                                         |
+| Diverged topic branch, integrating trunk, and all branch-only commits are agent-authored, confirmed unpublished and authorized for rewrite | Use `git rebase --no-autostash --no-update-refs <incoming-sha>` when consistent with project policy.                                                               |
+| Other diverged topic branch                                                                                                                | Under merge authority, use `git merge --no-ff --no-commit --no-autostash --no-overwrite-ignore <incoming-sha>` to verify the combined candidate before any commit. |
+| Diverged local trunk                                                                                                                       | Keep it in place and report the divergence.                                                                                                                        |
+
+A missing upstream does not prove unpublished history. If the installed Git lacks an option shown above, confirm equivalent [rebase](https://git-scm.com/docs/git-rebase#Documentation/git-rebase.txt---update-refs) or [merge](https://git-scm.com/docs/git-merge) behavior, including protection from configured autostash and rebase updates to other branches. For a rebase that includes merge commits, check whether flattening that history is within scope.
 
 ## 3. Branch Lifecycle
 
 Stages describe eligibility, not automatic execution. Resume an explicitly owned existing branch when appropriate rather than recreating it from trunk.
 
-| Stage             | Preconditions and Action                                                                                                                                                                   | Observable Result                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| Create / Resume   | Inspect ownership, base, operation state and working changes. For a new branch use `git switch --no-track -c <name> origin/<trunk>` or the worktree equivalent after an authorized refresh | Intended branch/worktree at the verified base; existing changes preserved               |
-| Develop           | Execute verified local increments using the caller's commit cadence                                                                                                                        | Checked candidate or authorized commits; no implied push                                |
-| Publish           | Exact candidate/ref and publication actions authorized; checks current                                                                                                                     | Push the explicit branch, then read remote head; create/update only the requested PR    |
-| Review            | Inspect actual feedback and candidate                                                                                                                                                      | Findings or approved feedback changes, new verification and authorized publication      |
-| Merge             | Section 6 authority and preconditions hold                                                                                                                                                 | Confirmed platform merge, or explicitly pending/blocked result                          |
-| Cleanup / Abandon | Confirmed merge or exact abandonment disposition, owned resources and authorized cleanup                                                                                                   | Only selected safe refs/worktrees removed, or preserved with an explicit pending action |
+| Stage             | Preconditions and Action                                                                                                                                                                                                                                                 | Observable Result                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Create / Resume   | Inspect ownership, base, operation state and working changes. For a new branch in the current checkout use `git checkout --no-track --no-overwrite-ignore --no-recurse-submodules -b <name> <base-sha>` or use the [worktree equivalent](worktrees.md#create-or-resume). | Intended branch/worktree at the verified base, with existing changes preserved          |
+| Develop           | Execute verified local increments using the caller's commit cadence                                                                                                                                                                                                      | Checked candidate or authorized commits; no implied push                                |
+| Publish           | Exact candidate/ref and publication actions authorized; checks current                                                                                                                                                                                                   | Push the explicit branch, then read remote head; create/update only the requested PR    |
+| Review            | Inspect actual feedback and candidate                                                                                                                                                                                                                                    | Findings or approved feedback changes, new verification and authorized publication      |
+| Merge             | [Exact Authorized Merge](#6-exact-authorized-merge) applies                                                                                                                                                                                                              | Confirmed merge, or explicitly pending/blocked result                                   |
+| Cleanup / Abandon | Confirmed merge or exact abandonment disposition, owned resources and authorized cleanup                                                                                                                                                                                 | Only selected safe refs/worktrees removed, or preserved with an explicit pending action |
 
-**Before deletion:** record the branch tip, verify actual merge mapping or abandonment, check unpushed/divergent work and pending follow-up, and inspect `git worktree list`. Never delete a branch checked out anywhere. Squash/rebase integration may not preserve source-commit ancestry; verify platform mapping and final content rather than relying only on ancestor tests.
+Before deletion, record the relevant local or remote tip, verify integration or approved abandonment, and check divergent work, retention and pending follow-up. For a local branch, inspect `git worktree list` and keep any checked-out branch. After a squash or rebase merge, use the hosting tool's merge record and inspect the integrated content to account for rewritten commit IDs.
 
-For an eligible worktree, inspect `git -C "<path>" status --short --ignored` and preserve valuable local/untracked/ignored data before removal. A Git-clean tracked tree is not proof of disposable local content. Remove only the exact authorized path. Move to an owned checkout not on the topic branch before `git branch -d <name>`.
+Use [Worktree Cleanup](worktrees.md#cleanup) before removing a checkout. Run `git branch -d -- <name>` from an owned checkout where the topic branch is no longer checked out.
 
-As documented in Git's [branch deletion options](https://git-scm.com/docs/git-branch#_options), `branch -d` checks merging relative to its upstream, or HEAD when no upstream is set. Success is not independent proof of integration into trunk. If it refuses after a confirmed squash merge, retain the branch or use R4 only after exact deletion authority and preserved evidence. Remote deletion, forced worktree removal and metadata pruning each require their own policy checks. A closed PR alone is not authority to abandon local work.
+Git's [branch deletion options](https://git-scm.com/docs/git-branch#_options) check merging relative to the upstream, or HEAD when no upstream is set. Use the integration evidence above to decide eligibility. If Git refuses deletion after confirmed squash integration, keep the branch unless [R4](command-policy.md#3-restricted-operations) applies.
+
+For remote deletion, apply [R6](command-policy.md#3-restricted-operations) and the [push endpoint checks](#push-and-read-back-a-ref). Check that each actual remote tip matches the verified merged or abandoned revision. An already absent ref needs no deletion, and a closed PR alone does not establish abandonment.
+
+Coordinate with other writers if the branch can still advance, and defer deletion if its tip cannot be kept stable. For a remote with one verified endpoint, use `git push --no-follow-tags --recurse-submodules=no --delete <remote> refs/heads/<name>`. With multiple endpoints, target only the verified endpoints where the ref still exists.
+
+Verify absence with `git ls-remote --exit-code <verified-endpoint> refs/heads/<name>` on each relevant endpoint. Exit status 2 confirms no matching ref, while a transport or authentication failure leaves the result unknown. After an uncertain deletion, read back each endpoint before retrying.
 
 ## 4. Pull Request Rules
 
-Use the hosting platform's supported CLI or API interface. Detect actual authentication, repository identity, PR lookup/create/update/review capabilities and relevant permissions; consult its help rather than inventing commands. If unavailable, prepare the requested title/body and report the remote action as unperformed. Reconcile an uncertain create/update result before retrying.
+### Push and Read Back a Ref
 
-Follow the project's title/body template and conventions. By default use a Conventional Commit title with a specific description, bounded to the relevant change. Choose the real target base (trunk or the maintained release line), and identify source branch/head. Reuse the existing matching PR; do not create duplicates or a PR when only push was requested.
+1. Resolve the full candidate object ID and full destination ref. Verify effective push endpoints using `git remote get-url --push --all <remote>` without exposing embedded credentials. Check mirror and other settings that can add effects, including recursive submodule pushes. Proceed only when the effective endpoints and effects are authorized.
+2. For a single branch update, use `git push --no-follow-tags --recurse-submodules=no <remote> <candidate-sha>:refs/heads/<name>`. For a tag, use the exact annotated tag object and destination in [Tag and Naming](release.md#5-tag-and-naming). Avoid setting an upstream unless the task calls for that local configuration change.
+3. Query the exact ref on every authorized push endpoint with `git ls-remote --exit-code <verified-endpoint> refs/heads/<name>` for a branch. Check the full returned ref name and object ID. A remote nickname can read from a different fetch endpoint. A mismatch or unreachable endpoint leaves that publication unconfirmed and calls for reconciliation before a retry.
 
-After local checks, present the actual scope and publication actions when required by the caller. Native review submission is itself a remote write: submit only the authorized comment/review, distinguish analysis from native approval, and never invent an approver. Resolve findings or prepare authorized fixes without treating review feedback as a new broad implementation mandate.
+See [Git Push](https://git-scm.com/docs/git-push), [Git Remote](https://git-scm.com/docs/git-remote) and [Git Ls-Remote](https://git-scm.com/docs/git-ls-remote).
 
-Use non-closing issue references unless complete issue closure is intended and authorized; platform auto-close semantics vary. Update a stale PR title/body to describe the final change when authorized. Do not modify labels, reviewers or other metadata beyond the applicable scope.
+### Create or Update a Pull Request
+
+1. Verify the project's hosting tool can act on the intended repository with the required permissions. If unavailable, use the [Pull Request Template](#5-pull-request-template) to prepare the requested title and body and report that the write is pending.
+2. Verify the source and target repositories and branches, including cross-repository PRs, and confirm the source commit. Look up the matching PR before creating or retrying a write, and reuse it when present.
+3. Use the [Pull Request Template](#5-pull-request-template) for the title and body. Check issue-link behavior and keep issues open unless closure is intended and authorized. After local checks, present the exact scope and proposed write if the caller requires it.
+4. Perform the authorized create or update and read back the PR identifier, source, target and changed fields. Confirm uncertain outcomes before retrying.
 
 ## 5. Pull Request Template
 
-Prefer the project's template. Otherwise use the following reviewer-oriented shape, omitting irrelevant sections and stating limitations honestly:
+Use the project's title convention and PR template when provided. Otherwise use a specific Conventional Commit title and fill in the body below with the actual change and evidence. Include **Summary** and **Verification** in the default body and omit **Impact and Follow-Up** when it does not apply.
 
 ```markdown
-<type>[(scope)][!]: <description>
-
 ## Summary
 
-<problem, resulting behavior and why the change is needed>
-
-## Changes
-
-<bounded scope and relevant issue/contract references>
+<what changed, why it matters, and related issue or contract links when useful>
 
 ## Verification
 
-<actual local checks, tested candidate, CI state and genuine manual gaps>
+<tested revision or tree, checks run and their results, plus any pending checks or gaps>
 
-## Impact and Risks
+## Impact and Follow-Up
 
-<compatibility, user-facing impact and any applicable rollout/rollback>
+<applicable compatibility or rollout risks, migration or rollback steps, and follow-up work>
 ```
 
-Use screenshots, migration notes or reviewer focus only when they help assess the change. Required checks remain required even when a template section is omitted. Do not mark an unchecked checklist item complete or call a review approved merely to fill a format.
+Add screenshots or reviewer focus when they clarify the change. Record actual check and review states, and leave unchecked items open.
 
 ## 6. Exact Authorized Merge
 
-A human may merge directly, or explicitly authorize the agent for an identified repository, PR, target base and head revision. Applicable previous authority can be reused while those conditions remain unchanged. Artifact approval, requested review, green CI and ordinary publication authority do not authorize merge or auto-merge.
-
-Before merging, verify the live PR is the intended open candidate, its head matches the authorized SHA, the target base/merge method comply with project policy, required final-head checks and native reviews actually passed, dependencies/blockers are resolved and relevant base drift has been assessed. A missing, skipped or pending required check is not a pass. Material integration changes require updated verification and any affected approval before publication.
-
-Use the platform's supported expected-head/compare-and-swap merge precondition with the exact SHA. A client-side read followed by an unconditional merge leaves a race; if the interface cannot enforce the authorized head, stop the agent merge and let the human use an appropriate supported route. Never bypass protections or substitute a local merge-and-push to trunk. Honor the project-selected merge method rather than imposing one globally.
-
-Read back actual merged state and resulting commit/base mapping, accounting for squash/rebase/merge methods. Queue submission or enabled auto-merge is not confirmed merge; changed heads require new assessment and authority. Unknown outcomes must be reconciled before retry. Release/deployment and cleanup remain separate actions after merge.
+1. **Confirm authority.** Match the open PR, repository, target branch and source commit to explicit merge approval. Reuse approval while those details hold. Review, passing checks and publication approval do not grant merge authority.
+2. **Verify readiness.** Check the project's merge method, protections, dependencies, required reviews and target drift. Reverify material changes and renew affected approval.
+   - **Direct merge.** Confirm required checks passed on the final candidate.
+   - **Merge queue.** Confirm submission requirements are met and the hosting tool can enqueue the approved commit without enabling unrequested auto-merge. Track checks that run only on the queued integration revision.
+3. **Guard the write.** Use a server-side precondition that rejects the action if the approved source commit changes. A prior read leaves a race. If the tool cannot enforce that precondition for the requested action, report the blocker.
+4. **Read back the result.** Report queue submission as pending. Confirm completed integration from the merged state, required check results and resulting commit on the target branch, accounting for the merge method. Reconcile uncertain outcomes before retrying. Release and cleanup require separate authority.
