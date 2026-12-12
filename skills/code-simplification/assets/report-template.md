@@ -1,68 +1,37 @@
-# Code Simplification Report Template
+# Report Template
 
-Use when a full report is requested, adapting to a caller-owned format when supplied. Replace instructional placeholders with actual findings. Keep the report proportional to the work: do not invent activity, approval, metrics or evidence to fill sections. Counts and line deltas are optional measured context, not quality scores.
-
-`COMPLETED` means the bounded pass finished with its required checks, including a justified no-change result. `BLOCKED` means prerequisites or authority prevented completion. `PARTIAL` means some verified changes remain while other requested work is blocked or deferred. Always identify retained changes and unresolved state accurately.
-
-Use `PASS`, `FAIL`, `NOT RUN` and `NOT APPLICABLE` for checks. Missing prerequisites are not executed failures; passing commands alone do not establish relevant coverage or universal equivalence.
+Replace placeholders with observed results. Use `COMPLETED` when the requested work and its required checks are finished, including a justified no-change result. Use `PARTIAL` when part of the requested work is verified and the rest remains open. Use `BLOCKED` when a missing prerequisite or failed check prevents verified completion of any part of the request.
 
 ```markdown
-# Code Simplification: <Scope Name>
+# Code Simplification: <Scope>
 
-> **Outcome:** <COMPLETED, BLOCKED or PARTIAL>
-> **Date:** <YYYY-MM-DD; include time/time zone when relevant>
-> **Candidate:** <source revision or identifiable workspace state; branch when applicable>
+> **Outcome:** <COMPLETED, PARTIAL, or BLOCKED>  
+> **Date:** <YYYY-MM-DD>  
+> **Candidate:** <revision or identifiable workspace state, including relevant uncommitted changes>
 
 ## Summary
 
-<Briefly state the requested improvement, what was achieved and the overall
-verification outcome. For blocked/partial work, name the main obstacle and
-what remains unchanged or unresolved. For a no-change result, explain why
-no worthwhile simplification was warranted. Leave detailed evidence below.>
+<State the clarity problem, the result, and any limit that affects the outcome.>
 
 ## Scope
 
-<Identify the request or existing approval defining this scope when needed
-for traceability. Do not invent a separate approval event.>
-
-- **Included:** <files/functions and the authorized concern>
-- **Boundaries:** <relevant exclusions and pre-existing work preserved>
+<Identify the files or functions assessed and the boundaries relevant to this pass.>
 
 ## Changes
 
-### <File / Function>
+- **<File or Function>:** <Describe the retained transformation, why the code is easier to follow, and the behavior preserved. Link to the diff or add a short labeled snippet when helpful.>
 
-<Include short before/after snippets when they make the transformation
-clearer; otherwise give a precise explanation or a stable diff reference.
-Use the actual language label for snippets. Repeat for distinct retained
-changes, without dumping whole files. If no changes were applied, replace
-this subsection with a brief statement; do not populate a dummy change.
-Mention reverted attempts only when needed to explain the final state.>
-
-- **Improvement:** <the concrete clarity problem, transformation and why it helps>
-- **Preserved Behavior:** <relevant results, interfaces, errors, evaluation order and effects>
+<If there are no retained edits, state the reason. For read-only work, use a Findings section here.>
 
 ## Verification
 
-<Use separate rows for distinct commands or inspections. Combine incremental
-and final rows if they refer to the same check on the same unchanged
-candidate. Include commands actually used and meaningful outcomes, such as
-test counts or failure details. Explain missing coverage and required unrun
-checks explicitly. Omit irrelevant checks rather than padding the table.
-Semantic review complements tests; neither alone proves equivalence.>
+<Record material baseline, incremental, and final checks, including semantic diff inspection where applicable. Combine rows for the same check on the same candidate. Use PASS or FAIL for a check that ran, NOT RUN when a relevant check could not run, and NOT APPLICABLE when a check does not apply.>
 
-| Stage / Candidate | Command or Inspection                     | Result          | Evidence and Limits                                                   |
-| ----------------- | ----------------------------------------- | --------------- | --------------------------------------------------------------------- |
-| Baseline          | <covering tests>                          | <actual status> | <actual outcome and affected behavior covered>                        |
-| <Transformation>  | <relevant incremental checks>             | <actual status> | <checked state and findings>                                          |
-| Final             | <applicable tests/build/lint/type checks> | <actual status> | <final outcome and gaps>                                              |
-| Final             | <semantic and scope review>               | <actual status> | <behavior risks checked, authorized diff and preserved existing work> |
+| Stage or Candidate | Command or Inspection          | Result   | Evidence or Limit           |
+| ------------------ | ------------------------------ | -------- | --------------------------- |
+| <State Checked>    | <Actual Command or Inspection> | <Status> | <Observed Result or Reason> |
 
 ## Remaining Items
 
-<Include blockers, out-of-scope findings and unresolved recovery state
-when present. Do not repeat verification evidence or the applied changes.
-Omit this section when there are no remaining items in the bounded review.>
-
-- **<Issue / Deferred Work>:** <specific gap, impact and next action or decision>
+<Name each blocker, deferred finding, or unresolved workspace state and the next action it needs. Omit this section when there are no remaining items.>
 ```
