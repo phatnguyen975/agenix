@@ -8,7 +8,7 @@
 
 1. Verify setup on the refreshed default branch using the merged project configuration and available setup merge and required check evidence. A local setup candidate alone does not satisfy this prerequisite. Use the same procedure for local, GitHub and Jira tracker modes. This step creates no tracker records.
 2. Apply the shared branch rule to use the owned `docs/prd` branch and its phase PR. Inspect the existing PRD, branch and PR before writing. Resume matching work from its actual state. For an approved baseline, require an authorized amendment scope before changing it and assess impact on existing references and consumers.
-3. Load [PRD Writing](../../prd-writing/SKILL.md) as the primary workflow for intake, elicitation, drafting and review. Map what is known to the [PRD template](../../prd-writing/references/prd-template.md). Reuse prior decisions and identify any gaps that materially affect the product scope, users, outcomes or requirements.
+3. Load [PRD Writing](../../prd-writing/SKILL.md) as the primary workflow for intake, elicitation, drafting and review. Map what is known to the [PRD template](../../prd-writing/assets/prd-template.md). Reuse prior decisions and identify any gaps that materially affect the product scope, users, outcomes or requirements.
 
 ## 2. Resolve Material Gaps
 
@@ -22,7 +22,7 @@ Use [Ideation](../../ideation/SKILL.md) only when materially different product d
 
 ## 3. Draft and Verify the PRD
 
-Write `docs/PRD.md` using the [PRD template](../../prd-writing/references/prd-template.md), shared authoring rules and [Requirement Writing Conventions](../../prd-writing/references/writing-conventions.md). Identify the source and rationale for imposed constraints. Leave architecture, implementation tasks and feature catalog creation to their owning workflows.
+Write `docs/PRD.md` using the [PRD template](../../prd-writing/assets/prd-template.md), shared authoring rules and [Requirement Writing Conventions](../../prd-writing/references/writing-conventions.md). Identify the source and rationale for imposed constraints. Leave architecture, implementation tasks and feature catalog creation to their owning workflows.
 
 Apply the [PRD verification checklist](../../prd-writing/SKILL.md#verification). In particular:
 

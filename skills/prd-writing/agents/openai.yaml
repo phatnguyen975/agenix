@@ -1,4 +1,4 @@
 interface:
   display_name: "PRD Writing"
-  short_description: "Define or revise product and feature requirements"
-  default_prompt: "Use $prd-writing to clarify the supplied context and create or revise a product requirements document."
+  short_description: "Write PRDs for products and significant features"
+  default_prompt: "Use $prd-writing to create or revise a PRD that defines product scope, outcomes, requirements and success criteria."

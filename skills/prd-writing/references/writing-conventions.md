@@ -1,46 +1,26 @@
-# Requirement Writing Conventions
+# Writing Conventions
 
-Write a usable product contract: necessary, clear, consistent, feasible, traceable and verifiable. The [NASA requirements checklist, Appendix C](https://www.nasa.gov/reference/system-engineering-handbook-appendix/) is a useful quality reference, not a requirement to adopt NASA's lifecycle or claim standards compliance. A PRD is not automatically a complete engineering requirements specification.
+## Requirements
+
+Write one cohesive obligation per item and split obligations that can change independently. State who or what must act, the observable behavior or quality at the product boundary and the conditions under which the obligation applies. Include alternate, failure or recovery outcomes when they change what the product must do. State quality obligations that affect a product outcome or acceptance.
+
+Use the project's convention for obligation strength, define it once for readers and keep it distinct from delivery priority. By default, use `MUST` and `MUST NOT` for binding obligations, `SHOULD` and `SHOULD NOT` for recommendations with justified exceptions, and `MAY` for genuine options. Treat `SHALL` as equivalent to `MUST` if the project uses it. If the product must give users a choice, state the obligation on the product to offer it.
+
+Verify which binding constraints apply and record their scope, source of authority and rationale. Keep rationale and evidence distinct from the requirement itself. Define each rule in one place and reference its source wherever it applies, including for inherited obligations.
+
+## Verification and Success Measures
+
+- **Requirement verification.** State how to check that the product meets the obligation and what result passes. Express qualitative criteria as observable outcomes. For example, check that a request outside the agreed eligibility rules is declined.
+- **Quality thresholds.** For numerical obligations, name the metric, units and conditions under which the threshold applies. Define the population or workload, statistic and measurement window where they affect the result.
+- **Product success.** Define how to judge the outcome for each product goal, including the population, observation or measurement method, timing and success condition. Reuse an existing criterion if it measures the goal in the current scope. A qualitative assessment needs an observable success condition. Use a quantitative target when the decision or measurement calls for one.
+- **Measurement baseline.** Distinguish the observed starting point, agreed target and hypothesized effect. When a success criterion requires a baseline, cite the measurement source or specify how, when and by whom it will be collected.
 
 ## IDs and Traceability
 
-| Prefix   | Item                       |
-| -------- | -------------------------- |
-| `G-01`   | Goal                       |
-| `UJ-01`  | User journey               |
-| `FR-01`  | Functional requirement     |
-| `NFR-01` | Non-functional requirement |
-| `CON-01` | Constraint                 |
-| `SC-01`  | Success metric             |
-| `A-01`   | Assumption                 |
-| `D-01`   | Dependency                 |
+Reuse the project's ID and reference conventions. The default prefixes are `G` for goals, `UJ` for user journeys, `FR` and `NFR` for functional and non-functional requirements, `CON` for constraints, `SC` for success criteria, `A` for assumptions and `D` for dependencies. Use unique IDs within each prefix, starting at `01` for new sequences.
 
-Allocate unique sequential IDs per prefix within the document. On revision retain existing IDs, never recycle retired IDs and use the next unused number for additions; gaps are valid. Identify the source document as well when referring to inherited IDs so two PRDs' `FR-01` entries cannot be confused.
+When extending a sequence, use available history, references or the project's ID record to identify assigned IDs. Allocate above the highest previously assigned number, including retired IDs. If an incomplete record leaves a plausible collision with a referenced ID, resolve it before assigning that ID.
 
-Journeys support goals; functional requirements normally support journeys; success metrics measure goals. Cross-cutting obligations can reference a goal or constraint directly with a short rationale rather than inventing a user journey. Link quality requirements to the relevant need/source. Check both directions: no unexplained requirement, uncovered in-scope journey, or goal without a success measure. Traceability is a set of justified relationships, not a mandatory linear chain.
+Trace goals to success criteria, journeys to goals and requirements to the journeys, goals or constraints they support. Give a direct source or rationale for a cross-cutting requirement. Check coverage in both directions so each in-scope journey has supporting requirements and each requirement has a defensible source. Qualify references to inherited obligations with their source document and, when available, its revision.
 
-## Requirement Strength and Structure
-
-Use the project's normative convention consistently. By default use capitalized `MUST` / `MUST NOT` for mandatory obligations, `SHOULD` / `SHOULD NOT` for genuine recommendations and `MAY` for optional capability. `SHALL` is equivalent to `MUST` if the project uses it; do not imply different strengths. These meanings follow [RFC 2119, Sections 1-5](https://www.rfc-editor.org/rfc/rfc2119.html#section-1); [RFC 8174, Section 2](https://www.rfc-editor.org/rfc/rfc8174.html#section-2) clarifies uppercase usage. This is an adopted document convention, not a claim that a PRD is an Internet protocol standard.
-
-Define the chosen meanings in the generated PRD, for example in Glossary. Goals, metrics and descriptive context need not be forced into normative sentences. A recommendation needs an understandable exception/trade-off; an optional capability must not conceal a mandatory dependency.
-
-Write each requirement as an explicit subject, obligation, observable behavior and relevant condition. Keep one cohesive obligation per ID. Split independently changeable obligations, but do not split a condition from its outcome merely because it contains "and" or "or". Requirements should be individually assessable at PRD depth without expanding into exhaustive downstream test cases.
-
-## Clarity and Verification
-
-- Use active voice, consistent domain terms and bounded actor/state scope. Define ambiguous terms once; distinguish user goals from system obligations.
-- Replace vague qualifiers with observable criteria. Verification can use test, demonstration, inspection or analysis; not every valid requirement needs a number. A privacy rule such as "The system MUST prevent one tenant from reading another tenant's records" is categorical, not a latency target.
-- For numerical qualities, specify the unit, population, operating conditions and measurement window/percentile where relevant. A latency target without workload or a reliability percentage without a service boundary is incomplete.
-- Do not invent targets, feasibility evidence, legal obligations or benchmark claims. Distinguish measured baselines, agreed targets and hypotheses. A new capability has no historical baseline; it does not automatically have a baseline of zero.
-- Avoid unbounded lists such as "etc." and subjective terms such as "fast", "intuitive" or "robust" when they replace a criterion. Evaluate meaning rather than banning substrings in identifiers, quotations or explanatory context.
-- Keep rationale, evidence and verification notes distinct from the obligation. Reference a constraint once rather than creating competing versions of it across sections.
-- Describe required outcomes rather than selecting architecture or a technology by default. Retain a mandated external interface, compatibility condition or implementation constraint when genuinely applicable, stating its authority and rationale.
-
-## Scope and Revision Quality
-
-Keep important exception, denial, recovery and misuse outcomes when they affect product expectations. Avoid exhaustive field validation, API/schema definitions and implementation tasks. PRD-level acceptance/success criteria are appropriate; complete executable scenario suites are outside this document's default depth.
-
-In a feature PRD, identify inherited obligations and the delta. In a revision, assess affected journeys, metrics, assumptions, dependencies and incoming/outgoing references; preserve unrelated wording and IDs. Do not silently reinterpret a previously approved requirement or inherit approval for changed content. Follow project revision metadata conventions and distinguish AI checks from the responsible human's approval.
-
-Use accepted assumptions only for real empirical uncertainty, with impact and validation responsibility. Missing policy choices and mandatory acceptance thresholds cannot be disguised as assumptions. If the required decision cannot be made, report the blocker rather than delivering an apparently complete final document.
+On revision, keep the IDs of continuing items. An unchanged ID can still have a different anchor after a heading is renamed. Keep a referenced heading or a compatible anchor unless the affected references can be updated within scope. Check both incoming and outgoing references, including dependent journeys, measures, assumptions and dependencies.
