@@ -1,11 +1,11 @@
 # Report Template
 
-Replace placeholders with observed results. Use `COMPLETED` when the requested work and its required checks are finished, including a justified no-change result. Use `PARTIAL` when part of the requested work is verified and the rest remains open. Use `BLOCKED` when a missing prerequisite or failed check prevents verified completion of any part of the request.
+Replace placeholders with observed results. End each metadata line except the last with two spaces. Use `Completed` when the requested work and its required checks are finished, including a justified no-change result. Use `Partial` when part of the requested work is verified and the rest remains open. Use `Blocked` when a missing prerequisite or failed check prevents verified completion of any part of the request.
 
 ```markdown
 # Code Simplification: <Scope>
 
-> **Outcome:** <COMPLETED, PARTIAL, or BLOCKED>  
+> **Outcome:** <Completed, Partial, or Blocked>  
 > **Date:** <YYYY-MM-DD>  
 > **Candidate:** <revision or identifiable workspace state, including relevant uncommitted changes>
 

@@ -43,7 +43,7 @@ Preserve tracking and ignore rules. Verify the recipient's access separately fro
 
 ### Content and Format
 
-Use the caller's Markdown format when supplied. Otherwise use the template below. Replace each `<...>` with actual content. Omit inapplicable detail and label missing information that affects resumption. Link sources where they support a claim.
+Use the caller's Markdown format when supplied. Otherwise use the template below. End each metadata line except the last with two spaces. Replace each `<...>` with actual content. Omit inapplicable detail and label missing information that affects resumption. Link sources where they support a claim.
 
 ```markdown
 # Handoff
