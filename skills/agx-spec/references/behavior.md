@@ -6,7 +6,7 @@ Validate the feature ID and resolve its record through the merged feature catalo
 
 Apply [Decide Readiness and Record Progress](../../../references/work-items-and-evidence.md#decide-readiness-and-record-progress). Verify feature dependencies and any applicable human override against merged evidence. Use [Local Tracker](../../../references/trackers/local.md#read-verify-and-update) for local status verification. In GitHub or Jira mode, verify the Git-owned feature record and dependency evidence using the applicable shared rules. A blocked feature requires an explicitly scoped human override before permitted work can proceed.
 
-Write `docs/features/<feature-id>/spec.md` using the [Spec Template](../../spec-writing/references/spec-template.md). The specification owns feature behavior and acceptance. Preserve approved feature boundaries and reference shared rules and existing contracts at their owning paths. Do not create feature-specific API, data or UI artifacts in this step.
+Write `docs/features/<feature-id>/spec.md` using the [Spec Template](../../spec-writing/assets/spec-template.md#document-structure). The specification owns feature behavior and acceptance. Preserve approved feature boundaries and reference shared rules and existing contracts at their owning paths. Do not create feature-specific API, data or UI artifacts in this step.
 
 ## Define and Verify Behavior
 

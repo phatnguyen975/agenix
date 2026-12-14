@@ -1,4 +1,4 @@
 interface:
   display_name: "Spec Writing"
-  short_description: "Define or revise feature behavior and acceptance"
-  default_prompt: "Use $spec-writing to clarify the supplied feature context and create or revise its behavior specification and acceptance criteria."
+  short_description: "Write feature specs with acceptance criteria"
+  default_prompt: "Use $spec-writing to draft a behavior spec for this feature with concrete acceptance scenarios."

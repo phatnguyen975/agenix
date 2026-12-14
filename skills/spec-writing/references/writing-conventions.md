@@ -1,45 +1,30 @@
-# Requirement Writing Conventions
+# Writing Conventions
 
-## IDs and Coverage
+## Requirements
 
-Use the existing project's scheme when supplied; defaults are `BR-001`, `FR-001`, `NFR-001` and `AC-001`. Allocate unique IDs per kind within the document. Preserve existing IDs through revisions, append new IDs and do not reuse retired ones; gaps are valid. Qualify external IDs with their owning document.
+State the responsible actor or system, the obligation, the conditions under which it applies and the observable result. Keep one cohesive obligation per item and split obligations that can change independently. Use stable domain terms. Express qualitative obligations as observable outcomes, such as denying a request made outside the agreed access boundary.
 
-For Gherkin, the authoritative AC ID is a unique `@AC-001` tag on a `Scenario` or `Scenario Outline`. Outline rows are cases of that outline, not separate AC IDs. A coverage table references those IDs rather than defining a second independent AC inventory. A caller-selected notation retains equally stable acceptance references.
+Use the project's convention for obligation strength and define it once for readers. By default, use `MUST` and `MUST NOT` for binding obligations, `SHOULD` and `SHOULD NOT` for recommendations with justified exceptions, and `MAY` for genuine options. Treat `SHALL` as equivalent to `MUST` when the project uses it. These defaults adapt [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119.html#section-1) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174.html#section-2).
 
-Every FR is illustrated by at least one concrete acceptance scenario; one cohesive scenario may cover several related FRs. Identify that relationship explicitly using the Acceptance Criteria coverage table or an equivalent supplied mapping. Do not split a meaningful example merely to create one scenario per FR. Every BR has relevant acceptance examples; each Gherkin `Rule` names the BR it illustrates. Requirements without a BR still need scenarios and a clear source in scope/flow or an external contract. Cross-cutting scenarios can reference other applicable rules without duplicating them.
+If the feature must offer an actor a choice, state the obligation to offer it. Identify the source and applicable scope of binding requirements and technical constraints. Record material rationale separately.
 
-State coverage includes relevant successful transitions, failed guards/rejected events and their consequences. Reference rows by unambiguous state/event/guard when no row IDs exist. For NFRs, specify relevant conditions, a threshold or observable criterion and an assessment basis, such as measurement, inspection or analysis. Concrete examples can illustrate a quality concern, but must not replace its full criterion or conditions.
+For each quality requirement, state an observable pass criterion, relevant conditions and a way to assess it, such as measurement, inspection or analysis. For numeric targets, include units and any workload, population, statistic or time window that affects the result. Use confirmed thresholds and cite the source for applicable standards or compliance obligations.
 
-## Section Ownership
+## Rule Ownership
 
-| Content                                                           | Authoritative Location                       |
-| ----------------------------------------------------------------- | -------------------------------------------- |
-| Purpose and inherited decisions                                   | Context, with exact upstream references      |
-| Included/excluded capabilities                                    | Scope                                        |
-| Actor responsibilities, prerequisites and main sequence           | Actors and Flow                              |
-| Domain policy governing behavior                                  | Business Rules                               |
-| One cohesive, individually assessable system obligation           | Functional Requirements                      |
-| State/event/guard validity and direct success/rejection effects   | State Transitions                            |
-| Verifiable quality criteria under stated conditions               | Non-Functional Requirements                  |
-| Mandated technology, compatibility or implementation restriction  | Technical Constraints, with source/rationale |
-| Concrete examples and their coverage links                        | Acceptance Criteria                          |
-| Consulted/required external artifacts and exact relevant sections | References                                   |
+- **Business Rules** define domain policies that constrain feature behavior. Reference inherited policies at their authoritative source and state any feature-specific consequence.
+- **Functional Requirements** define what the feature must do under stated conditions. An access denial or retry outcome can be a functional requirement. A latency or availability criterion belongs with quality requirements.
+- **State Transitions** define how an event and guard determine validity, resulting state and direct observable effects. A policy fully expressed by one transition can live in that row. For a wider policy, reference the business rule from the affected rows. Reference the transition from related requirements instead of duplicating the guard and effect.
+- **Technical Constraints** record mandated implementation limits and their authority. Link to the owning contract for wire, schema or design detail and retain only its applicable consequence or restriction in the feature spec.
 
-A BR can govern one or several flows; it need not apply everywhere to qualify as a domain policy. If a policy is entirely captured by one transition row, keep it there and reference it instead of restating it as a BR. An FR can require support for the operation and reference its transition policy without repeating its guards and effects. Wider policies remain BRs referenced by relevant rows. Derived examples are useful repetition, not a second normative owner.
+## IDs and References
 
-Security, accessibility and reliability concerns can impose both functional obligations and quality criteria. Classify by what the statement requires, not merely its category name. Keep wire/schema/visual detail in the owning external artifact and reference the behavioral consequence here. Do not invent a reference to a file that does not exist; a blocking missing contract remains explicit.
+Use the project's ID scheme. The defaults are `BR-001` for business rules, `FR-001` for functional requirements, `NFR-001` for non-functional requirements and `AC-001` for acceptance criteria. Assign unique IDs within each kind and qualify inherited IDs with their owning document and revision when known.
 
-## Requirement Wording
+Keep IDs for continuing items and declare acceptance IDs where the chosen notation puts them. When extending a default numeric sequence, assign new IDs above the highest known assigned ID, including retired IDs. Resolve plausible collisions using available history or references. On revision, keep referenced headings or compatible anchors unless the affected references can be updated within scope.
 
-Follow the project's normative convention; by default use `MUST` / `MUST NOT` for mandatory obligations, `SHOULD` / `SHOULD NOT` for recommendations and `MAY` for optional capability. `SHALL` is equivalent to `MUST` when used. The meanings are adapted from [RFC 2119, Sections 1-5](https://www.rfc-editor.org/rfc/rfc2119.html#section-1) and [RFC 8174, Section 2](https://www.rfc-editor.org/rfc/rfc8174.html#section-2); define the convention briefly in Context when using it.
+## Acceptance Coverage
 
-- State an explicit subject, obligation, condition and observable result. Each requirement has one cohesive assessable intent; split independently changeable obligations, not every sentence containing "and" or "or".
-- Use stable domain terms and explicit actor/state scope. Replace vague qualifiers with concrete conditions or observable criteria. Not every valid requirement is numerical: an authorization prohibition can be categorical.
-- Numerical targets need units, workload/population, percentile and window where relevant. Do not invent precision, feasibility evidence or thresholds.
-- Keep rationale, normative text and assessment notes distinguishable. Avoid unbounded "etc." lists and unobservable outcomes such as "it works". Judge meaning rather than banning substrings in identifiers or narrative.
-- Retain consequential failure and recovery behavior without selecting unnecessary implementation mechanics. External interfaces can be legitimate observable boundaries; reference detailed contracts rather than reproducing them.
-- Revisions preserve unrelated content, IDs and prior decisions. Update actual Revision/Last Updated and review provenance under the project's convention; changed content does not inherit approval.
+Trace every functional requirement and each business rule governing the feature to concrete acceptance scenarios. Include relevant accepted and rejected transition outcomes, including failed guards and observable consequences. Refer to a transition by state, event and guard when it has no ID. One cohesive scenario can cover several related obligations.
 
-## Final Readiness
-
-Complete the feature's behavioral decisions before final delivery. No unresolved instruction placeholder or unapproved assumption may masquerade as a requirement. Review the document for behavioral consistency, coverage, clear ownership, correct references and the selected presentation format. Keep the written agreement and stakeholder approval state distinct.
+Map each scenario's ID to the obligations it illustrates and the outcomes it verifies using the coverage table or an equivalent mapping. Review the mapping for uncovered obligations and scenarios that imply behavior beyond the agreed contract. Keep quality requirements' pass criteria and assessment methods even when a scenario illustrates a related behavior.

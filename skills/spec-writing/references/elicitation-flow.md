@@ -1,32 +1,32 @@
 # Elicitation Flow
 
-## 1. Discover the Behavioral Gaps
+Use this flow when a gap could change the feature's behavior, scope or acceptance. Consult relevant stakeholders, documents and existing behavior to establish facts. Confirm policy choices and trade-offs with the decision owner.
 
-Map confirmed input and relevant existing contracts to [spec coverage](spec-template.md#coverage-and-format). Distinguish missing information, stale/conflicting decisions and accepted facts. Do not re-ask clear answers or treat all source documents as equally authoritative. For revisions, investigate the requested delta and its consequences, preserving unrelated decisions.
+## Identify What Is Missing
 
-Usually establish context and scope, actors and outcomes, rules, state behavior, quality conditions and acceptance examples. Follow dependencies rather than a rigid interview order: security constraints or concurrency can shape the main flow early, and a concrete example can expose an ambiguity before prose is complete. Confirm motivation only if it is genuinely unclear.
+1. Start with the gaps found when mapping feature coverage. Verify discoverable facts and carry forward confirmed decisions. If sources disagree, compare their scope, revision and authority before taking a remaining material conflict to the decision owner.
+2. Use the table below to explore the boundaries relevant to the feature. Work through a concrete case to see how a different condition, input or event affects the outcome.
+3. Resolve decisions in dependency order. Actors, outcome and permissions often establish the main flow. A binding constraint, a state guard or a conflict with an upstream contract may need to come first.
 
-## 2. Explore Relevant Boundaries
+| Boundary                  | What to Clarify When Applicable                                                                                                                                                                                              |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Paths and Inputs          | Who or what initiates the behavior, under which conditions, and what happens for normal, missing, invalid, empty or boundary inputs.                                                                                         |
+| Failure and Recovery      | The observable effect of a dependency failure or partial completion, what can be retried or corrected, and what must remain unchanged.                                                                                       |
+| State and Concurrency     | Which events are accepted or rejected, what each outcome changes, and how order, simultaneous actions and duplicate events affect the result.                                                                                |
+| Security and Privacy      | Who may perform the action or access data, under which ownership or tenant boundary, and what denial or auditing requires.                                                                                                   |
+| Quality and Compatibility | The criterion and conditions that determine acceptance for speed, reliability, accessibility, support for existing consumers or other applicable concerns. Identify the source for any binding limit or exposure constraint. |
+| Operation                 | Which diagnostics or operational signals must be observable, and by whom.                                                                                                                                                    |
 
-Check applicability, then resolve the feature-specific obligations rather than requiring an answer for every generic category:
+## Choose the Question
 
-- **Paths and data boundaries:** success, denial, invalid/missing input, empty results, domain boundaries and observable consequences.
-- **Failure and recovery:** unavailable dependencies, partial completion, retry, duplicate delivery/idempotency and what must remain unchanged.
-- **State and concurrency:** valid/rejected events, guards, simultaneous actors, ordering and consistency promises.
-- **Security and privacy:** permissions, tenant/ownership boundaries, sensitive information and applicable audit needs.
-- **Quality and compatibility:** latency/throughput under stated load, reliability windows, existing consumer behavior and migration/exposure constraints.
-- **Accessibility and operation:** applicable interaction/semantic accessibility criteria, diagnostics and operational observability. These are not limited to compliance-sensitive features; detailed UI contracts remain separately owned.
+| Situation               | Approach                                                                                                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The behavior is unclear | Ask an open, neutral question about a concrete case. Separate observed behavior from expectations for the feature.                                                                                  |
+| One detail is missing   | Ask a focused question about the actor, trigger, condition, guard, outcome or source that changes the decision.                                                                                     |
+| A choice is needed      | Present viable options and their consequences for affected actors, contracts or acceptance. Recommend a choice when the evidence supports one and explain the basis. Leave room for another option. |
 
-A functional denial or retry rule belongs with behavior, not automatically in NFRs because it concerns security/reliability. A quality target needs conditions and a measurement basis. Do not invent numbers, legal duties or interface contracts. Preserve inherited criteria and define only the feature's delta where appropriate.
+Ask about prerequisites before their dependent decisions. Group a few independent questions when the same person can answer them together. After a partial reply, keep the resolved points and ask only about material gaps that remain. Confirm an interpretation when its ambiguity could materially change the result.
 
-## 3. Ask and Resolve
+## Resolve the Gap
 
-Use open questions to discover missing context, probes for specific actors/triggers/guards/outcomes, and neutral bounded alternatives for an already understood decision. Ask dependent questions sequentially; small independent batches are useful when they reduce burden without hiding dependencies. Explain consequential trade-offs and allow an alternative.
-
-Ground discovery in real examples and existing behavior. For new behavior, ask directly about intended policy; do not confuse a hypothetical preference with observed demand. Reflect material interpretations for agreement, but do not add confirmation gates after clear answers.
-
-If probing stops yielding information, summarize the unresolved issue and propose explicit options with consequences. Obtain agreement for a proposed decision; a follow-up count cannot guarantee convergence. Silence is not acceptance. An unknown policy, acceptance target or required contract must be resolved, explicitly excluded within authority, or reported as a blocker. Do not hide it in an empirical assumption.
-
-## 4. Check Readiness
-
-Cross-check happy paths, material failures, rule/transition boundaries and examples together. A final spec has concrete accepted decisions, verifiable obligations and no unanswered questions. Distinguish accepted empirical uncertainty from missing mandatory decisions. Required behavior cannot be deferred merely to complete the document. Independent drafting may continue, but incomplete output is labeled accordingly and delivered only as requested.
+Record verified facts, confirmed decisions, agreed exclusions and material rationale in the affected parts of the spec. Move on once the evidence and decisions are sufficient to describe the behavior and how to verify it. If a material gap remains, follow up only when a specific question or source could resolve it. Otherwise, apply the [completion and working draft rules](../SKILL.md#outputs).

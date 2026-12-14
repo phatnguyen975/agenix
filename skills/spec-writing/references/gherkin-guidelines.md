@@ -1,8 +1,6 @@
 # Gherkin Guidelines
 
-Use Gherkin to present acceptance criteria as concrete examples of feature behavior. Write for stakeholders and AI readers: the starting situation, event and expected outcome should be understandable without guessing or inspecting implementation details. The [official Gherkin reference](https://cucumber.io/docs/gherkin/reference/) defines the notation.
-
-The acceptance criteria belong in a fenced `gherkin` block within the feature specification. This guide covers how to choose and present that block's structure, steps, example data and identifiers.
+Use Gherkin to present acceptance criteria as concrete examples of feature behavior. Write for stakeholders and AI readers: the starting situation, event and expected outcome should be understandable without guessing or inspecting implementation details. The [official Gherkin reference](https://cucumber.io/docs/gherkin/reference/) defines the notation. In a Markdown spec, present Gherkin scenarios in a fenced `gherkin` block unless the selected format places them elsewhere.
 
 ## Guiding Principles
 
@@ -21,7 +19,7 @@ Use one `Feature` for the behavior area covered by the specification. Give it a 
 
 ### Rule
 
-A `Rule` groups one or more scenarios illustrating one business rule. Include its `BR-xxx` identifier in the name so the relationship is explicit. Use separate `Rule` blocks for distinct policies rather than gathering unrelated examples under a broad label.
+A `Rule` groups one or more scenarios illustrating one business rule. Include the rule's identifier in the name using the project's scheme, such as `BR-001`. Use separate `Rule` blocks for distinct policies rather than gathering unrelated examples under a broad label.
 
 `Rule` is optional. A scenario without an appropriate business-rule grouping belongs directly under `Feature`; do not invent a BR merely to group it. Place these ungrouped scenarios before the `Rule` blocks. Indentation alone does not return a later scenario to `Feature` scope after a `Rule`.
 
@@ -48,7 +46,7 @@ Use `Scenario Outline` when the same behavior and step structure need several me
 
 ### Descriptions and Comments
 
-Short free-form descriptions can appear under `Feature`, `Rule`, `Background`, `Scenario` and `Scenario Outline` before their structured content. Keep them relevant and avoid beginning a description line with a Gherkin keyword.
+Short free-form descriptions can appear under `Feature`, `Rule`, `Background`, `Scenario`, `Scenario Outline` and `Examples` before their structured content. Keep them relevant and avoid beginning a description line with a Gherkin keyword. Put the expected outcomes in the scenario steps.
 
 Full-line comments start with `#`, optionally preceded by whitespace. Use comments sparingly for helpful context; they must not carry an outcome or rule that is missing from the scenario. Prefer clear names and steps over explanations of unclear wording. Inline comments are not part of this comment syntax.
 
@@ -86,7 +84,7 @@ Prefer domain actions over interface mechanics. Describe an interaction or proto
 
 State the resulting response, visible state, denial, notification or other observable effect. Replace "it works" or "it succeeds" with the actual result and its relevant values.
 
-For uniqueness, retry or data-integrity behavior, describe the public result and subsequent read behavior. A hidden database row count or internal object is not a substitute for the actor-facing outcome. Keep other members' data and unchanged state explicit when those are part of the agreed behavior.
+For uniqueness, retry or data-integrity behavior, describe the observable result and any later observation needed to establish it. Include which state or data remains unchanged when preservation is part of the agreed behavior.
 
 ### Sequence and Continuation
 
@@ -112,13 +110,11 @@ Use concrete, plausible names, amounts, dates and states. State any relevant tim
 
 Avoid meaningless `foo`/`bar` values unless nonsensical input is the point. The angle-bracket instructions in the templates below must be replaced in final content; outline parameters such as `<quantity>` intentionally remain and must match their `Examples` headers.
 
-## Tags and Traceability
+## Acceptance Tags
 
-Give each `Scenario` or `Scenario Outline` a unique `@AC-xxx` tag immediately above it. This tag is its acceptance-criterion identity; do not add a second competing number in the scenario title. Preserve existing IDs during revisions, and do not recycle retired ones.
+Place a unique acceptance tag immediately above each `Scenario` or `Scenario Outline`. Use the project's acceptance IDs, such as `@AC-001`, and keep the ID when revising the same criterion. Use the scenario title to describe the behavior.
 
 Other descriptive tags may group examples. Tags on `Feature` or `Rule` apply to the scenarios beneath them, so do not place a unique AC identity on those containers. Each outline has one AC identity; its rows are examples of that criterion, not separate AC IDs.
-
-Name each `Rule` with its BR ID. Keep the scenario's relationship to functional requirements and relevant state behavior explicit in the specification's coverage mapping or equivalent references. A scenario can illustrate several related requirements without combining unrelated behaviors.
 
 ## Step Arguments
 
@@ -151,49 +147,28 @@ Given the following accounts exist:
   | Grace | grace@example.com | Free |
 ```
 
-- Use clear, short headers with consistent naming.
-- Keep rows aligned for source readability. Row meaning must be clear from the preceding step and headers.
+- Use clear, short headers when the table needs them.
+- Keep rows aligned for source readability. Make each row's meaning clear from the preceding step and any headers.
 - A `Data Table` describes one step's data; an `Examples` table supplies alternative values for an outline.
 - Escape a newline, literal pipe and literal backslash in a cell as `\n`, `\|` and `\\` respectively.
 - Keep tables focused enough to read as examples. Split meaningful categories rather than accumulating a large data dump.
 
 ## Language of the Scenarios
 
-Use the agreed documentation/domain language consistently. For localized Gherkin, put `# language: <code>` on the first line of the Gherkin block and use that language's exact keywords. English is the default when no language directive is present.
-
-Keep machine identifiers such as `BR-001`, `FR-001` and `AC-001` unchanged. Translate descriptions and step prose consistently with the chosen domain vocabulary; do not mix keyword dialects within a block.
-
-## Anti-Patterns
-
-- Unrelated behaviors or action sequences in one scenario.
-- A vague outcome with no observable signal.
-- Hidden storage or implementation details replacing the required public outcome.
-- A navigation tour where a starting state would communicate the same context.
-- A `Background` containing conditions irrelevant to some affected scenarios.
-- Scenario names, steps and referenced requirements using inconsistent terms.
-- Outline rows that add volume but no distinct behavioral information.
-- Data Tables confused with `Examples` tables.
-- A required rule or outcome stated only in a description or comment.
-- An AC identity inherited from `Feature`/`Rule` or reused across scenarios.
-- A scenario depending on another scenario's outcome.
+Use the agreed language for descriptions and step text. For localized keywords, put `# language: <code>` on the first line of the Gherkin block and use the selected dialect throughout. Keep domain terms consistent and preserve identifiers such as `BR-001`, `FR-001` and `AC-001`.
 
 ## Quick Checklist
 
 Before finalizing the acceptance criteria, review:
 
-- [ ] One cohesive behavior per scenario, with all necessary context stated.
-- [ ] Faithful coverage of agreed rules and requirements, including relevant failure and boundary outcomes.
-- [ ] Concrete, meaningful data and consistent domain vocabulary.
-- [ ] Clear context/action/outcome, with observable `Then` results.
-- [ ] No incidental interface or internal storage mechanics replacing domain behavior.
+- [ ] Each scenario has one cohesive behavior, independent context, meaningful data and observable outcomes.
 - [ ] `Background` used only for relevant shared preconditions and placed before its container's scenarios.
 - [ ] Ungrouped scenarios placed before `Rule` blocks; each `Rule` names its BR ID.
 - [ ] Each `Scenario`/`Scenario Outline` has a unique scenario-level AC tag.
 - [ ] Every outline parameter matches an `Examples` header and has meaningful concrete rows.
 - [ ] Data Tables and Doc Strings belong to the intended preceding step; escaping and delimiters are correct.
 - [ ] Correct colon placement, readable indentation and matching Markdown fences.
-- [ ] Agreed language/dialect, with a language directive when needed.
-- [ ] No unresolved instruction placeholder or unapproved choice in final content.
+- [ ] Consistent scenario prose and keyword dialect, with a language directive for localized keywords.
 
 ## Reference Templates
 
