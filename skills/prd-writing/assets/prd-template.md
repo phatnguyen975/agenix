@@ -16,8 +16,7 @@ Replace the angle-bracket prompts with actual content. End each metadata line ex
 > **Status:** <Review state of this revision, such as Draft or Approved>  
 > **Owner:** <Person or role accountable for maintaining this PRD>  
 > **Revision:** <Current document revision under the project convention>  
-> **Last Updated:** <Date this revision was last updated, YYYY-MM-DD>  
-> **Baseline:** <Parent or prior baseline document, revision if known; omit if absent>
+> **Last Updated:** <Date this revision was last updated, YYYY-MM-DD>
 
 ## Executive Summary
 

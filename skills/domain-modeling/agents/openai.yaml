@@ -1,4 +1,4 @@
 interface:
   display_name: "Domain Modeling"
-  short_description: "Design, review, and evolve business domain models with DDD"
-  default_prompt: "Use $domain-modeling to model the business domain from these requirements, clarifying terminology, rules, and boundaries."
+  short_description: "Clarify domain concepts, responsibilities, rules, and behavior"
+  default_prompt: "Use $domain-modeling to create or revise the domain model for this scope, using the available evidence to clarify concepts, responsibilities, rules, and behavior."
