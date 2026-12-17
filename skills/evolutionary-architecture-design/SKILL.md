@@ -1,6 +1,6 @@
 ---
 name: evolutionary-architecture-design
-description: Design, review, and evolve software architecture using evolutionary architecture principles. Use for new or existing systems, from end-to-end design to focused architectural decisions, to address architectural drivers, evaluate trade-offs, and enable safe, incremental evolution through adaptable structures and architectural fitness functions. Do not use for implementation code, detailed database or API schemas, UI design, tactical domain modeling or infrastructure provisioning.
+description: Design a new software architecture or evolve an existing one. Use for system blueprints or decisions about boundaries, interactions, deployment, or other choices that materially affect architectural drivers. Compare trade-offs, record significant decisions, and guide incremental change with architectural fitness functions.
 metadata:
   author: phatnguyen975
   version: "1.0"
@@ -10,117 +10,68 @@ metadata:
 
 ## Purpose and Scope
 
-Design or evolve a **sufficient, defensible software architecture that can change safely**. Work from architectural drivers, choose boundaries and interactions deliberately, evaluate important trade-offs, preserve decision rationale, and protect critical properties as the system evolves. Use scenario-specific evidence rather than prescribing an architecture style, technology, or complexity level.
+Design architecture around the requirements and constraints that shape it. Make the design feasible today and able to change incrementally as needs evolve. Use the same method at system, subsystem, or decision scope.
 
-This skill supports three **task intents**, not three separate design methods:
+- **Design** establishes the initial architecture of a new system or subsystem and identifies how it can accommodate foreseeable changes.
+- **Evolve** assesses the existing architecture against the affected drivers and, when a change is requested, designs the target and any states needed to reach it.
 
-- **Design:** establish architecture for a new system or a new architecturally significant subsystem.
-- **Evolve:** change an existing architecture; distinguish observed current, transition, and proposed target states.
-- **Review:** assess an existing or proposed design against its drivers; recommend changes without silently making or approving them.
+Keep the work at architecture level. Detailed API and database schemas, tactical domain models, UI design, implementation, and infrastructure provisioning belong to their respective disciplines. Consider a technology choice when it materially changes the design's feasibility, qualities, or cost of change.
 
-A task may be **end-to-end** (architecture description and any significant ADRs) or **focused** (one boundary, quality trade-off, ADR, fitness function, or migration). Follow only relevant steps and produce only requested or necessary artifacts. Do not create a full architecture document to answer a focused question. A review is read-only unless the user requests edits.
+## Inputs
 
-**In scope:** system context; architecturally significant capabilities and quality requirements; constraints; styles and deployment topology; modules and service boundaries; architecture-level data, integration, security and operational policies; key runtime/deployment behavior; technology trade-offs; decisions, fitness functions and migration planning.
+Use the requested scope, relevant behavior and quality expectations, constraints, existing decisions, and the project's output conventions. For Evolve, inspect relevant architecture records, source, configuration, deployment evidence, or measurements. Check which revision and environment the evidence describes. Record discrepancies or missing evidence when they affect the decision.
 
-**Out of scope:** class-level and tactical domain modeling, API fields, database table schemas, UI/UX, application code, tool configuration, deployment scripts and runbooks. Record architecture-level obligations and interfaces; hand implementation details to another workflow. A framework or vendor choice belongs here only if it materially affects architectural drivers.
-
-## Deliverables and Conventions
-
-Use the caller's requested format and destination, or the project's established architecture records and conventions. Preserve driver traceability, decision state and evidence in that format. When a requested artifact has no supplied or established location, use these defaults:
-
-- `docs/system-design.md` — living architecture description using the twelve-section arc42-inspired structure in the [System Design Template](assets/system-design-template.md). Load it when that structure is needed for the requested architecture document.
-- `docs/decisions/NNNN-short-title.md` — an ADR for a new or materially changed, architecturally significant decision that needs a durable record. Use the [ADR Guide](references/adr-guide.md) and, if no project format governs, the [ADR Template](assets/adr-template.md).
-
-For a **focused design or review**, return the decision, analysis, affected architecture documentation or suggested diff at the requested scope; do not force the full document or create a redundant source of truth. Reuse existing requirements, decision records and checks by reference. When the caller owns the output, return the scoped contribution for that record. Do not overwrite unrelated content or reformat an existing repository merely to match this skill.
-
-Use the project's writing language and documentation conventions; default to English when absent. In templates, `<...>` gives instructions for what to fill, not literal output. Do not emit template comments, sample rows or unresolved placeholders as completed architecture documentation.
-
-## Core Principles
-
-1. **Distinguish evidence from intent.** Label stakeholder-confirmed facts, observed implementation, estimates, assumptions, proposed choices and unknowns. Cite their sources. Do not invent targets, approvals, historical reasoning, test results, owners or compliance claims.
-2. **Start with drivers.** Prioritize architectural requirements and constraints before style or technology. Define measurable quality scenarios when a criterion is relevant; an unconfirmed target is a gap to resolve, not a license to invent a number.
-3. **Keep states distinct.** Separate as-is, transition and target design; distinguish design coverage from demonstrated runtime compliance; distinguish proposed from accepted decisions and planned from active checks.
-4. **Make trade-offs explicit.** Compare materially different, viable choices for open, consequential questions. Prefer the simplest design supported by the actual drivers and evidence. Do not manufacture alternatives for mandated choices.
-5. **Defer choices, not obligations.** Defer an optional decision only when an interim design is viable, the decision can be revisited safely, and a trigger, owner role and next action are clear. Unmet mandatory requirements remain visible.
-6. **Evolve incrementally.** Reassess affected drivers, contracts, data ownership, failure modes and guardrails after structural revisions. For live systems, design compatibility, verification, cutover, rollback or forward recovery, and retirement.
-7. **Protect important properties.** Define objective architecture fitness functions or explicit review methods for critical change-sensitive characteristics where feasible. Do not claim an unimplemented check is active; not every ADR requires its own check.
-8. **Record consequential rationale.** Use ADRs for new significant choices and supersession for changed accepted decisions. Observed undocumented architecture is not a retroactively accepted ADR.
-9. **Respect human authority.** Reuse documented approval for unchanged decisions. Seek a decision from the accountable owner for unresolved material trade-offs, risk acceptance, requirement changes or breaking or irreversible changes. Keep affected choices proposed while confirmation is pending and continue independent work where possible.
-10. **Be proportionate.** Include only views, scenarios, concepts and records that explain a real driver, choice or risk. Do not require every possible diagram, pattern or check.
-
-## Terms and Statuses
-
-- **Architectural driver:** a significant function, quality scenario, mandatory constraint, or distinct stakeholder concern requiring architectural analysis. Default prefixes are `FUN`, `QUA`, `CST` and `CNC`, respectively. Do not turn every requirement or duplicate concern into a driver. Reuse stable IDs from the owning requirements or design.
-- **Quality scenario:** a specific stimulus source, stimulus, environment, affected artifact, response and response measure. A quality goal can group several scenarios. See [Quality Attributes](references/quality-attributes.md).
-- **Baseline:** the observed as-is architecture for an existing system, or an initial architecture candidate for a new system. The target is the architecture being proposed or approved; a baseline is not proof of suitability.
-- **Design coverage:** `addressed` (credible design explanation, not implementation proof), `gap` (known unmet need), `unverified` (insufficient information or validation), `accepted-risk` (documented shortfall explicitly authorized by an accountable human). Assess a hard constraint separately as `meets`, `gap` or `unverified`, with evidence. A non-waivable legal, contractual or other hard constraint cannot be waived merely by choosing `accepted-risk`; it requires an authorized change to the underlying obligation, if one is possible.
-- **Evidence:** `observed`, `analyzed`, `tested`, `measured`, `estimated` or `unverified`, with source, environment and limitations. These describe kinds of support, not a universal ranking of certainty.
-- **ADR status:** `proposed`, `accepted`, `rejected`, `deprecated`, or `superseded by ADR-NNNN`; use project conventions when already established.
-- **Deferred decision (`DD-nn`):** an optional choice not yet made, with safe interim approach and revisit condition.
-- **Fitness function (`FF-nn`):** an objective architectural integrity assessment. Execution status is `planned`, `active` or `suspended`; the last result is recorded separately as `pass`, `fail`, `not-run` or `unknown` when applicable. `active` requires evidence of an operating check, not a passing result.
-- **C4 container:** an application or data store in a logical architecture, not necessarily a Docker container or a separately releasable unit. A release/deployment unit is a different concern.
-- **Compatible change:** existing consumers and guarantees can continue without coordinated change; otherwise assess it as breaking, including for data and operational contracts.
-
-## Inputs and Reference Routing
-
-Inspect the user's task, repository instructions and the relevant requirements, existing design, ADRs, code topology, release/deployment evidence and available observations. Establish the system boundary and intended result from the available inputs. Identify relevant stakeholders, prioritized scenarios, hard constraints, existing dependencies, and — when changing a live system — migration restrictions. Ask only questions whose answers materially change the decision. Mark nonblocking unknowns explicitly and use reversible assumptions where safe.
-
-Load only the references for the active work, and open templates only when producing those artifacts. References are guides for particular design questions, not a required reading sequence:
-
-| Need                                                     | Reference                                                                  | Load When                                                             |
-| -------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Drivers, baseline, iteration, timing, technology choices | [Design Iteration](references/design-iteration.md)                         | Framing, choosing or refining a significant design                    |
-| Quality scenarios, tactics, trade-offs                   | [Quality Attributes](references/quality-attributes.md)                     | Defining or evaluating quality requirements                           |
-| Style/topology comparison                                | [Architecture Styles](references/architecture-styles.md)                   | A structural style or distribution choice is open                     |
-| Module/service/data boundaries                           | [Partitioning and Granularity](references/partitioning-and-granularity.md) | Partitioning, splitting, merging or assessing coupling                |
-| Architectural views                                      | [Views and Diagrams](references/views-and-diagrams.md)                     | Creating or revising context, structural, runtime or deployment views |
-| Crosscutting policy                                      | [Crosscutting Concepts](references/crosscutting-concepts.md)               | A policy spans multiple architectural elements                        |
-| Architecture guardrails                                  | [Fitness Functions](references/fitness-functions.md)                       | Defining, evaluating or revising fitness checks                       |
-| Safe migration                                           | [Incremental Change Patterns](references/incremental-change-patterns.md)   | Changing a running system with consumers or state to preserve         |
-| ADR lifecycle                                            | [ADR Guide](references/adr-guide.md)                                       | Proposing, reviewing or superseding an ADR                            |
-
-Do not load style, migration or vendor guidance solely because it exists. Reuse references already read; do not insert their entire text into the deliverable.
+Identify unresolved priorities, targets, constraints, or trade-offs that can change the outcome. Ask the accountable stakeholder when a dependent decision needs resolution and continue work that can proceed independently. Keep dependent choices provisional and label any informed, reversible assumptions used for minor gaps.
 
 ## Workflow
 
-**Apply these activities in order where dependencies exist, then iterate as evidence changes.** For focused tasks, start from known drivers and perform only the affected activities. For a review, evaluate and report without assuming permission to mutate files. Identify missing authority at the point it affects a decision. Bundle related requests for approval when the same evidence supports them.
+Apply the steps needed for the requested outcome. Open the linked guidance only for the decisions or outputs it supports.
 
-### Phase 1: Frame the Architecture Problem
+### 1. Frame the Design
 
-1. **Discover intent and baseline.** Identify Design, Evolve or Review and the exact scope. Examine existing evidence and accepted decisions; describe observed facts separately from the proposed state. For a new system, record the decision context instead of pretending an as-is implementation exists.
-2. **Define context and drivers.** Identify external actors/systems, key responsibilities, relevant stakeholders, constraints and important functional scenarios. Derive quality scenarios with objective criteria or explicitly unconfirmed targets. Assign IDs and rank by importance, design difficulty, timing and interactions. Read [Design Iteration](references/design-iteration.md) and [Quality Attributes](references/quality-attributes.md) when this analysis is needed.
-3. **Resolve design-blocking ambiguity.** Identify conflicting scope, priorities or targets that could change the architecture. Bring unresolved material decisions to the accountable owner. For a review, report gaps and their implications. For design or evolution, keep dependent choices provisional until the information is available.
+Identify the system boundary, affected people and external systems, owned responsibilities, and the specific decision or outcome. Select the functions, quality scenarios, constraints, and stakeholder concerns that can change the design. Prioritize these **architectural drivers** by impact, uncertainty, and timing, and reuse their source identifiers where available.
 
-### Phase 2: Establish and Evaluate a Candidate
+For Evolve, establish the observed baseline as far as the evidence allows and identify affected guarantees and prior decisions. If actual behavior diverges from an accepted design, record both and their sources. Keep current, transition, and target states identifiable. Trace consequential claims to their evidence and mark what remains assumed or unknown.
 
-4. **Develop architecture candidates.** For an existing system, use the observed as-is baseline to identify gaps and candidate changes. For new design, establish an initial candidate and compare alternatives when a meaningful structural choice is open. Define major responsibilities, modules/containers, interfaces, data ownership, deployment/release boundaries and critical dependency paths. Load style/partitioning references only when those decisions matter.
-5. **Evaluate consequential choices.** Walk priority scenarios — including failure and change scenarios — through candidates. Assess whether each hard constraint is met, violated or unverified. Compare operations, cost, coupling, consistency, security, reversibility and migration. For architecture-level technology choices, distinguish mandated, retained existing and open options; compare viable alternatives when a choice is open, and verify consequential claims. Apply the decision-timing and technology-evaluation guidance in [Design Iteration](references/design-iteration.md) when relevant. Investigate material uncertainties rather than asserting suitability. Record the preferred candidate, remaining gaps and significant proposed ADRs.
-6. **Review the proposed direction.** Present the proposed direction and its trade-offs. Before requesting acceptance of a breaking or irreversible change, assess the impact in Phase 3 so the owner can decide on the complete proposal. For review-only tasks, report findings and recommendations.
+Use [Driver Prioritization](references/design-iteration.md#identify-and-prioritize-drivers) when drivers compete for attention. Use [Quality Scenarios](references/quality-attributes.md#write-a-quality-scenario) when quality expectations need observable criteria.
 
-### Phase 3: Refine and Plan Evolution
+### 2. Compare and Refine the Design
 
-7. **Refine high-impact gaps.** Choose the driver(s) and architecture element(s) that the next iteration must address. Evaluate relevant tactics, allocate responsibilities and interfaces, and refine the affected candidate. Reassess previously addressed drivers and constraints. Repeat while iterations add credible design progress; escalate material uncertainty or conflicting priorities instead of looping indefinitely.
-8. **Describe consequential behavior.** Capture the required context/structure, significant success/failure runtime paths, data consistency, trust boundaries, and deployment/failure isolation. Use views and crosscutting policies only where they communicate relevant architectural obligations.
-9. **Define evolution safeguards.** Specify objective checks for critical, regression-prone properties with criteria, ownership, cadence, response and actual execution state. For changes to a running system, plan compatibility phases, affected consumers and data, verification, safe cutover, recovery and retirement.
-10. **Assess risk and approvals.** Trace every relevant driver to design coverage and evidence; record unknowns and residual shortfalls. Obtain the accountable owner's decision on material trade-offs that need authorization, including a breaking or irreversible migration, a change to an agreed target or acceptance of a risk exception. Reuse an applicable decision already made on the same scope and impact. Architecture acceptance records a design decision. Execution of cutover or other operational changes requires its own authority. Apply the hard-constraint rule under [Terms and Statuses](#terms-and-statuses).
+For a material open choice, compare plausible candidates and assess retaining the current design on the same terms when one exists. Describe each candidate's relevant responsibilities, interfaces, dependencies, data authority, and release or operating boundaries. Compare candidates against the same drivers and record whether each binding constraint is met, violated, or unverified. Set aside candidates with known violations and keep feasibility provisional where a binding constraint remains unverified.
 
-### Phase 4: Deliver and Verify
+Walk the important success, failure, or change scenarios through the remaining candidates. Explain trade-offs and residual risks using the evidence available. When a high-impact claim needs measurement or an experiment, specify the check and keep the affected conclusion provisional.
 
-11. **Update only requested/necessary artifacts.** For end-to-end design, follow the formats selected under [Deliverables and Conventions](#deliverables-and-conventions). For focused tasks, update only affected sections/files or report recommendations. Ensure as-is, transition and target descriptions, statuses and internal links are consistent. A user request to edit named files authorizes those scoped edits, not unrelated destructive changes.
-12. **Verify and report.** Check driver coverage, constraints, scenarios, trade-offs, ADR state, diagram consistency, fitness checks, migration safety and unresolved approvals. Use the caller's summary format when supplied. Otherwise report the scope and deliverables, decisions and their status, the checks performed with their evidence limits, and unresolved risks or decisions. For review, give the location or driver, evidence, impact and recommended action for each material finding. Do not claim validation that was not performed.
+Recommend a feasible direction supported by the priority drivers and evidence. When none is established, explain the blocking constraint, trade-off, or evidence gap. After a refinement, recheck the drivers it affects.
 
-## Update and Review Rules
+Read [Candidate Evaluation](references/design-iteration.md#compare-and-refine-candidates) for difficult comparisons and [Technology Choices](references/design-iteration.md#evaluate-architecture-level-technologies) for significant technology decisions. Use [Architecture Styles](references/architecture-styles.md) when choosing an internal dependency pattern, deployment topology, or interaction model. Use [Partitioning and Granularity](references/partitioning-and-granularity.md) when responsibilities, data, or release boundaries are open, and [Quality Tactics](references/quality-attributes.md#select-tactics-and-assess-side-effects) when choosing how to satisfy a quality scenario.
 
-- Compare the requested target against observed as-is and accepted prior decisions. Preserve important architectural history. If an accepted decision materially changes, propose a new ADR; supersede the old one only when the replacement is accepted.
-- Keep current, transition and target diagrams and obligations labeled; never render planned components as deployed. Trace affected consumers, contracts, data authority, invariants, failure behavior, releases, policies and fitness functions.
-- Revisit a deferred choice when its signal fires; do not automatically implement the previously imagined answer. Temporary migration exceptions require owner, safety guard and retirement criteria.
-- A review records findings by severity/driver and suggests feasible alternatives; do not assert that code inspection alone verifies production quality, or rewrite historical ADRs as if they had been decided today.
+### 3. Plan for Change and Define Safeguards
 
-## Final Verification
+Identify credible changes and the boundaries that make them easier to deliver. Decide what must be settled now and what can wait safely. For a deferred decision, record the viable interim approach, owner, revisit trigger, and latest safe decision point. Use [Decision Timing](references/design-iteration.md#time-decisions-and-manage-uncertainty) when postponement or reversal has material cost.
 
-- The task intent, system boundary and source of each consequential fact are clear; unresolved assumptions, targets and approval conditions are visible.
-- All relevant architectural drivers are traced to design coverage and available evidence; quality scenarios have six parts or explicit, actionable missing information. Hard constraints are assessed, not silently overridden.
-- Candidate comparisons address the same priority drivers; significant open choices, including architecture-level technologies, have rationale and real trade-offs. Mandated and retained existing technologies are not presented as invented competitions. Document statuses distinguish proposals, accepted decisions, design coverage and verified outcomes.
-- Major elements, ownership, cross-boundary flows and release/deployment boundaries agree across views; no C4 container is equated automatically with a release unit.
-- Critical change-sensitive properties have feasible checks or explicit gaps, with execution status. Deferred choices have a viable interim approach, owner and revisit signal.
-- Breaking changes and migrations account for compatibility, verification, cutover, rollback/forward recovery and retirement; any required human authorization is explicit.
+When an existing system must transition, use [Incremental Change Patterns](references/incremental-change-patterns.md) to sequence verifiable steps. Cover affected consumers and data, compatibility during coexistence, cutover evidence, recovery, and retirement of temporary paths. Revisit the proposed direction if no viable transition can preserve the required guarantees.
+
+Bring material changes to approved commitments, breaking changes, irreversible steps, or risk exceptions to the accountable owner with their impacts and options. Identify which operational transition steps require separate execution authority.
+
+For important properties that can regress as the system changes, define objective [Fitness Functions](references/fitness-functions.md) where feasible. Record the criterion, execution plan, ownership, and response to failure. Report operating state and actual results separately. Where an objective check is unavailable, record the evidence needed and how the property will be assessed.
+
+### 4. Document the Outcome
+
+Describe the design at the requested depth and link to owning requirements, decisions, and checks. Use [Views and Diagrams](references/views-and-diagrams.md) when selecting views or preparing a Mermaid diagram. Use [Crosscutting Concepts](references/crosscutting-concepts.md) to define material rules that span elements or views.
+
+Record significant new or changed decisions with the [ADR Guide](references/adr-guide.md#decide-what-deserves-a-record). Use the [ADR lifecycle](references/adr-guide.md#status-and-supersession) when replacing a decision and preserve accepted decision history.
+
+## Outputs
+
+Use the requested format and destination for each artifact, followed by project conventions. For an artifact without a more specific location, put a full design at `system-design.md` in the project documentation directory and ADRs in its `decisions/` subdirectory. Use `docs/` if the documentation directory is unspecified. Follow the requested or project documentation language, with English as the fallback.
+
+Use the [System Design Template](assets/system-design-template.md) and [ADR Template](assets/adr-template.md) when their formats fit the task and no specific format governs. Use only the sections needed to explain the architecture and address material gaps. Preserve unrelated content when updating an existing design. If the destination holds an unrelated artifact, choose another authorized path or confirm a new destination before writing.
+
+For a focused decision, assessment, or amendment, return the findings, decision, or scoped update the caller needs. State the supporting evidence, unresolved decisions or risks, and next validation. For an assessment-only request, report the findings without editing artifacts.
+
+## Verification
+
+- Trace each relevant driver to a design response, evidence, and any remaining gap. Ensure a proposal, a design rationale, and a demonstrated result are identifiable as such. Keep unresolved hard constraints visible.
+- Check responsibilities, interfaces, data authority, failure behavior, and applicable views against one another and against significant ADRs. Verify artifact links and render Mermaid diagrams where a compatible renderer is available.
+- Check that planned fitness functions are distinguishable from operating checks and their outcomes. For migration, verify each affected compatibility interval, cutover criterion, recovery boundary, and retirement condition.
+- State what you inspected, reasoned through, or actually ran, with environment or scope limits where relevant. Record the evidence or authorization still needed for any dependent decision.

@@ -53,7 +53,7 @@ Execution and publication follow the maintainer's authorization for the selected
 | 3   | [ideation](skills/ideation/SKILL.md)                                                 | Explore meaningful options and document the basis for a direction.                       | Complete |
 | 4   | [prd-writing](skills/prd-writing/SKILL.md)                                           | Connect product outcomes, user journeys, requirements and success measures.              | Complete |
 | 5   | [domain-modeling](skills/domain-modeling/SKILL.md)                                   | Define business language, boundaries and invariants independently of implementation.     | Complete |
-| 6   | [evolutionary-architecture-design](skills/evolutionary-architecture-design/SKILL.md) | Connect drivers, trade-offs, incremental change and fitness functions.                   | Pending  |
+| 6   | [evolutionary-architecture-design](skills/evolutionary-architecture-design/SKILL.md) | Connect drivers, trade-offs, incremental change and fitness functions.                   | Complete |
 | 7   | [codebase-design](skills/codebase-design/SKILL.md)                                   | Define source boundaries, ownership, dependencies and structural checks.                 | Pending  |
 | 8   | [database-design](skills/database-design/SKILL.md)                                   | Derive data models, integrity rules and access patterns from requirements.               | Pending  |
 | 9   | [spec-writing](skills/spec-writing/SKILL.md)                                         | Define feature behavior, states and verifiable acceptance scenarios.                     | Complete |
@@ -71,6 +71,24 @@ Execution and publication follow the maintainer's authorization for the selected
 | 21  | [handoff](skills/handoff/SKILL.md)                                                   | Preserve decisions, evidence, incomplete work and the next safe action across sessions.  | Complete |
 
 ## Verification Receipts
+
+- **`evolutionary-architecture-design`** uses four numbered steps for initial design and evolution, with an assessment-only path that returns findings. The entrypoint fell from 2,511 to 1,136 whitespace-delimited words and total Markdown from 17,409 to 8,101. The design and ADR templates cover applicable topics with optional sections, and Codex metadata and the catalog describe the same scope. A supplied documentation directory provides the fallback base for both artifacts when project conventions are silent.
+
+  Checked the method against [SEI ADD](https://www.sei.cmu.edu/library/attribute-driven-design-method-collection/), [Building Evolutionary Architectures](https://www.thoughtworks.com/content/dam/thoughtworks/documents/books/bk_building_evolutionary_architectures_second_edition_free_chapter.pdf#page=9), [arc42](https://arc42.org/overview/), and [MADR](https://adr.github.io/madr/). Checked the diagram conventions and examples against [C4 notation](https://c4model.com/diagrams/notation), [Mermaid flowcharts](https://mermaid.js.org/syntax/flowchart.html), and the [PostgreSQL protocol](https://www.postgresql.org/docs/current/protocol.html).
+
+  The skill-creator validator, standalone routing, UTF-8, YAML and Codex metadata, template and Markdown structure, 31 local links, and 17 inbound links passed. Existing [system](skills/agx-architect/references/system.md#design-and-evaluate), [stack](skills/agx-architect/references/stack.md), and ADR consumers retain their referenced paths and anchor. The Git whitespace check reported three intentional Markdown hard breaks in the system design metadata, with other changed lines passing.
+
+  Mermaid 11.17.2 rendered all five C4 flowcharts and the runtime sequence diagram in headless Edge after the final protocol and caption changes. Checked SVG labels, group boundaries, directions, and legends in the source. Confirmed that the browser-rendered inputs match the final titles and diagram sources.
+
+  Independent walkthroughs using isolated copies covered a new CLI, a staged store migration, an assessment-only request, a technology choice with missing evidence, conflicting binding constraints, an effective amendment with stale ADR metadata, a future-effective accepted decision, and a caller-owned chat format. Read back generated CLI artifacts and checked links and proposed statuses. Refined destination precedence, status reconciliation, unknown date handling, and trial execution language after the walkthroughs.
+
+  The follow-up checked all 13 files, including 95 prose paragraphs and 101 headings and table headers. It clarified what to report when feasibility is unestablished, how to select a safe output path, and who may write during a transition. Repeated the assessment and conflicting-constraint walkthroughs. A localized export-tool design used a new authorized path, and byte comparison confirmed the existing document was preserved.
+
+  The closing pass rechecked the worktree copy, reference scope and names, and outbound sources. It aligned candidate evaluation with the template when feasibility remains unverified, clarified when to revise a target after analyzing the transition, and separated trial results from routine execution. Independent walkthroughs checked an open storage decision on an offline desktop app and an existing store migration with legacy writers and a limited trial.
+
+  Comparison with the original fitness-function guide restored check examples for modifiability, security controls, observability, and data ownership. The method section now guides placement by evidence and records the agreed failure policy and approved exceptions. Markdown, prose, and link checks passed after the update.
+
+  The final link check included the [Parallel Run reference](https://www.thoughtworks.com/en-us/radar/techniques/parallel-run-with-reconciliation). The maintainer approved the skill and authorized committing and pushing the scoped change under the Git workflow. Installed-host execution was outside verification.
 
 - **`domain-modeling`** uses five ordered steps to create or revise a domain model and resolve the destination, with `docs/domain-model.md` as the fallback. The entrypoint fell from 1,768 to 760 whitespace-delimited words and total Markdown from 11,347 to 4,196. The selection description, Codex prompt, and catalog describe the modeling task in general terms. The template offers eight combinable sections, with a rule table and a scenario block where that structure helps.
 

@@ -1,94 +1,47 @@
 # Fitness Functions
 
-Use to define **objective, repeatable checks** that detect when architecture changes threaten important qualities or design constraints. An [architectural fitness function](https://www.thoughtworks.com/insights/articles/fitness-function-driven-development) evaluates a specified architectural property; it does not by itself establish that the overall design is correct.
+Use a [fitness function](https://www.thoughtworks.com/content/dam/thoughtworks/documents/books/bk_building_evolutionary_architectures_second_edition_free_chapter.pdf#page=9) to assess one or more architectural characteristics objectively as the system changes. Choose coverage by risk, such as regressions in dependency direction, compatibility, recovery, or service behavior. One check may protect several drivers, and one driver may need checks at several levels.
 
-## Selection and Coverage
+## Define the Check
 
-Start with **risk and drivers**, not with available tooling:
+| Field           | What to Specify                                                                                          |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| Property        | The architectural obligation and its driver or decision reference                                        |
+| Method and Data | What to inspect or measure, sample population, environment, workload, and observation window as relevant |
+| Criterion       | Observable pass condition and the source of the threshold or rule                                        |
+| Execution       | Where, when, and how often it runs, the accountable role, and the execution state                        |
+| Response        | Who responds and whether failure blocks progression, alerts, or starts investigation                     |
+| Result          | Latest known outcome, evidence, scope, and limitations when available                                    |
 
-1. Choose consequential scenarios, structural boundaries, contracts, ownership rules or evolution risks that can regress.
-2. Define a clear observable property, failure signal, decision owner and response.
-3. Choose a suitable method and cadence. Automate when repeatable, feasible and valuable; permit manual review when an objective protocol is possible but automation is impractical.
-4. Distinguish proposed checks from actually operating guardrails; do not present a plan as implemented enforcement.
+Use agreed criteria for requirements and label criteria still awaiting confirmation as proposed. If an early warning has a different threshold, state its own response.
 
-Aim to cover critical quality goals **by one or more appropriate checks**, but avoid a ceremonial one-to-one mapping of every driver or ADR to an FF. A single FF may protect several drivers; a single driver may require several FFs. A qualitative architectural decision may be best guarded by a periodic architecture review with defined criteria and artifacts.
+A service-level indicator measures service behavior and a service-level objective sets its target. The mechanism that evaluates the indicator against the target can serve as a fitness function. [Google SRE on Service Level Objectives](https://sre.google/sre-book/service-level-objectives/)
 
-## Function Specification
+## Select the Method and Placement
 
-Each `FF-nn` entry should state:
+Choose the earliest stage that can provide credible evidence for the property. Use build or review for structural checks, and integration or pre-release for interactions under representative conditions. Evaluate live behavior at runtime and schedule checks that require periodic evidence, such as restore rehearsals. [Google SRE on Testing for Reliability](https://sre.google/sre-book/testing-reliability/)
 
-| Field      | Guidance                                      |
-| ---------- | --------------------------------------------- |
-| Purpose    | Driver/decision IDs and property guarded      |
-| Check      | Method, measured population, data source      |
-| Criterion  | Explicit condition, units, environment/window |
-| Execution  | Stage, cadence, owner role, status            |
-| On Failure | Block, alert, investigate or decide           |
+| Property               | Typical Check and Placement                                                     | Evidence Limit                                              |
+| ---------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Module Isolation       | Dependency analysis for allowed directions and cycles on builds or reviews      | Covers the declared dependency model                        |
+| Modifiability          | Review effort or affected modules for representative changes                    | Covers the sampled changes and development context          |
+| Consumer Compatibility | Exercise supported producer and consumer revisions during integration           | Covers the exercised contracts and known consumers          |
+| Latency                | Pre-release load test or evaluation of a production latency indicator           | Covers the measured workload, population, and dependencies  |
+| Availability           | Evaluate successful outcomes or available time over the agreed service window   | Depends on the service boundary and eligible events or time |
+| Recovery               | Rehearse restore or failover and measure recovery time and recovered state      | Covers the exercised incident and affected data             |
+| Independent Release    | Rehearse release or rollback with other participants on supported versions      | Covers the exercised changes and versions                   |
+| Security Controls      | Verify allowed and denied operations at the trust boundary during integration   | Covers the exercised controls, actors, and paths            |
+| Observability          | Trace a representative fault across boundaries in a pre-release rehearsal       | Covers diagnosis for the exercised fault                    |
+| Data Ownership         | Verify which identities can write to the authoritative store during integration | Covers access through the tested write paths                |
 
-Where a trigger watches _headroom_, distinguish an **early-warning threshold** from the **mandatory quality target**. Choose both with stakeholder validation when they affect decisions. Define sampling, false positives and data availability where relevant. Do not silently invent a default percentage or date.
+Exercise distributed failure cases where they affect the driver, such as dependency unavailability, duplicate delivery, or partial results. Use the agreed failure policy to choose a blocking gate, an alert, or a review, and treat runtime signals as release gates only when that policy authorizes it. Record the scope, owner, and expiry of approved exceptions.
 
-**Example `FF-01`:**
+Automate repeatable checks where the feedback is valuable. A manual check can be objective if it identifies the inputs, procedure, criterion, cadence, and recorded outcome. If the property cannot be evaluated objectively yet, state the evidence needed, who should obtain it, and how the property will be reviewed in the meantime.
 
-- **Purpose:** protect `QUA-01` checkout response time.
-- **Check:** load-test peak of 250 requests/s; measure p95 latency and error fraction for the checkout endpoint; include the relevant dependencies.
-- **Criterion:** p95 ≤ 300 ms in the agreed five-minute window, with separately agreed error target.
-- **Execution:** pre-release performance stage; owner role: performance owner; **status: planned** until execution evidence shows it operates.
-- **On Failure:** block promotion and assess the regression against the architecture decision.
+## Track Execution and Results
 
-**Example `FF-02`:** module dependency test for `Ordering` → `Catalog`: direct imports of `Catalog` internals are forbidden; run on each build; **status: active** only when code/test evidence confirms it runs.
+Describe actual execution under the project's conventions. Use **Planned** for confirmed plans for routine execution, **Active** when evidence shows the check operates at its trigger or cadence, and **Suspended** when routine execution is paused. If routine execution is unplanned or its status is unconfirmed, state that explicitly. Record the result separately as **Pass**, **Fail**, **Not Run**, or **Unknown**.
 
-## Categories
+A trial can yield a result before a recurring check is configured. Report the trial's outcome and evidence within its tested scope. An active check can fail. Flag stale or missing results when a decision depends on them.
 
-These dimensions are useful labels; they are not mutually exclusive across dimensions:
-
-- **Atomic / holistic:** one architectural characteristic or interaction versus combined end-to-end behavior.
-- **Triggered / continuous / scheduled:** execute on a build, monitor ongoing behavior, or periodically re-evaluate an important property.
-- **Static analysis / runtime assessment:** inspect design/code/dependency artifacts or observe a running system under representative conditions.
-- **Automated / manual:** execution method. Manual checks still require criteria, cadence and a recorded outcome.
-
-Avoid using `static` to mean "fixed threshold" and `dynamic` to mean "variable threshold"; this conflates implementation/evaluation with conditional limits. An SLO defines a target. A monitor evaluating the observed indicator against that target can act as a fitness function when its evaluation and response are defined.
-
-## Check Patterns by Driver
-
-| Driver           | Suitable Guard                                 | Important Limitation                      |
-| ---------------- | ---------------------------------------------- | ----------------------------------------- |
-| Time Behaviour   | Representative load test, production SLI       | Test load and real traffic may differ     |
-| Availability     | Good-event ratio and failure drills            | Define denominator/exclusions             |
-| Recovery         | Restore test for RTO/RPO                       | A backup job alone does not prove restore |
-| Modularity       | Boundary and cycle assertions                  | Static rules cannot prove maintainability |
-| Modifiability    | Sample change exercises, change lead time      | Depends on change class/team context      |
-| Security         | Access tests, dependency checks, threat review | Scans alone do not establish security     |
-| Interoperability | Consumer/provider compatibility tests          | Unknown external consumers remain a risk  |
-| Deployability    | Release/rollback rehearsal and metrics         | Pipeline success is not rollback proof    |
-| Observability    | Correlation/log/metric coverage checks         | Presence of telemetry ≠ diagnostic value  |
-| Data Ownership   | Access-control or dependency checks            | Does not prove consistency behavior       |
-
-For user-facing SLOs, base measurements on **service experience** and clearly define the SLI population/window; avoid misleading averages. For distributed interactions, include negative tests (dependency unavailable, duplicate delivery, partial result, schema compatibility) where a corresponding driver exists.
-
-## Placement and Failure Policy
-
-- **Build or review:** fast boundary checks, cycles, architectural lint rules and contract shape checks.
-- **Integration/pre-release:** contract compatibility, scenario-specific load, failover and rollback exercises.
-- **Runtime:** SLI monitoring, alerting, queue depth/headroom, reconciliation lag and critical failure signals.
-- **Scheduled:** backup restore, incident exercises, security/architecture reviews, deprecation checks.
-
-Record whether a check **blocks**, **alerts**, or **opens a review**. A production alert should not automatically block deployments unless a specific policy says so. Add ownership, exception procedure and expiration for any approved waiver. Separate alert thresholds from the hard quality requirement.
-
-## Revisit Signals for Deferred Decisions
-
-A numeric FF can evaluate a DD when the signal is observable. Example: sustained queue lag approaches the business freshness target for two agreed observation periods; re-evaluate partitioning. Other revisit signals can be release milestones, a new regulatory requirement or a vendor contract end date; these are decision-review triggers, **not fake numeric fitness functions**.
-
-Record each DD's **interim design, signal, latest-safe decision point, owner and next step** in System Design §4.4. When a trigger fires, reassess options and their drivers; do not automatically execute a preselected migration.
-
-## When an Objective Check Is Not Yet Feasible
-
-If a quality requirement cannot yet be measured reliably, do not fabricate an FF with a guessed threshold. Specify the required observation or experiment, its owner and the decision it unlocks; record the missing validation evidence separately from whether the design credibly addresses the driver. A manual architectural review qualifies as a repeatable guardrail only when its inputs, criteria, cadence and result record are explicit.
-
-**Example:** a proposed independent-deployability guardrail asks whether `Catalog` can release against the supported `Ordering` contract without coordinating the other release. Initially assess this through a documented contract/release rehearsal. When it is implemented as an automated compatibility check, update the execution state and evidence rather than claiming the check always existed.
-
-## Lifecycle and Anti-Patterns
-
-- Mark execution status `planned`, `active` or `suspended` (method: `automated` or `manual`), with evidence for `active`. Record last result separately as `pass`, `fail`, `not-run` or `unknown`, with the date and evidence when available; use `not-run` if the check has never run. A trial on a named candidate can have a recorded result while ongoing operation remains planned. An active check can fail.
-- Keep a source of truth for each check; define ownership of its threshold and runtime environment. If a measure is still unconfirmed, document a check proposal without inventing a pass threshold.
-- Review check usefulness, flakiness, false positives and changing business drivers; retire obsolete guardrails with a documented decision.
-- Reject subjective tests ("architecture is clean"), silent estimate-to-target promotion, unexecuted checks called enforced, or code coverage called a direct modifiability measure.
+For example, a build check can enforce that the Ordering module uses the Catalog module's public interface. Specify which dependency forms the check can see and who handles exceptions. If it ran once locally, report that trial separately from any proposed build enforcement. Revisit the check when its driver, dependencies, or evidence quality changes.

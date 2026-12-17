@@ -1,81 +1,35 @@
 # Partitioning and Granularity
 
-Use when assigning responsibilities, choosing boundaries, checking coupling and evaluating service extraction. Strategic domain concepts can inform architectural boundaries; detailed DDD tactical modeling is out of scope.
+Use to assign architectural responsibilities and decide what should share a module, data boundary, runtime, or release. Assess each boundary at the level that matters to the driver.
 
-## Partitioning Choices
+## Assign Responsibilities and Interfaces
 
-- **Business/domain-aligned:** group responsibilities with a shared business purpose and change pattern; favors changes contained within a capability boundary.
-- **Technical/layered:** group by technical responsibility; favors consistency within technical concerns but can spread business changes across layers.
-- **Hybrid:** organize domain modules internally with explicit technical layers, or isolate a shared platform function where evidence supports it.
+Start with related behavior and expected change. Group responsibilities by business capability or coherent technical purpose. Use business vocabulary and invariants to find boundaries and identify where translations are necessary. A bounded context gives a domain model a scope of meaning and can span or share technical units.
 
-No partition is automatically the right release boundary. Conway's law is a **design consideration**: team communication and ownership influence the architecture; inspect coordination costs and mismatches, do not use it as a deterministic formula.
+For each candidate boundary, identify what it owns, what other elements can access, and which contracts they may depend on. Keep policy and data authority with a clear owner. Check allowed dependency direction and who must coordinate changes to contracts. Team communication and ownership can inform the design. [Conway's original discussion](https://www.melconway.com/Home/Conways_Law.html)
 
-## Boundary Discovery
+## Assess Coupling and Release Independence
 
-**Candidate signals:** business capability, change cadence, domain language, data ownership, transaction invariants, security/trust zone, team ownership, scaling/failure needs and integration surface.
+| Coupling | Question                                                                                              |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| Static   | Which build, schema, configuration, or platform dependencies require participants to evolve together? |
+| Runtime  | What must be available or respond within the same interaction, and what happens when it cannot?       |
+| Release  | Can each part release or recover independently under the supported contract and data states?          |
 
-- **Bounded context:** a boundary of consistent domain-model meaning. A context may map to one module, multiple applications or part of a larger releasable unit; there is no mandatory one-to-one mapping to a microservice.
-- **Subdomain (core/supporting/generic):** business differentiation informs design effort and investment; it does not dictate physical decomposition.
-- **Module:** cohesive unit of software responsibility with a public contract and hidden internals.
-- **C4 component:** grouping of functionality within one container; not a separately deployable C4 unit.
+Consider splitting where release cadence, scale, trust, ownership, or fault isolation differs materially. Consider grouping where transaction invariants, frequent coordinated changes, or operational capacity dominate. Assess coupling using the planned change path or actual release evidence.
 
-Prefer high cohesion, explicit responsibility and minimal change propagation. Record allowed dependency directions and an owner _role_ where known. Shared utilities must not become an accidental place for unrelated business logic.
+A synchronous dependency can couple latency and availability during an interaction. An asynchronous link may reduce temporal coupling while preserving schema, operational, or broker dependencies. Inspect actual version and release dependencies before drawing conclusions from shared infrastructure.
 
-**Example:** `Catalog` and `Ordering` can be separate modules in one application, with distinct ownership of catalog and order records. Both can remain within one deployment if no independent-release driver exists.
+For independent-deployability analysis, an **architecture quantum** is a cohesive, independently deployable unit whose required elements are tightly coupled. The lens considers static dependencies and synchronous runtime coupling, including coupling between units during distributed workflows. Use it when it clarifies release and operating boundaries. A C4 container labels a logical application or data store, while a release unit describes what is versioned and deployed together. [Software Architecture: The Hard Parts](https://www.oreilly.com/library/view/software-architecture-the/9781492086888/ch02.html)
 
-## Coupling and Architectural Quanta
+## Establish Data Authority and Consistency
 
-An architectural quantum (as used in evolutionary architecture literature) is an analysis lens for _independent deployability and coupling_: a functionally cohesive, independently deployable unit with tightly coupled static dependencies and synchronous dynamic interactions inside the assessed boundary. It is not synonymous with a module, C4 container, runtime instance, team or process, and real systems may not have perfectly independent quanta.
+Identify the authority for each consequential fact or invariant, the actors allowed to change it, and how other elements read or update it. A shared physical store can host privately owned schemas or tables. A shared mutable schema can force coordination when several elements depend on its representation or write behavior.
 
-Distinguish:
+For a replicated or derived view, define freshness, reconciliation, and deletion behavior when material. If an invariant crosses distinct write boundaries, specify the guarantee during normal and degraded operation. Evaluate local transactions, orchestration or compensation, or looser consistency according to the scenario, including duplicate and out-of-order observations where applicable. For temporary changes in authority during coexistence, use [Plan Transition States](incremental-change-patterns.md#plan-transition-states).
 
-- **Static coupling:** build-time/configuration/data/platform dependencies that can force coordination (e.g. shared mutable schema, library ABI, shared release infrastructure).
-- **Dynamic coupling:** runtime communication dependencies. A required synchronous call can couple availability/latency during a workflow; an asynchronous link can reduce temporal coupling, but broker/schema/shared-data dependencies can still couple releases or operation.
-- **Release coupling:** empirically observed or design-required coordination: can one element change, release and roll back without synchronized modification of another? A separately packaged artifact is not necessarily independently releasable.
+## Check the Proposed Boundaries
 
-**Do not algorithmically merge every pair of units sharing a datastore, broker or synchronous call into one quantum.** Sharing infrastructure is not sufficient evidence of lockstep deployment; a synchronous call may affect one workflow without making all releases inseparable. Instead ask:
+Walk a representative change and failure through the boundaries. Inspect dependency cycles, access to private data or internals, and coordinated release steps. Static dependency counts may identify places to investigate. Evidence about change propagation or release coordination is more direct when the driver concerns independent change.
 
-1. Can this artifact deploy or roll back independently while contracts and required data remain compatible?
-2. Which dependencies must change in lockstep under expected scenarios?
-3. What runtime critical paths and failure domains are coupled, and what does that imply for driver measures?
-4. Are boundaries cohesive and independently governed, or only separately packaged?
-
-Record the meaningful result in the architecture description **only if** it changes a granularity or deployment decision. A monolith usually has one application release quantum; microservices **seek** independent quanta but can create a distributed monolith through coordinated deployment and shared schemas.
-
-## Granularity Trade-Offs
-
-| Reason to Split                      | Reason to Keep Together                        |
-| ------------------------------------ | ---------------------------------------------- |
-| Different release cadence            | Transactional invariants                       |
-| Distinct scaling demands             | Frequent chatty workflows                      |
-| Security or fault isolation          | High cross-module change coupling              |
-| Different ownership and change rates | Shared operational/skill constraints           |
-| Independently valuable capability    | Data dependencies requiring strong consistency |
-
-A split does not automatically improve reliability: synchronous chains may preserve the failure coupling. A very cohesive component is not automatically a separate service: include operations, release automation, observability, cost and migration.
-
-**Decision example:** order placement and inventory reservation are often revised together and require a clear oversell invariant. Keep in-process until a high-priority driver justifies separation; if split, explicitly document reservations, duplicates, failure handling, compensations and customer-visible semantics.
-
-## Boundary Counterexamples
-
-- **Separate modules, one release:** `Catalog` and `Ordering` have different data and public contracts but are shipped as one modular application. Domain separation does not imply independent deployment.
-- **Separate processes, coupled releases:** two services both write the same business tables and require coordinated schema changes. Separate infrastructure does not prove architectural autonomy; shared private schemas or contracts with compatibility can reduce this coupling.
-- **Asynchronous events, coupled operation:** a broker outage prevents all new acknowledgements because publishing has no durable handoff. The interaction looks asynchronous but the required workflow remains dependent on broker availability; analyze durability and customer-visible semantics.
-
-## Data and Consistency Boundaries
-
-- Assign **one authoritative writer/owner per logical data set** where independence is intended. Other consumers use owned interfaces or sanctioned published copies. A **shared physical database server** is compatible with private schemas/tables; a **shared mutable data model** can create release coupling.
-- A modular monolith can use one physical database with module-owned schemas/data; direct cross-module writes still violate logical boundaries.
-- For read models, decide source of truth, propagation delay, replay/reconciliation and deletion semantics. Copies do not become multiple authorities without a deliberate conflict-resolution policy.
-- Where operations span independent persistence boundaries, identify consistency guarantee, idempotency, event delivery, ordering, rollback/compensation and failure recovery. Consider local transactions, sagas, outbox/inbox or API composition when the scenario warrants them; do not mandate a specific pattern.
-- During migration, temporary shared access or dual writes may be necessary. Mark them as **transition exceptions** with owner, verification and retirement condition rather than presenting them as the target steady state.
-
-## Structural Signals and Guardrails
-
-- **Afferent coupling (`Ca`):** count of elements depending on an element.
-- **Efferent coupling (`Ce`):** count of elements on which it depends.
-- **Instability (`I = Ce / (Ca + Ce)`):** coupling ratio, undefined when `Ca + Ce = 0`; it is _not_ a universal quality score.
-- **Cycles:** cyclic dependencies between governed modules/services. Reject them when architecture layering or autonomy requires an acyclic graph.
-- **Change coupling:** percentage of relevant changes spanning boundaries, or releases requiring coordination; often more directly useful than static counts.
-
-Choose measurement scope and thresholds per project; do not assert that lower coupling numbers always mean better quality. Example fitness rule: "`Ordering` must not import `Catalog` internals; dependencies use the published module contract" (checked at each build). See [Fitness Functions](fitness-functions.md).
+For example, Catalog and Ordering can have different owners and public interfaces while releasing one application. Conversely, separately packaged services that both write the same tables can require coordinated schema changes. When a boundary needs continuous protection, choose a [fitness function](fitness-functions.md#select-the-method-and-placement) that checks the actual obligation.

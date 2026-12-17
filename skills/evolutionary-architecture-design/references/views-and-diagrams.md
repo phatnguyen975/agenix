@@ -1,157 +1,178 @@
 # Views and Diagrams
 
-Use to document an architecture in forms that answer stakeholder concerns. [arc42](https://arc42.org/overview/) provides a documentation structure. [C4](https://c4model.com/abstractions/container) supplies useful structural abstractions. Neither requires drawing every possible diagram. Mermaid is the default representation where accepted by the project.
+Choose architecture views by stakeholder question. Use prose or a table when it answers the question clearly and use Mermaid for every diagram. The [arc42 overview](https://arc42.org/overview/) describes common views, and the [C4 model](https://c4model.com/diagrams) defines diagram scopes and abstraction levels.
 
-## C4 Element Vocabulary
+## Choose the View
 
-| Element         | Meaning                                                | Common Confusion                                |
-| --------------- | ------------------------------------------------------ | ----------------------------------------------- |
-| Person          | Human interacting with a software system               | A team is a stakeholder, not necessarily a user |
-| Software System | A system that delivers value; in or outside scope      | External systems stay outside the boundary      |
-| Container       | Application or data store within a software system     | Not synonymous with Docker/container image      |
-| Component       | Grouping of related functionality within one container | Not a separately deployable C4 unit             |
-| Deployment Node | Runtime/infrastructure location and nested nodes       | Not a C4 container                              |
+| Question                                                                   | View                                                |
+| -------------------------------------------------------------------------- | --------------------------------------------------- |
+| Who uses the system and what other systems does it depend on?              | [C4 System Context](#system-context-example)        |
+| Which major applications and data stores are inside one system?            | [C4 Container](#container-example)                  |
+| How does a significant application divide its responsibilities internally? | [C4 Component](#component-example)                  |
+| How do the parts collaborate during a significant scenario?                | [C4 Dynamic or Runtime Sequence](#runtime-examples) |
+| Where do instances run in a particular environment?                        | [C4 Deployment](#deployment-example)                |
 
-Examples of C4 containers include server applications, browser SPAs, mobile apps, databases, queues or data stores depending on modeled responsibilities. A database server may host multiple logical stores; a single application may have many runtime instances. Do not confuse the **logical Container View** with the **physical Deployment View**.
+A **C4 container** is an application or a data store, and a **component** groups related functionality within one container. A **deployment node** is a place where instances run, such as a device, runtime, or managed platform. Keep logical containers distinct from runtime instances and release units. For a library or small tool, describe only the integration and internal structure that answer the stakeholder question.
 
-## Select Views by Concern
+## Apply C4 Notation in Mermaid
 
-| System Design Section          | View             | Question Answered                                       |
-| ------------------------------ | ---------------- | ------------------------------------------------------- |
-| §3 Context and Scope           | System Context   | Who/what interacts with the system?                     |
-| §5.1 Container View            | Container        | Which major applications/stores exist and connect?      |
-| §5.2 Component View (optional) | Component        | How does a high-risk container divide responsibilities? |
-| §6 Runtime View                | Dynamic/sequence | What happens in one important scenario/failure?         |
-| §7 Deployment View             | Deployment       | Where/how do logical containers run and fail?           |
+C4 is notation-independent. Use [Mermaid flowchart syntax](https://mermaid.js.org/syntax/flowchart.html) for C4 views, including numbered dynamic views. The table maps [C4 notation guidance](https://c4model.com/diagrams/notation) to Mermaid shapes and relationships.
 
-Start with system context and container views where architecturally meaningful. Add component views only to resolve important design decisions; choose runtime scenarios that reveal communication, state and failure semantics. Draw production deployment where relevant, adding other environments only if their architectural differences matter.
+| Meaning                                                              | Mermaid Representation                                                                           |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Person                                                               | Stadium shape, e.g. `shopper(["Shopper [Person]"])`                                              |
+| Software System, Application Container, Component, or Instance       | Rectangle, e.g. `api["Catalog API [Container]"]`, with an explicit type                          |
+| Data Store or Store Instance                                         | Cylinder, e.g. `store[("Catalog Store [Container: Data Store]")]`                                |
+| System Boundary, Container Boundary, Environment, or Deployment Node | Labeled `subgraph` with an explicit type                                                         |
+| External Software System                                             | Rectangle labeled `[External Software System]`, outside the owned boundary at the relevant scope |
+| Relationship                                                         | Directed, labeled arrow, e.g. `web -- "Requests product details [HTTPS]" --> api`                |
 
-For a large system, split by a clear bounded domain/subsystem and keep one overview; team boundaries can influence scope but need not define system boundaries. Reuse names/IDs consistently across diagrams; show external dependencies rather than pretending they are owned by the system.
+Give each diagram a title with its type and scope. Identify the architecture state in the diagram, title, or accompanying text, including when a group of diagrams shares that state. Include a legend that explains the shapes, group boundaries, arrow types, color or line-style coding, and unfamiliar abbreviations.
 
-## Notation and Accuracy
+Name each modeled element, give its type, and describe its responsibility. Use a directed line for each relevant relationship and label it to match the direction. Context views express relationships at the business level. Container and component views identify known or proposed technologies of their primary elements and protocols for cross-container interactions, with material undecided details labeled as such.
 
-- Every diagram has a **title and scope**, plus a **concise legend** if shapes/lines/colors are non-obvious or custom.
-- Name each element and state its responsibility/type; include technology **only if** known and decision-relevant. Use `Not yet selected` where an open architecture-level choice exists; do not name speculative products.
-- Use directional edges with purpose and, for cross-container communication, known protocol/style. Do not fabricate a protocol from intuition.
-- Distinguish **current**, **transition** and **target** diagrams explicitly; do not merge them without a clear legend.
-- For distributed failures, represent retry/timeout and recovery in runtime text or diagrams where they materially affect a driver.
-- Prefer plain Mermaid `flowchart` and `sequenceDiagram` for portability. Mermaid's optional C4 syntax is not required. Check syntax against the renderer available in the project when possible.
-- C4 is notation-independent; diagram labels and legends convey the abstractions. Do not claim a Mermaid flowchart automatically conforms to every C4 notation recommendation.
+The examples below show one fictional proposed Product Catalog. Reuse the notation as needed and replace the example architecture with project facts or explicitly proposed choices.
 
-## Context Example
+## System Context Example
 
-Illustrative project, not a mandated design:
+Show the system as a whole, alongside the people and external software systems that interact with it. Describe the purpose of each interaction without implying access to external internals.
+
+**C4 System Context — Product Catalog**
 
 ```mermaid
 flowchart LR
-  customer(["Customer<br/>[Person]<br/>Places orders"])
-  ordering["Ordering System<br/>[Software System]<br/>Accepts and tracks orders"]
-  payment["Payment Provider<br/>[Software System]<br/>Authorizes payments"]
-  customer -->|"Places and tracks orders"| ordering
-  ordering -->|"Requests authorization"| payment
+  shopper(["Shopper [Person]<br/>Browses products"])
+  catalog["Product Catalog [Software System]<br/>Displays product details and availability"]
+  stock["Stock Service [External Software System]<br/>Provides stock availability"]
+
+  shopper -->|"Browses products"| catalog
+  catalog -->|"Looks up stock availability"| stock
 ```
 
-**Legend:** rounded = person; rectangular = software system; directed arrows = interactions. The payment provider is outside the system under design. State the system boundary in the surrounding caption or with a subgraph if needed.
+**Legend:** Stadium denotes a person. Rectangles denote software systems. The external system has an explicit type label. Arrows show directed interactions.
 
 ## Container Example
 
-Illustrative target for a fictional ordering system:
+Zoom inside the owned software system. Keep hosting, replica counts, and failover in the deployment view.
+
+**C4 Container — Product Catalog**
 
 ```mermaid
 flowchart TB
-  customer(["Customer<br/>[Person]"])
-  provider["Payment Provider<br/>[Software System]"]
-  subgraph orderSys["Ordering System"]
-    web["Web App<br/>[Container: Browser Application]"]
-    api["Order API<br/>[Container: Server Application]"]
-    store[("Order Store<br/>[Container: Data Store]")]
+  shopper(["Shopper [Person]<br/>Browses products"])
+  stock["Stock Service [External Software System]<br/>Provides stock availability"]
+  subgraph catalog ["Product Catalog [Software System Boundary]"]
+    web["Storefront [Container: Browser Application]<br/>JavaScript<br/>Displays product details"]
+    api["Catalog API [Container: Server Application]<br/>Python<br/>Combines details and availability"]
+    store[("Catalog Store [Container: Data Store]<br/>PostgreSQL<br/>Holds product descriptions")]
   end
-  customer -->|"Uses"| web
-  web -->|"Submits orders [HTTPS]"| api
-  api -->|"Persists orders [Protocol TBD]"| store
-  api -->|"Requests authorization [HTTPS]"| provider
+
+  shopper -->|"Opens product details"| web
+  web -->|"Requests product details [HTTPS]"| api
+  api -->|"Reads descriptions [PostgreSQL over TLS]"| store
+  api -->|"Looks up stock availability [HTTPS]"| stock
 ```
 
-**Legend:** rounded = person; rectangle = application/external system; cylinder = data store; subgraph = owned system; directed arrows = interactions. `Protocol TBD` is an explicit unconfirmed design item and must be recorded as such if consequential.
+**Legend:** The stadium denotes a person and the cylinder denotes a logical data store. Rectangles denote applications or the labeled external system. The group bounds the owned software system. Arrows show directed interactions.
 
 ## Component Example
 
-A Component View decomposes **one** C4 container. The following is an illustrative target for `Order API` in the preceding Container View. Include only significant internal responsibilities, their relationships and relevant callers/dependencies. Repeat for other containers only when the decomposition explains an important architectural concern.
+Decompose one container when its internal structure explains a decision. Include only relevant collaborating containers, people, or external systems.
+
+**C4 Component — Catalog API**
 
 ```mermaid
 flowchart TB
-  web["Web App<br/>[Container: Browser Application]"]
-  store[("Order Store<br/>[Container: Data Store]")]
-  subgraph api["Order API — Component View"]
-    endpoint["Order Endpoint<br/>[Component]"]
-    workflow["Order Workflow<br/>[Component]"]
-    persistence["Order Repository Adapter<br/>[Component]"]
-    endpoint -->|"Delegates order acceptance"| workflow
-    workflow -->|"Persists authoritative order state"| persistence
+  web["Storefront [Container: Browser Application]<br/>Displays product details"]
+  store[("Catalog Store [Container: Data Store]<br/>Holds product descriptions")]
+  stock["Stock Service [External Software System]<br/>Provides stock availability"]
+  subgraph api ["Catalog API [Container Boundary]"]
+    query["Product Query [Component]<br/>Python<br/>Combines descriptions and availability"]
+    adapter["Stock Adapter [Component]<br/>Python<br/>Translates stock responses"]
   end
-  web -->|"Submits order [HTTPS]"| endpoint
-  persistence -->|"Reads/writes [Protocol TBD]"| store
+
+  web -->|"Requests product details [HTTPS]"| query
+  query -->|"Reads descriptions [PostgreSQL over TLS]"| store
+  query -->|"Requests availability [In-process call]"| adapter
+  adapter -->|"Looks up stock availability [HTTPS]"| stock
 ```
 
-**Legend:** subgraph = the decomposed `Order API` container; internal boxes = components, not independently deployed services; external boxes = collaborating containers. `Protocol TBD` requires confirmation if material. The names and relationships must remain consistent with the Container View.
+**Legend:** Rectangles denote typed components, a collaborating application, or an external system. The cylinder denotes a data store. The group bounds the decomposed container. Arrows show directed interactions.
 
-## Runtime Scenarios
+## Runtime Examples
 
-Select representative successful, degraded and recovery cases where their distinct behavior matters. For each record the drivers, stimulus/environment, participating containers, dependency semantics, state transitions, timeouts/retries/idempotency as applicable, externally visible result and verification.
+Show collaboration for a material success, degraded, or recovery scenario. Use the same participants and responsibilities as the corresponding structural view. Number meaningful interactions for a [C4 Dynamic](https://c4model.com/diagrams/dynamic) collaboration view. For a response-oriented walkthrough with branches, use a separate [Mermaid sequence diagram](https://mermaid.js.org/syntax/sequenceDiagram.html).
+
+**C4 Dynamic — Read Product Details (Stock Lookup Succeeds)**
+
+```mermaid
+flowchart LR
+  web["Storefront [Container: Browser Application]"]
+  api["Catalog API [Container: Server Application]"]
+  store[("Catalog Store [Container: Data Store]")]
+  stock["Stock Service [External Software System]"]
+
+  web -->|"1. Requests product details [HTTPS]"| api
+  api -->|"2. Reads descriptions [PostgreSQL over TLS]"| store
+  api -->|"3. Looks up stock availability [HTTPS]"| stock
+  api -->|"4. Returns details with availability [HTTPS response]"| web
+```
+
+**Legend:** Rectangles denote applications or the labeled external system. The cylinder denotes the catalog data store. Numbered arrows show interactions in order. Read and lookup replies are implicit in those interactions.
+
+**Runtime Sequence — Read Product Details (Including Stock Timeout)**
 
 ```mermaid
 sequenceDiagram
-  participant Web as Web App
-  participant API as Order API
-  participant Store as Order Store
-  participant Pay as Payment Provider
-  Web->>API: Submit order [HTTPS]
-  API->>Store: Save pending order
-  API->>Pay: Request authorization [HTTPS]
-  alt Authorization succeeds
-    Pay-->>API: Approved
-    API->>Store: Mark authorized
-    API-->>Web: Order accepted
-  else Provider unavailable
-    API->>Store: Record pending/retry state
-    API-->>Web: Inform user of pending status
+  participant Web as Storefront
+  participant API as Catalog API
+  participant Store as Catalog Store
+  participant Stock as Stock Service
+
+  Web->>API: Request product details over HTTPS
+  API->>Store: Query product description via PostgreSQL over TLS
+  Store-->>API: Return product description
+  API->>Stock: Look up availability over HTTPS
+  alt Stock lookup returns before timeout
+    Stock-->>API: Return availability
+    API-->>Web: Return details with availability
+  else Stock lookup times out
+    API-->>Web: Return details with availability unknown
   end
 ```
 
-## Deployment View
+**Legend:** Lifelines denote participants. Solid arrows denote requests and dashed arrows denote responses. The alternative block shows mutually exclusive outcomes.
 
-Show the selected environment, runtime nodes, logical container instances, stateful dependencies, network/trust boundaries and scaling/failover placement when significant. Map logical containers from §5 to one or more deployment nodes, including client-side applications and managed data stores where appropriate. Do not require an owned infrastructure node for an external provider.
+## Deployment Example
+
+Map the relevant system or container instances to nodes within a named environment. Include managed services and client devices where they affect the design. Include infrastructure such as proxies, load balancers, or network boundaries only when it explains a requirement or failure mode.
+
+**C4 Deployment — Product Catalog**
 
 ```mermaid
 flowchart TB
-  subgraph prod["Production Environment"]
-    subgraph app["Application Runtime"]
-      api["Order API Instance(s)<br/>[Container Instance]"]
+  stock["Stock Service [External Software System]<br/>Provides stock availability"]
+  subgraph prod ["Production [Environment]"]
+    subgraph device ["Customer Device [Deployment Node]"]
+      web["Storefront [Container Instance]<br/>Browser"]
     end
-    subgraph data["Managed Data Platform"]
-      db[("Order Store Instance<br/>[Data Store]")]
+    subgraph runtime ["Application Runtime [Deployment Node]"]
+      api["Catalog API [Container Instance]"]
     end
-    api -->|"Reads and writes [Protocol TBD]"| db
+    subgraph data ["Managed Data Platform [Deployment Node]"]
+      store[("Catalog Store [Data Store Instance]")]
+    end
   end
+
+  web -->|"Requests product details [HTTPS]"| api
+  api -->|"Reads descriptions [PostgreSQL over TLS]"| store
+  api -->|"Looks up stock availability [HTTPS]"| stock
 ```
 
-**Legend:** nested groups = deployment nodes; rectangle = application instance; cylinder = store instance; directed arrow = runtime connection. Counts and availability zones should be specified only if known or required by drivers.
+**Legend:** The outer group names the environment, and nested groups are deployment nodes. Rectangles show application instances or the labeled external system. The cylinder shows a data-store instance. Arrows show directed runtime interactions.
 
-## Changes Across Views
+## Check Agreement Across Views
 
-When an existing system evolves, a logical container may remain the same while its deployment changes, or a module may be extracted into a new logical container. Record the _actual changed dimension_ and label diagrams accordingly:
-
-- **Current (as-is):** observed software and deployment evidence, not assumed historical intent.
-- **Transition:** temporary adapters, coexistence, data replication or routing; show the authoritative writer and the condition for leaving this state.
-- **Target:** approved or proposed end state; clearly identify whichever status applies.
-
-**Example:** an existing `Ordering App` moves from one runtime node to several replicas without changing its C4 container responsibilities. Revise the deployment view; do not invent multiple logical C4 containers just because runtime instances multiply. If a worker becomes a separately owned application, then revise the container and runtime views as well.
-
-## Documentation Consistency Checks
-
-- Each view has explicit scope, target audience and current/target state.
-- Every owned container in the logical model has a deployment mapping **or an explained exception**. A browser app can map to a browser on a user device without implying owned infrastructure.
-- Referenced runtime participants and dependencies exist in the context/container views; a runtime scenario need not show **every** container.
-- External systems and people appear where relevant; no claim that all appear in every diagram.
-- Interfaces, data ownership, trust boundaries and technology labels agree with ADRs and architecture concepts.
-- One diagram should answer one important question; do not add detailed class diagrams to fill space.
+- Match names, roles, interactions, data authority, and trust boundaries across the views and related ADRs. A partial view shows only its declared scope. Give each relevant logical element a deployment mapping or explain why it is outside that view.
+- Show observed, transitional, or target elements with their actual state. A new replica changes deployment without necessarily changing the logical model. Moving a responsibility to a new owned application also changes the container and affected runtime views.
+- Check rendered labels, directed relationships, grouping, and legend in a compatible Mermaid renderer. Check whether each view communicates its stated scope and use the [C4 notation checklist](https://c4model.com/diagrams/checklist) for C4 views.
