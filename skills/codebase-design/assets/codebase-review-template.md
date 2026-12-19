@@ -1,112 +1,77 @@
-<!--
-OUTPUT TEMPLATE — Full Codebase Review
+# Codebase Review Template
 
-Use for a full standalone structural review report. This is an evidence-backed
-snapshot of an examined revision.
+## Coverage and Applicability
 
-Filling Rules
-1. Keep the five numbered sections. Text inside <...> describes the
-   information to supply; replace it with actual evidence-based content.
-   Remove instructional comments and unneeded sample rows.
-2. Repeat assessments, findings, recommendations, and checks for the actual
-   number of items. A single example row or record is not a fixed count.
-   Omit optional summaries when they duplicate a short set of detailed records.
-3. State the examined scope and its limits. Distinguish Observed evidence from
-   inferred risks and Proposed recommendations. Mark unrun checks as Not Run;
-   never equate absence of findings with whole-repository health.
-4. Use G-xx IDs unique within this report. Cross-report matching uses issue
-   identity, paths, and rules, not the same G number. Severity describes harm;
-   priority describes action order; confidence describes quality of evidence.
-5. Review recommendations are Proposed and do not authorize source edits.
-   Detailed target design, executable migration steps, and approval belong to
-   the Design Path. For an inapplicable required section use
-   'Not applicable — <Why this section does not apply>' rather than an empty table.
--->
+Use this outline for an evidence-backed snapshot of the current codebase. Cover the examined revision and scope, relevant rules, findings, recommendations, and material limits. Combine related sections and omit inapplicable sections and fields. Explain any required section that does not apply.
 
-# Codebase Review: <Project Name>
+Record the assessment date and the code state it examines. Use confirmed metadata for the report, omit optional fields without values, and mark required unknown values as pending. Preserve finding IDs and linked headings when revising a report. Keep earlier conclusions attributable to their evidence.
 
-## 1. Review Overview
+## Document Structure
 
-<!-- Specify review type (focused, full, periodic), date/revision if known,
-     requested scope, source-of-truth rules, inaccessible/unexamined areas,
-     and prior review used for comparison (when available). -->
+Use [Coverage and Applicability](#coverage-and-applicability) to choose sections, then replace angle-bracket prompts with project-grounded content. End each metadata line except the last with two spaces. Use [Finding Classification](../references/review-and-restructuring.md#classify-and-prioritize-findings) for finding types and [Verification Coverage](../references/structural-enforcement.md#verify-coverage-and-results) for check results. Apply [Verification](../SKILL.md#verification) before delivering the findings.
 
-- **Type and Objective:** <Focused, Full, or Periodic review and its objective>.
-- **Scope:** <Included repositories, release units, modules, and explicit exclusions>.
-- **Date / Code Revision:** <Review date and commit or revision; identify unverified values>.
-- **Applicable Design / Rules:** <Applicable approved design, rules, and project instructions, or None>.
-- **Coverage:** <Areas fully inspected, partially inspected, or not inspected>.
-- **Previous Review:** <Comparable earlier report path or Not available>.
+````markdown
+# Codebase Review: <Project or Scope Name>
 
-**Executive Summary:** <Concise assessment of confirmed structural health, major risks, and review limits>
+> **Status:** <Report status under the project convention, such as Draft or Final>  
+> **Owner:** <Person or role accountable for maintaining this report>  
+> **Revision:** <Current report revision under the project convention>  
+> **Last Updated:** <Date this report revision was last updated, YYYY-MM-DD>
 
-## 2. Current-State Assessment
+## Purpose and Scope
 
-<!-- Repeat one assessment per meaningful architectural area or release unit.
-     Include observed layout, module/public boundaries, dependency graph,
-     shared ownership, test seams, and enforcement only where relevant. Prefer
-     direct evidence (paths, imports, manifests, executed checks) to inference.
-     This is a current-state description, not an unapproved target structure. -->
+<State the objective, assessment date, and examined revision or working-tree
+state, including local changes in scope. Identify governing decisions or
+rules and any areas excluded, sampled, or inaccessible.>
 
-### <Reviewed release unit or structural area>
+## Current Structure
 
-- **Observed Structure:** <Observed layout, module surfaces, and dependency edges with source locations>.
-- **Assessment:** <Observed strengths, substantiated risks, and limits of the evidence>.
-- **Evidence / Limits:** <Supporting paths, manifests, checks actually run, and evidence gaps>.
+<Describe the units, module ownership, interfaces, dependencies, tests, or
+controls that matter to the review. Link direct evidence and state important
+unknowns. Include a focused tree of observed paths when it helps locate
+the affected boundaries.>
 
-## 3. Findings
+```text
+<Observed root>/
+├── <Observed path>          # <Role in the review>
+└── <Related observed path>  # <Relevant boundary or consumer>
+```
 
-<!-- Repeat one G record for each established violation, evidenced risk, or
-     improvement opportunity. If there are no substantiated findings, state:
-     'No findings established within the examined scope' and keep the
-     limitations in Section 5. Do not manufacture findings to fill the form.
-     Use the optional compact index for longer reports (e.g., several findings);
-     omit it when detailed entries are already easy to scan. -->
+## Findings
 
-| Finding                | Severity   | Confidence   |
-| ---------------------- | ---------- | ------------ |
-| G-01 — <Finding title> | <Severity> | <Confidence> |
+<Repeat the record for each established issue or substantiated opportunity.
+If there are no findings, state the examined scope and its limits.>
 
-### G-01 — <Concise observed issue or improvement opportunity>
+### <Finding ID, Such as F-01> — <Finding Title>
 
-- **Type / Severity / Confidence:** <Violation, Risk, or Opportunity>; <Critical, High, Medium, or Low>; <Verified, Likely, or Unverified>.
-- **Observation and Evidence:** <Specific paths or imports, violated rule if any, and actual check output>.
-- **Expected Boundary / Authority:** <Applicable adopted DR/CV rule or project authority, or No binding rule>.
-- **Impact / Affected Consumers:** <Likely or observed consequences and affected consumers>.
-- **Assessment Basis:** <Why the impact and evidence support these classifications>.
-- **Recommended Direction:** <Smallest justified improvement and its main trade-off>.
-- **Verification Gap:** <Additional evidence needed, or None>.
+- **Type, Severity, and Confidence:** <Classification and its basis in
+  impact and evidence>
+- **Observation and Evidence:** <Observed paths, edges, manifests, behaviors,
+  or check output and their sources>
+- **Expected Boundary:** <Applicable rule and its authority for a
+  violation, or the relevant expectation or design concern>
+- **Impact and Affected Consumers:** <Observed or credible effects and
+  the affected people, modules, or release units>
 
-## 4. Recommendations and Improvement Plan
+## Recommendations
 
-<!-- Repeat one item for each recommended improvement, ordered by action
-     priority rather than finding severity. One action may address several
-     findings; a finding may require several actions. This is an assessment
-     backlog, NOT an executable migration sequence or implementation approval.
-     Note the owner only if known and the decision required to proceed. -->
+<Link proposed actions to the findings they address. Explain expected benefit,
+material trade-offs, order or prerequisites, and the owner or decision needed
+when known. Match the detail to the requested assessment.>
 
-1. **<Now, Next, Later, or existing priority label> — <Short recommended improvement>**
-   - **Addresses:** <Related finding IDs or cross-cutting risk>.
-   - **Action / Expected Benefit:** <Proposed improvement and expected structural benefit>.
-   - **Trade-Off / Dependencies:** <Expected costs, blockers, prerequisites, and interactions>.
-   - **Owner / Decision Needed:** <Owner or Unassigned, and design or approval required before execution>.
+## Comparison with Previous Review
 
-<!-- Include this comparison only when an accessible prior report covers
-     comparable scope. Match findings by issue identity and evidence, not G ID. -->
+<When a comparable review exists, link it and identify new, persisting,
+resolved, or unverified issues. Explain material differences in the
+affected rules, areas, or evidence.>
 
-**Change Since Previous Review:** <New, continuing, resolved, or unverified issues with supporting evidence>
+## Verification and Limitations
 
-## 5. Verification and Limitations
+<Report actual check results and coverage. Use a compact table if it helps
+scan several checks. Describe material blind spots and evidence still
+needed, including how they affect the conclusions.>
 
-<!-- Include one row per executed, unrun, or blocked structural check relevant
-     to the assessment. Keep coverage and evidence concise; if full details are
-     long, replace that row with a keyed record. Do not present a planned tool
-     as an actual executed result. -->
-
-| Check   | Result                                | Scope            | Source               |
-| ------- | ------------------------------------- | ---------------- | -------------------- |
-| <Check> | <Passed, Failed, Not Run, or Blocked> | <Examined scope> | <Evidence or reason> |
-
-- **Blind Spots:** <Dynamic or generated edges, unknown consumers, and uninspected areas>.
-- **Follow-Up Evidence:** <Specific additional inspections or evidence needed to verify tentative findings, or None>.
-- **Follow-Up Trigger:** <Requested follow-up condition or interval, or Not set>.
+| Check                       | Examined Scope                 | Result                                            | Evidence or Reason                      |
+| --------------------------- | ------------------------------ | ------------------------------------------------- | --------------------------------------- |
+| <Check or review criterion> | <Paths, graph, or environment> | <Passed, Failed, Not Run, Blocked, or Unverified> | <Output, source, or reason unavailable> |
+````

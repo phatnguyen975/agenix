@@ -1,188 +1,41 @@
-# Code Organization Strategies and Structure Patterns
+# Code Organization Strategies
 
-## Purpose and Scope
+## Choose a Primary Grouping
 
-Choose **how code is grouped within each affected release unit** and **how each architectural module is structured internally**. These choices can vary across units and stacks. See [Release Unit Placement](repository-layout.md#release-unit-placement) for unit boundaries and [Public Interfaces](module-design.md#information-hiding-and-public-interfaces) for module visibility.
+Choose the structure that makes common changes easy to locate and ownership easy to understand. Consider how code is found and changed, how entry points are discovered, and how language, framework, and build constraints affect placement. Compare the existing or simplest viable grouping against alternatives, and vary the approach by unit where the drivers differ.
 
-- **Primary organization:** the dominant way developers locate code — by capability/feature, component, technical layer, or use case/operation.
-- **Module-internal pattern:** an optional way to separate responsibilities within a module — simple, layered, ports and adapters, vertical slices, pipes and filters, or presentation-state separation.
-- **Boundary:** the intended public surface and permitted static dependencies, not merely a directory name. Implement visibility using the project's language, package/build system, and feasible checks.
+| Grouping              | Fits When                                                              | Check Before Choosing                                                  |
+| --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Capability or Feature | Changes cluster around product responsibilities                        | Shared rules have an owner, and folders have deliberate access paths   |
+| Component             | Consumers need an explicit boundary around a cohesive implementation   | The interface hides useful details without turning into a pass-through |
+| Technical Layer       | Technical roles guide navigation, or framework roots shape placement   | A routine feature change remains traceable across those locations      |
+| Use Case or Operation | Operations evolve at different rates or need different implementations | Repeated invariants and policy still have one authoritative owner      |
 
-These options **overlap** — a capability may be packaged as a component, contain operation slices, and use ports for external integrations. Respect framework-required paths and existing successful conventions; do not impose one universal directory tree.
+The groupings can overlap. A capability can be a component with public exports and contain operation folders. Likewise, a module can use several framework-required locations while owning one responsibility. Show those paths together in the design and identify which interfaces connect them.
 
-## Selection Procedure
+## Choose Module-Internal Patterns
 
-1. **Identify constraints and change drivers.** Inspect framework/build requirements, current paths and imports, consumers, ownership, changes that usually occur together, external dependency volatility, and testing needs. Clarify material gaps or conflicts with the human before choosing a target organization; do not substitute guesses for design inputs.
-2. **Choose the simplest viable primary grouping.** Compare an existing or minimal structure against alternatives using change locality, cohesion, public-consumer needs, navigation cost, and coordination cost — not folder counts or arbitrary complexity scores.
-3. **Add internal separation only where it protects a decision.** Select a pattern for an identifiable use case, invariant, I/O boundary, transformation sequence, or UI-state concern. Different modules and operations may use different patterns.
-4. **Specify the real boundary.** Identify owned paths, authorized consumers, intended public surface (or `Internal only`), allowed **static** imports, and the compiler/build/visibility or review mechanism that can maintain those rules. If a rule cannot be enforced, state the gap; a diagram is not enforcement.
-5. **Present consequential trade-offs.** Show a representative proposed tree, important dependency edges, a practical alternative, and abstraction costs. Use the [Decision Checkpoint](../SKILL.md#2-follow-the-applicable-path) before adoption.
+Keep a cohesive module simple, and add internal separation where it helps isolate a decision, state transition, I/O integration, or transformation that changes independently. Explain the benefit in the affected module and the cost in extra interfaces, navigation, or coordination. Record how the chosen pattern affects real paths and imports.
 
-| Observed Driver                                           | Consider                                   | Countercheck                                              |
-| --------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------- |
-| Capabilities evolve or are owned independently            | Feature/capability grouping                | Are shared invariants and consumers owned?                |
-| Consumers need a small protected entry point              | Component-oriented boundary                | Can visibility be enforced without excess wrappers?       |
-| Technical roles/framework roots dominate a small codebase | Layer-first or simple grouping             | Does one feature change scatter across global layers?     |
-| Operations change independently with different complexity | Use-case-first grouping or internal slices | Will shared rules be duplicated?                          |
-| Core behavior must be isolated from external I/O          | Core separation or ports and adapters      | Is the additional interface useful?                       |
-| Processing has distinct input/output stages               | Pipes and filters                          | Are order and state dependencies explicit?                |
-| UI has nontrivial presentation state                      | Presentation-state separation              | Does the framework already provide a sufficient boundary? |
+| Pattern                       | Use When                                                                                  | Specify                                                                       |
+| ----------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Simple Module                 | The module owns a cohesive responsibility with little need for internal separation        | Supported entry points, when exposed, and private implementation              |
+| Layered                       | Separating technical responsibilities helps maintenance or follows framework organization | Responsibilities, allowed access between layers, and static direction         |
+| Ports and Adapters            | The application needs independent testing or separation from external technologies        | Purposeful ports, adapter ownership, and composition                          |
+| Vertical Slice                | An operation's entry, validation, and coordination usually change together                | Slice entry, shared invariant owner, and permitted cross-slice access         |
+| Pipes and Filters             | Transformations can be understood and tested as stages                                    | Stage inputs, outputs, error handling, shared state, and ordering constraints |
+| Presentation-State Separation | Complex state or interactions make view code hard to reason about                         | State owner, update path, lifecycle, and view binding                         |
 
-## Primary Organization Strategies
+In a layered design, decide whether a caller may bypass intermediate layers and separately specify source dependencies. Inversion can let a concrete adapter import a core-owned abstraction while runtime control flows from core to adapter. Document both relations if contributors need them to understand an extension.
 
-### Package by Feature or Capability
+In ports and adapters, incoming adapters invoke purposeful application interactions and outgoing adapters connect the application to external capabilities. A public use-case entry can serve as an incoming port. Introduce an outbound abstraction that represents a real application need when isolation is valuable, and wire concrete implementations at a composition point supported by the project. [Cockburn's Hexagonal Architecture](https://alistair.cockburn.us/hexagonal-architecture)
 
-Group implementation by a coherent product responsibility (for example, `orders/` or `notifications/`) so related changes stay local. A feature folder **does not automatically enforce** a public interface; define the module boundary and cross-feature imports separately.
+In a pipeline, use each stage's behavioral preconditions and side effects to establish the order. Verify both before changing how stages are composed.
 
-- **Prefer when:** business capabilities have recognizable owners/consumers or technical-layer-first navigation scatters a change.
-- **Reconsider when:** features cannot own shared invariants, require pervasive cross-feature internals, or are artificially split by endpoint.
-- **Combine with:** a simple module, internal technical layers, operation slices, or a component-style public surface.
+For stateful interactions, decide where input coordination, state transitions, and presentation belong. Keep them together where changes stay local. Separate them when the parts change independently, have distinct consumers, or need their own verification. Expose the update path and ownership without adding shared state unless the interaction requires it.
 
-### Package by Component
+## Walk Through a Representative Change
 
-Encapsulate a cohesive capability — including its application logic and private persistence details — **behind a deliberately limited consumer-facing interface**. Compared with mere feature grouping, the defining decision is which internals consumers cannot access; this is **not** a claim that component and feature organization are mutually exclusive.
+Trace a likely extension through its owning module, the files it affects, the interfaces it uses, and the checks that protect them. Verify that contributors can follow this route from the layout or local instructions, and that the design concentrates changes that belong together.
 
-- **Prefer when:** several consumers must depend on a stable responsibility rather than its controller, repository, or implementation classes.
-- **Reconsider when:** the component is a pass-through facade, its public interface is sprawling, or its boundary is only a folder convention with no feasible check.
-- **Enforce when possible:** language visibility/package exports or build boundaries first; otherwise architecture/import checks or explicit review with a documented limitation.
-
-```text
-shop/
-├── orders/
-│   ├── public/           # intended Orders consumer surface
-│   └── internal/         # order rules and persistence implementation
-└── checkout/             # imports Orders public surface, not internal/
-```
-
-`public/` and `internal/` are illustrative roles, **not required directory names**. They alone do not restrict imports.
-
-### Package by Layer
-
-Group by technical role, such as `presentation/`, `application/`, and `persistence/`. Layer-first placement and **layered dependency policy** are different decisions: the first describes locations; the second defines which edges are permitted.
-
-- **Prefer when:** code is small and cohesive, technical workflows dominate, or the framework mandates layer-shaped roots.
-- **Reconsider when:** routine capability changes touch many unrelated global directories or ownership and public boundaries become implicit.
-- **Alternative:** preserve framework roots but establish capability modules and imports across them; do not infer a single architectural module from a top-level folder.
-
-### Package by Use Case or Operation
-
-Group entry points and operation-specific code around requests or workflows (`place-order/`, `cancel-order/`) when **the operation is the main axis of change**. This is vertical-slice organization used as the primary grouping, rather than only inside a capability directory.
-
-- **Prefer when:** operations evolve independently and benefit from different implementation approaches.
-- **Reconsider when:** operations repeatedly modify shared invariants or need tightly coordinated changes; group them under a capability and give shared rules one owner.
-- **Boundary:** an operation folder is not automatically an independent module, public contract, or release unit. State ownership and allowed cross-operation imports explicitly.
-
-```text
-operations/
-├── place-order/          # handler, validation, operation-specific coordination
-└── cancel-order/         # distinct operation; may use a simpler implementation
-orders-core/              # shared invariants, only if independently justified
-```
-
-A feature/capability boundary and use-case-first organization can coexist — an `orders/` capability may own both operation folders and the shared order invariants.
-
-## Module-Internal Structure Patterns
-
-### Simple Module
-
-Keep a cohesive responsibility in a few files or one directory; expose only what real consumers need. **Use when** there is no independently changing concern worth isolating. **Reconsider** if implementation details leak to consumers, testing repeatedly requires external systems, or distinct changes repeatedly collide.
-
-**Example:** `date-formatting/` may expose one formatter and keep parsing helpers private; it needs no mandatory `domain/application/infrastructure` trio.
-
-### Layered
-
-Separate technical roles and specify allowed **static import edges**. In conventional layered access, a **closed** layer must be traversed rather than bypassed; an **open** layer permits defined bypasses. Neither term alone establishes the actual source-import graph or guarantees that domain logic is independent of storage.
-
-- **Use when:** technical roles are meaningful, help navigation, and separate concerns without excessive forwarding.
-- **Reconsider when:** layers are mostly pass-through, or core behavior depends on concrete infrastructure that ought to be replaceable.
-- **Define separately:** allowed access between layers, static import direction, and runtime call flow. Dependency inversion may deliberately make concrete adapters import an abstraction owned by the core.
-
-```text
-# Static imports in an application that combines layers with inversion:
-delivery     ---->  application       # calls application entry points
-application  ---->  domain            # uses domain behavior
-storage      ---->  application/port  # implements core-owned persistence port
-composition  ---->  delivery, application, storage
-application  --X->  storage           # prohibited concrete-adapter import
-```
-
-These are illustrative **source dependencies**, not the sequence of runtime calls. A conventional downward three-layer design without inversion is another valid choice if its trade-offs are accepted.
-
-### Ports and Adapters (Hexagonal)
-
-In [Ports and Adapters](https://alistair.cockburn.us/hexagonal-architecture), ports express purposeful application interactions and adapters translate technologies. Driving adapters invoke application entry points. Driven adapters satisfy capabilities required by the application. Composition connects concrete adapters without making the core import them.
-
-- **Use when:** independent core testing, varied entry mechanisms, or volatile external integrations justify the extra seams.
-- **Reconsider when:** wrappers merely rename SDK operations and create no useful isolation.
-- **Avoid mandated shapes:** an inbound port may be the application's existing public API/use-case entry, not a separately declared interface. Outbound ports should describe meaningful core needs, not every external call. Framework-native wiring is acceptable.
-
-```text
-orders/
-├── core/                 # use cases; owns payment port when needed
-├── inbound/              # translates request to a core operation
-└── outbound/             # payment adapter imports core port
-# application composition connects inbound, core, and outbound
-```
-
-Clean Architecture and Onion Architecture share the principle of protecting application policies from external implementation details. Clean Architecture additionally distinguishes domain-level and use-case-level policies. Apply these distinctions when useful; do not impose fixed layers or directory structures.
-
-### Vertical Slice
-
-Keep **each use case's** entry, validation, and operation-specific coordination together. Use slices inside a capability or as primary use-case grouping as above. Each slice may choose a simple transaction script or richer design; **do not mandate a service/repository abstraction for every request**.
-
-- **Use when:** individual operations evolve mostly independently and implementation complexity differs across them.
-- **Reconsider when:** slices duplicate substantive invariants, access each other's internals, or must change together constantly.
-- **Share deliberately:** move stable common rules to an explicitly owned capability/core; minimize shared infrastructure abstractions whose only purpose is uniformity.
-
-```text
-orders/
-├── place-order/          # may coordinate payment through a core-owned port
-├── cancel-order/         # may be a small direct operation
-└── core/                 # order invariants shared by both, if needed
-```
-
-A slice is not automatically a DDD bounded context, build module, or deployable unit.
-
-### Pipes and Filters
-
-Organize a transformation as **stages with explicit input/output contracts**, plus a composition point that defines their order. A stage need not be a separate process or service; this skill concerns **source-code boundaries**, not distributed execution design.
-
-- **Use when:** independently understandable transforms form a useful pipeline and can be tested or reused in isolation.
-- **Reconsider when:** stages share mutable state, rely heavily on one another's internals, or only disguise a sequential service method.
-- **Define:** stage ownership, required input/preconditions, output/errors, state handling, and ordering constraints. Compatible data types alone do **not** make reordering semantically safe.
-
-```text
-importer/
-├── stages/               # parse, normalize, validate
-└── pipeline/             # parse → normalize → validate, by this policy
-```
-
-For example, `validate` might require normalized values; changing the order requires validating semantics, not only matching types.
-
-### Presentation-State Separation
-
-Keep rendering controls separate from presentation state and behavior **when** UI complexity warrants it. Select the variant already supported by the framework instead of treating the following names as equivalent:
-
-- **MVC:** separates model, view, and input/controller responsibilities; exact interaction and dependencies vary by framework.
-- **MVP:** a presenter handles input/presentation coordination; **Passive View** delegates nearly all view behavior to the presenter, while **Supervising Controller/Presenter** leaves simple binding in the view.
-- **MVVM / Presentation Model:** view binds or synchronizes with view-independent presentation state and operations; clarify who owns state and synchronization.
-- **Unidirectional Data Flow:** actions/events trigger controlled state transitions, then updated state drives rendering; a single global store is **not** universally required.
-
-**Use when:** complex UI state, transformations, and interactions are difficult to reason about inside rendering code. **Reconsider when:** a straightforward view or built-in framework idiom is sufficient. Specify state ownership, permitted updates, lifecycle, and boundary to domain/application behavior; adapt folders to the actual framework.
-
-```text
-profile/
-├── presentation/         # view and interaction adapters
-└── state/                # view-independent state transitions, if needed
-# events → state update → render (unidirectional example)
-```
-
-## Composition and Review Rules
-
-- **Do not pick patterns by labels.** A feature folder can be a component only when its public/private contract is meaningful; a ports folder does not create dependency inversion on its own.
-- **Mix patterns by boundary, not by mandate.** A capability may contain vertical slices and one outbound port; it does not need hexagonal folders for every slice.
-- **Keep one owner for invariants.** A shared rule must not silently diverge across operations or components. Cross-module collaboration uses intentional public surfaces.
-- **Make static dependencies unambiguous.** Identify the source/build graph, public imports, adapter-to-port direction, and actual check. Runtime calls, events, and data flow are different graphs; avoid conflicting policies.
-- **Expose the cost of structure.** Include new interfaces, indirection, build complexity, coupling, and consumer migration where relevant. Record an alternative for material decisions; retain an existing working layout absent a demonstrable reason to change it.
-
-**Worked decision:** `Orders` has independently evolving `place-order` and `cancel-order` operations, one owner of order invariants, and a payment provider likely to change. A capability module containing two slices, shared core rules, and one payment port is a reasonable proposal. Show `place-order → orders/core` and `payment-adapter → orders/core/payment-port`. The core's dependency stops at the port.
+For example, an Orders module might place a new cancellation operation under `orders/cancel-order/`, with tests beside the operation under the project's test convention. If cancellation needs an external refund, the operation can use an Orders-owned payment port implemented by a provider adapter. Check the cancellation behavior at the module level and exercise the provider interaction at the adapter boundary when it changes. Confirm that the Orders operation depends on the port and that provider-specific code stays with the adapter.

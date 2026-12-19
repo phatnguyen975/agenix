@@ -19,6 +19,6 @@ Present material alternatives and trade-offs for release boundaries, shared owne
 
 ## Verify and Publish
 
-Apply the [Codebase Design Verification Checklist](../../codebase-design/SKILL.md#verification-checklist). Check scope coverage, valid references, ownership, public surfaces, dependency direction, test locations, intended enforcement and consistency with approved foundations. Read back the design, check links and inspect the scoped diff. Distinguish planned controls from observed evidence.
+Follow the [Codebase Design verification guidance](../../codebase-design/SKILL.md#verification). Check scope coverage, valid references, ownership, public surfaces, dependency direction, test locations, intended enforcement and consistency with approved foundations. Read back the design, check links and inspect the scoped diff. Distinguish planned controls from observed evidence.
 
 Prepare the root documentation map update using [Configure Instructions and Scope](../../../references/project-content.md#configure-instructions-and-scope). Include the design, map update and applicable ADRs in [Artifact Gates](../../../references/workflow-control.md#artifact-gates). Present the candidate and base, material choices, evidence and intended publication. [Publish the Approved Candidate](../../../references/git-publication.md#publish-the-approved-candidate) on the scaffold branch and bind approval and verification evidence to the published revision in the phase PR or a durable checkpoint. Follow the shared phase and session rules.

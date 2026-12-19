@@ -1,98 +1,37 @@
 # Repository Layout
 
-## Purpose
+## Identify Build and Release Boundaries
 
-Choose version-control grouping and locate release units, local libraries, build tooling, tests, and documentation. **Repository**, **build target/package**, **release unit**, and **module** are different boundaries. A build target can be compiled/tested without an independent release, while a release unit can comprise several targets. A monorepo can contain separately released products; a polyrepo can contain several packages per repository. This file does not select deployment topology.
+Use the distinctions below when a directory, package, target, or deliverable could be mistaken for a different kind of boundary. For existing code, derive them from source roots, manifests, release configuration, and actual consumers. For a new structure, use the confirmed deliverables and describe the planned relationships.
 
-## Decision Inputs
+| Boundary             | What to Identify                                                                             |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| Build Target         | A build system's named unit of work or output and the definition that controls it            |
+| Package              | A grouping recognized by the language or package tooling and how it exposes or consumes code |
+| Release Unit         | What is deployed, published, or distributed, who owns it, and which targets it includes      |
+| Architectural Module | Source responsibility, owning unit or package, and the mechanism that controls access        |
 
-For a repository-wide design or review, inventory every relevant release unit, separately governed shared package, and cross-unit boundary before choosing detailed layouts or sampling. A frontend and backend in one monorepo may have different languages, frameworks, internal organizations, and release cadences.
+A separately built target may contribute to more than one release unit, and an architectural module may span several packages. Identify what ships to whom when deliverables share source or build definitions.
 
-Collect, for the affected units: existing repositories; team ownership; access and compliance separation; shared dependencies; frequency of cross-unit change; ability to coordinate changes; version/release process; build graph/test selection; CI capacity; and current tooling constraints. A single owner or uniform stack does not, by itself, decide the topology.
+## Map Source and Release Layout
 
-## Repository Strategy
+Use an annotated directory tree to show how significant paths relate. Locate the source roots, entry points, and build definitions that contribute to each release unit. Include shared code, tests, tooling, and generated artifacts when their placement affects a decision. Annotate significant nodes with their purpose, ownership, or intended access.
 
-| Consideration       | One Shared Repository Favors                                              | Separate Repositories Favor                                                            |
-| ------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Cross-unit changes  | Coordinated, atomic edits across tightly related units                    | Rare changes; compatibility can be managed through published interfaces                |
-| Build and test      | Reliable dependency graph, caching, and affected-target testing available | Tooling cannot scale a combined graph or security isolation demands separate pipelines |
-| Access control      | Common read access is acceptable                                          | Different confidentiality, regulatory, or trust requirements                           |
-| Developer workflows | Contributors frequently navigate and update several units                 | Teams need independently governed history or contribution workflows                    |
-| Dependency upgrades | Shared revisions and one reviewed change are valuable                     | Dependencies are intentionally versioned and updated independently                     |
-| Release cadence     | Either: independent releases **are possible** in a monorepo               | Either: releases may still be coordinated across repositories                          |
+For a small codebase, one tree may cover all significant paths. Add a focused subtree for an affected unit or module when its internal layout needs explanation. Use consistent paths across views and label each view as observed or proposed. Add a table only when readers need extra detail about the paths, such as what is built or shipped from them.
 
-Decision rules:
+## Place Files and Directories
 
-1. Select the repository grouping from the strongest constraints; include **hybrid grouping** if warranted (e.g., app and its packages together, regulated subsystem separately).
-2. Do not equate monorepo with lockstep releases or polyrepo with autonomous deployments. Record build/release independence separately for each release unit.
-3. Explicitly state the source of truth for published interfaces, versioning, and multi-repository coordination when units span repositories.
-4. For an existing repository, retain the arrangement unless demonstrable coordination, access, or tooling costs justify a move. Repository migration has separate operational risk.
+1. **Find the owner.** Trace the file's responsibility to its owning module or release unit. For an existing codebase, inspect the applicable instructions, manifests, and nearby code. For a new codebase, use the proposed ownership and confirmed toolchain constraints.
+2. **Choose the placement.** Follow the applicable rule or use a location serving the same responsibility. Where no precedent exists, choose the simplest path that makes ownership clear and satisfies toolchain discovery. A framework-required entry point can delegate to the responsible module through its intended interface.
+3. **Keep structure proportionate.** Place new files in the owning location where it fits. Add a directory or package when it clarifies a new responsibility, separates lifecycles, or serves a toolchain requirement. Apply [shared-code criteria](dependency-rules.md#assign-ownership-for-shared-code) before moving local helpers or assets into a common location.
+4. **Check the proposed path.** Identify how the file is discovered, what may import it, where its tests belong, and whether consumers or documented paths would change. If a boundary or governing rule must change, record the choice and consequences using the Design workflow.
 
-**Example:** A web client, API server, and published UI library may share one repository while releasing independently; an internal UI build target consumed only by the client need not be a separate release unit. A separate restricted-data service may require a second repository because access control differs. This choice does _not_ prescribe how either runtime communicates.
+For example, a new invoice export should begin with the unit that owns invoice behavior. A framework-required route can call an invoice-owned operation, and the export template and fixtures can live with their responsible code or tests. Creating a root-level export package becomes a separate choice if independently owned consumers or build constraints justify it.
 
-## Release Unit Placement
+## Map Contributor Instructions
 
-- A release unit has a discernible **distribution, publication, or deployment boundary**, not merely a buildable directory. A separately buildable internal package may remain part of a parent release unit.
-- Put each release unit at an unambiguous path. Within a single-unit repository, the repository root may be its root.
-- Shared **in-repository packages** have explicit consumers, an owner, and a declared build/import boundary; when independently published, catalog them as release units, not anonymous shared directories.
-- Build metadata lives where the selected build system expects it; generated output and caches are not hand-maintained source modules.
-- Keep generated files separate or explicitly marked, and record whether they are committed only if it affects ownership or dependency boundaries.
-- For multi-language repositories, organize by independently owned units rather than adding language directories automatically; language grouping is justified when tooling or ownership requires it.
+Define where a human or coding agent starts and how they find the design, governing rules, and local checks. Use the project's existing instruction format and discovery mechanism. Introduce a narrower instruction scope where a directory or release unit has materially different placement rules, interface restrictions, or checks. Keep common rules in their governing location.
 
-## Directory Roles
+For a proposed scope, record its path, applicable parent guidance, owned responsibilities, and links to the design and conventions that apply. Identify entry points and representative paths for new code and tests when they help navigation. Use verified commands or link to their maintained source, and label planned paths and checks. When relying on automatic loading or override behavior, confirm the selected host's actual support and provide an explicit navigation path for other readers.
 
-Use only roles actually present:
-
-| Role                     | Content and Constraint                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------ |
-| Release-unit root        | Entry points and module directories owned by one release unit                        |
-| Internal package/library | Reusable code within the repository with declared public access and dependency rules |
-| Published library        | Independently versioned release unit when that lifecycle exists                      |
-| Build tooling            | Repository-wide scripts, generators, and build metadata; does not own product logic  |
-| Integration/system tests | Tests that span multiple units and are owned at that scope                           |
-| Documentation            | Project-facing design and contributor documentation                                  |
-| Configuration            | Repository-wide control files or settings, not secrets                               |
-
-Do not reject established names such as `src`, `packages`, or framework-required directories solely because they are technical. Avoid an unowned `misc`/`common` directory whose permitted contents cannot be stated.
-
-## Ownership and Access
-
-- Name an accountable owner (person, role, or team) for each release unit and separately governed shared package. An individual-maintained project can use `Project maintainer`.
-- Document review responsibility and enforcement **separately**: ownership metadata routes reviewers; it does not restrict imports or automatically require approval.
-- When platform support exists, map ownership to paths; require owner approval only if repository protection/rules explicitly enable it.
-- If confidentiality differs, do not assume a directory inside a shared repository provides the same read-access barrier as a separate repository.
-- When a unit spans repositories or packages, apply [Contracts Across Release Units](dependency-rules.md#contracts-across-release-units) to any independently evolving boundary.
-
-## Layout Hierarchy
-
-Use the minimum tree depth needed to explain the decision:
-
-1. **Root Layout:** one tree per repository; significant roots and build/release boundaries.
-2. **Unit Layout:** one per release unit; entry points and module boundaries (including actual public-export locations where relevant).
-3. **Pattern Layout:** module internals _only_ when a meaningful pattern is selected. If two modules use different variants, show variant-specific layouts rather than an inaccurate universal tree.
-
-Annotate significant entries with responsibility, ownership, or public/internal status. Ignore boilerplate files that do not help interpret the structure. Split large trees into focused subtrees.
-
-**Illustrative, not a mandatory naming convention:**
-
-```text
-workspace/
-├── client/              # distributable client release unit
-│   └── orders/          # order-facing feature module
-├── server/              # independently deployable server release unit
-│   └── orders/          # server-owned order module; not the same module as client/orders
-├── contracts/           # published API definitions, if cross-unit sharing is required
-├── tooling/             # repository-wide development/build support
-└── docs/                # design documentation
-```
-
-Do not infer that `client/orders` may directly import `server/orders`: runtime communication and static imports are different relations. A `contracts` directory is optional; provider-owned contracts or package exports may be more appropriate.
-
-## Failure Modes
-
-- Treating repository layout as proof of module boundaries without build/import rules.
-- Selecting polyrepo solely because units deploy independently.
-- Selecting monorepo without accounting for access restrictions or scalable builds.
-- Moving existing repositories merely to match a reference tree.
-- Duplicating global configuration into every release unit without a build requirement.
-- Exposing private code just because a sibling release unit shares the same checkout.
+Use a representative change to check the route from root guidance to the owning directory, allowed interface, test location, and governing check. If a change crosses boundaries, follow the guidance for both sides. Keep scope proposals in the design and create the instruction files when the requested work authorizes them.

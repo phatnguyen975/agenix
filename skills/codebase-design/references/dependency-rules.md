@@ -1,108 +1,45 @@
-# Dependency Rules, Shared Code, and Contracts
-
-## Purpose
-
-Specify what code may depend on, how modules protect internal implementations, how shared code is admitted, and how independently evolving units preserve contract compatibility. A **static dependency** (import, type reference, link, declared build dependency) is different from a **runtime interaction** (HTTP call, message, callback). Import graphs and declared build graphs are also different evidence sources; choose which a rule constrains. Choose the exact relation a rule governs.
+# Dependency Rules
 
 ## Define the Dependency Model
 
-Record the following when material:
+Choose the relation the rule constrains, such as source references, declared build dependencies, or runtime interactions. State what nodes and arrows mean in each view. For source or build edges, `A → B` means that `A` depends on `B`.
 
-| Dimension            | Required Decision                                                                                                                                     |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node                 | Module, build package, release unit, or named layer; use unambiguous paths/identifiers                                                                |
-| Edge                 | Direct source/type import, declared build dependency, or transitive dependency; name the selected graph. Keep runtime interactions in a separate view |
-| Visibility           | Which exports/entry points are public, internal, or restricted                                                                                        |
-| Allowed direction    | Allowlists, groups/tags, or explicit forbidden edges                                                                                                  |
-| Cycle policy         | Which architectural graph must be acyclic; separately handle cycles within one module if useful                                                       |
-| Scope and exceptions | Who may bypass a rule, why, and when the exception will be revisited                                                                                  |
+| Dimension  | What to Define                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------- |
+| Nodes      | Modules, targets, or release units and the mapping from source artifacts to each                              |
+| Edges      | Imports, type references, declared build edges, or another named relation                                     |
+| Reach      | Direct edges or paths through transitive dependencies                                                         |
+| Coverage   | Included production and test sources, generated artifacts, dynamic references, and other material limitations |
+| Visibility | Intended interfaces, internal access, and explicitly allowed exceptions                                       |
 
-An architecture module may span multiple language packages. Map artifacts to modules and aggregate edges at the rule's granularity before checking it. Reciprocal imports between two modules can form a module cycle even when no individual file import chain returns to its starting file.
+Keep observed edges and allowed edges identifiable. An allowed edge need not exist. Use separate views when graph types or intended and observed states would otherwise be confused. Report unmapped code or unavailable edges that limit the conclusion.
 
-## Rules and Identifiers
+## Specify Dependency Rules
 
-For an adopted or proposed design document, assign unique, stable `DR-xx` IDs to cross-module dependency constraints. A Review may cite these rules when reporting violations, but must not treat a suggested new constraint as already binding. Examples:
+Use the [dependency model](#define-the-dependency-model) to define which consumers may access which interface and who can approve exceptions. Prefer intentional public access for cross-module use and state restrictions that matter to the project. Identify documented dependency rules using the project's stable identifiers or `DR-xx` and link them to applicable [enforcement](structural-enforcement.md#select-an-enforcement-mechanism). Record each rule once with its scope, using a binding module allowlist as the authoritative representation where it suffices.
 
-| ID    | Rule                                                                                                                                            | Static Evidence                               |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| DR-01 | Code outside `Orders` may import only the `Orders` public entry point.                                                                          | Import targets and exported paths             |
-| DR-02 | `Orders/Core` must not import from `Orders/Adapters`.                                                                                           | Source import graph                           |
-| DR-03 | Architectural modules must not form a directed static cycle.                                                                                    | Strongly connected components of module graph |
-| DR-04 | `Client` must not statically import `Server` implementation; shared protocol definitions may be consumed via their published contract artifact. | Build/import dependency graph                 |
+Make exceptions precise enough to verify. Record the affected rule, proposed or approved scope, reason, owner, decision authority, and revisit or expiry condition. An approved exception changes what the rule permits. A [baseline of existing violations](structural-enforcement.md#manage-existing-violations) records debt for a check to track.
 
-Names in examples are illustrative, never required naming conventions. For a non-mechanically-testable policy (e.g., avoiding inappropriate data sharing), define a reviewable criterion and map it honestly to enforcement. Avoid unbounded statements such as "all dependencies must be clean".
+## Resolve Static Cycles
 
-## Module Dependency Policy
+Map dependencies at the architectural level before checking cycles. Two modules can depend on each other through different source files even if no file-level import path returns to its starting file. Use strongly connected components to locate groups of mutually dependent modules when the graph warrants it. Trace representative edges to the source or manifests that establish them.
 
-- **Default:** one module may use another module only through the other's intended public surface. An internal-only module can be consumed only by its declared owner or composition scope.
-- Record **permitted direct** cross-module dependencies in one place, such as the Module Catalog or a policy referenced by it. Use groups for large graphs. Give binding allowlists rule IDs and link their enforcement. Record observed edges separately.
-- Do not list same-module imports as cross-module dependencies. Distinguish external third-party packages from internal modules; define third-party restrictions only where useful to boundary integrity.
-- An orchestrator can depend on several module APIs; participants need not depend on the orchestrator.
-- An outbound adapter can import a core-owned port; the core need not import the adapter. Runtime execution may still call the adapter via the port.
-- Prefer an acyclic module graph. Detect strongly connected components over the actual static graph; review compiler/build-generated edges and cross-language references separately.
+Locate the responsibility that creates the cycle. Consider moving it to its owner, extracting a genuinely shared abstraction, inverting one edge with a consumer-owned port, coordinating from a third module, or merging responsibilities that should change together. Verify the resulting edges using the same graph definition.
 
-**Example:**
+For example, suppose Orders imports Notifications to send a receipt, and Notifications imports Orders persistence to get receipt data. If sending belongs to the application flow, move coordination to a module that imports both public interfaces and passes receipt data through the Notifications interface. Verify that the coordinator imports both public interfaces and that Orders and Notifications now have no static edges to each other or to the coordinator. If one participant still imports a public event type from the other, count that edge when the graph includes type references and verify that the reverse edge is gone.
 
-```text
-Checkout        ---->  Orders/Public
-Orders/Core     ---->  Inventory/Public
-Orders/Core     --X->  Inventory/Internal  # forbidden internal import
-Orders/Adapter  ---->  Orders/Core/Port    # port is owned by Orders
-```
+## Assign Ownership for Shared Code
 
-This diagram illustrates **static** dependency direction (the `--X->` edge is prohibited), not the sequence of runtime calls. It is not a claim that a module must always import only toward a single technical layer.
+Share code when a coherent responsibility or invariant needs one owner and the benefits justify coordination between consumers. Keep code local when its apparent duplication represents decisions that can evolve independently. Within one release unit, a module-level interface can suffice. Across independent releases, choose a supported artifact or contract path.
 
-## Layers and Ports
+For a shared package, identify purpose, permitted content, owner, consumers, public access, dependency direction, and verification. Include release or compatibility policy where consumers can move independently. Define cross-unit contract ownership even when the interaction uses a protocol and needs no shared source package.
 
-- **Layered:** explicitly specify allowed static edges for each layer. Define any open/closed layer _access path_ separately from static reference direction.
-- **Ports and adapters:** the core owns required abstractions and does not import adapter implementation. Concrete adapters depend on those abstractions, with application-level composition or framework configuration resolving implementations.
-- **Simple modules:** avoid rules for layers that do not exist.
-- **Feature/component modules:** require public-entry access where the language/build system can express it; do not mandate a specific export filename.
-- **Slices:** whether slices are top-level use-case grouping or internal to a capability, avoid importing another slice's implementation; give shared invariants one owner and consume them through an intentional surface.
-- **Test support:** production sources never import test-only helpers; tests may access their _own_ module internals as allowed by language/test tooling.
+## Protect Consumer Compatibility
 
-## Shared Code Admission
+Identify the supported consumers and the behaviors, types, symbols, paths, or artifacts they rely on. For an independently evolving contract, record the owner, source of truth, published or discovery path, compatibility period or policy, and who verifies each supported combination. Coordinate release changes according to whether consumers can move together.
 
-Sharing has distinct levels:
+Use the project's actual release policy. For public packages that adopt SemVer, follow its declared public API, version increments, and immutable release rules. Treat `0.y.z` according to the specification and any stronger project promises. Evaluate protocol compatibility against the supported versions and directions of communication. [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html#semantic-versioning-specification-semver)
 
-1. **Within one module:** ordinary implementation reuse; keep details private.
-2. **Across modules in one release unit:** reuse only stable, genuinely shared capabilities; assign an owner and narrow public surface.
-3. **Across release units in one repository:** a reusable package/library or contract with declared consumers and controlled dependency direction.
-4. **Across repositories:** published, versioned artifact or protocol/contract; do not presume file-copy sharing.
+Select evidence that reflects how consumers use the boundary. A library may need public-interface checks and downstream builds. A consumer-driven protocol contract needs verification by the relevant provider as well as the consumer-side assertions. Report the interactions and versions covered. [Pact Provider Verification](https://docs.pact.io/getting_started/how_pact_works#provider-verification)
 
-Admit a shared package when it offers a coherent responsibility **and** the benefits of one source of truth outweigh cross-consumer coordination costs. No universal "two consumers required" test: a carefully justified shared contract may exist before a second concrete consumer; speculative general-purpose utility packages are still discouraged.
-
-**Required shared-code policy:** purpose, owner, permitted content, public surface, consumers, dependency direction, compatibility/release policy (when independent), and change verification. Reuse of small implementation details may be cheaper through intentional duplication if the owners' change paths differ.
-
-**Good example:** `Money` value semantics shared across two packages with one agreed owner and strict public API. **Bad example:** global `common/` where unrelated business helpers, environment variables, and persistence details accumulate without ownership.
-
-## Contracts Across Release Units
-
-A contract may be:
-
-- A **published library/package API** (public exports and compatibility guarantees),
-- A **service/protocol contract** (API schema, messages, events, or wire semantics), or
-- A **shared interface definition** deliberately published separately from implementations.
-
-Record **owner, consumers, source location, artifact or discovery path, compatibility policy, verification responsibility, and release coordination**. A contract does not always require a separate `contracts/` repository or package. Provider-owned definitions, generated client libraries, or shared schemas are choices conditioned on tooling and governance. Do not move provider internals to a shared package.
-
-**Cross-unit integration policy:** consumers rely only on the published contract, not implementation paths; the provider owns its internals. Runtime connectivity is documented at the boundary level, not as a detailed API design.
-
-## Compatibility and Versioning
-
-- For independently published packages using [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html#semantic-versioning-specification-semver), declare the public API. For stable releases, increment `MAJOR` for incompatible changes, `MINOR` for compatible public additions or deprecations, and `PATCH` for compatible bug fixes. A released version is immutable.
-- For `0.y.z` packages, Semantic Versioning treats the public API as unstable; do not present `MAJOR`/`MINOR` guarantees as binding in that phase.
-- **Do not automatically apply SemVer to every service protocol or monorepo-internal module.** Use the project's actual protocol compatibility and release strategy; schema compatibility may have different rules for reads/writes or asynchronous consumers.
-- Use [parallel change](https://martinfowler.com/bliki/ParallelChange.html) when consumers cannot move together. Expand support, migrate consumers, then remove obsolete behavior after verifying migration and compatibility obligations.
-- Shared-repository changes may be atomically committed, but independently deployed/released consumers can still require a compatibility window.
-- For consumer-driven contracts, the consumer captures expectations and the provider verifies the same contract; a consumer-only test does not prove provider compatibility. Contract verification is **selected by risk and consumer/provider arrangement**, not universally mandated for every boundary. Consumer-driven contract testing is suitable for independently changing API providers and consumers; published libraries may be better served by public API tests, compatibility checks, and downstream build/tests.
-
-## Decision and Exception Review
-
-A preliminary dependency sketch should state **the graph being constrained**, the intended directions, and any important consumer-facing edge removals. Before adopting a new or tightened rule, inspect existing imports/build references to distinguish a _permitted_ edge from an _observed_ edge. If the rule would invalidate current consumers, classify it as potentially breaking and obtain approval for the exact scope or a staged migration; approval of an abstract principle alone does not authorize deleting an import or contract.
-
-For a proposed exception, present the forbidden edge, reason, affected paths/consumers, owner, and concrete revisit/removal trigger. An exception is not implicit just because an architectural pattern looks inconvenient. A cross-unit integration may be runtime-only; do not require a shared source package solely to represent its protocol.
-
-## Enforcement and Exceptions
-
-Use [Enforcement Selection](enforcement.md#enforcement-selection) to map dependency rules to checks and [Legacy Violation Baselines](enforcement.md#legacy-violation-baselines) to distinguish existing violations from authorized exceptions.
+When support must overlap across releases, describe the coexistence and removal criteria in [Plan the Transition](review-and-restructuring.md#plan-the-transition). If relevant consumers cannot be inventoried, establish the supported set or leave consumer-impacting decisions provisional.

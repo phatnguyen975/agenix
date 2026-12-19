@@ -1,106 +1,36 @@
 # Module Design
 
-## Purpose
+## Derive Modules from Responsibilities
 
-Determine cohesive architectural modules: **what each module owns, what it hides, how consumers interact with it, and when it should be split or merged**. Do not invent bounded contexts, entities, aggregates, or business rules; use them when established by existing domain documentation.
+Start with responsibilities, rules, and changes the product must support. Trace representative operations through the code, where available, and identify the decisions that tend to change independently. Group the code that implements a shared decision or invariant under its owner. Expose the operations consumers need through a deliberate boundary. [Parnas's Decomposition Criteria](https://cse.hkust.edu.hk/~charlesz/comp610/paper/p1053-parnas.pdf#page=6)
 
-## Identify Candidate Modules
+A boundary may be a namespace, package, build module, or source subtree with an explicit import rule. Choose the mechanism the project can maintain and relate it to real source paths. Use established domain language where it explains ownership, and distinguish a domain boundary from its source-code realization.
 
-1. Extract responsibilities/capabilities from requirements, existing code, and domain decisions. Identify actual consumers, owners, and likely changes.
-2. Identify design decisions that may change independently: algorithms, representations, persistence choices, integrations, validation policies, and interaction protocols.
-3. Group code that must share those decisions, invariants, or lifecycle. Separate responsibilities where consumers and change drivers are substantially different.
-4. Prefer names from the project's established vocabulary. A boundary can be a package, build module, namespace, directory plus import rule, or a published library; specify how it is made real.
-5. Check interfaces, coupling, and change history (when available), not merely folder size. Treat proposed boundaries as hypotheses until imports and use cases support them.
+## Choose Whether to Split, Merge, or Retain
 
-**Example:** Order creation and order retrieval might belong to one `Orders` module if both share invariants and persistence ownership. They need not become separate modules merely because they are different endpoints. `Notifications` may be separate when its transport policy and providers change independently.
+Consider the expected change path, consumer needs, and the cost of crossing the boundary. Check whether the same code changes together because it owns one responsibility or because existing interfaces leak decisions. Use source, representative scenarios, and change history when available. These signals inform the choice without setting a universal size or coupling threshold.
 
-For a **consequential** boundary proposal, present the candidate responsibility, key change driver, intended public consumers, hidden implementation decisions, owner (if known), and **one plausible alternative**. For example, splitting `Notifications` is useful when its provider changes independently; keeping it inside `Orders` may be simpler when it is a private, stable implementation detail. Do not treat the split as approved before explicit confirmation or an existing binding project decision is identified.
+| Signal                                                      | Consider                                        | What to Check                                                          |
+| ----------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
+| Responsibilities can change independently                   | Split or narrow a boundary                      | Who owns shared invariants and coordination?                           |
+| Different consumers need different parts of one interface   | Narrow or separate the exposed interfaces       | Can one cohesive implementation still own both?                        |
+| Modules change together and exchange implementation details | Merge or relocate the shared decision           | Would a better interface preserve meaningful ownership?                |
+| A facade mainly forwards calls                              | Remove it or make its responsibility explicit   | Does it protect stable callers from a volatile boundary?               |
+| A module is hard to navigate                                | Regroup its internals or split a responsibility | Which likely changes become easier and which crossings would increase? |
 
-## Split, Merge, or Retain
+For example, order creation and retrieval may belong to one module when they depend on the same invariant and persistence representation. A notification provider can live behind a seam in that module or belong to a separate notification module if it has its own lifecycle and consumers. Compare those choices using actual change and ownership needs.
 
-| Signal                                                             | Consider                   | Countercheck                                                               |
-| ------------------------------------------------------------------ | -------------------------- | -------------------------------------------------------------------------- |
-| Unrelated responsibilities or independently changing decisions     | Split                      | Will the new boundary require many cross-module calls?                     |
-| Different owners or access requirements                            | Split or isolate           | Does the split duplicate an invariant or require distributed coordination? |
-| Clients depend on unrelated parts of an API                        | Split interface or module  | Would smaller consumer-specific exports solve it?                          |
-| Modules always change together and exchange implementation details | Merge                      | Are they genuinely cohesive, or merely under-defined?                      |
-| Interface mostly forwards calls without hiding decisions           | Merge/remove facade        | Does the facade protect a meaningful external/volatile boundary?           |
-| Existing module is large                                           | Do not split by size alone | Is cohesion or change locality actually poor?                              |
+## Define the Public Surface
 
-Do not turn the Single Responsibility Principle into "one class/function/folder per reason anyone might imagine". The unit of change should be meaningful to the project.
+For each relevant module, state its responsibility, owner when established, intended consumers, and the smallest surface those consumers need. Identify actual or proposed exports, entry paths, events, or commands and which implementation decisions stay private. Distinguish interfaces used only inside the project from those supported across release boundaries when their guarantees differ. Mark a module as internal to its owning scope when it has no interface for outside consumers.
 
-## Information Hiding and Public Interfaces
+An interface includes behavior and guarantees along with names and types. Keep representations, technology-specific errors, and mutable state inside the owner when consumers can use a stable operation. Document only the guarantees that affect the boundary and link to the owning contract for details.
 
-**Information hiding:** [Parnas's decomposition criterion](https://doi.org/10.1145/361598.361623) groups knowledge of design decisions likely to change. A useful module allows a consumer to rely on a stable concept without knowing its storage, algorithm, or integration details.
+| Collaboration           | Source Design Implication                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| Direct Use              | A caller uses the callee's intended entry point and relies on its contract                         |
+| Coordination            | An orchestrator may depend on participant interfaces while participants remain independently owned |
+| Event Publication       | Identify who owns the event contract and which consumers rely on it                                |
+| Replaceable Integration | Choose a meaningful port and adapter when the caller needs to isolate an external implementation   |
 
-For each module record:
-
-- **Responsibility:** what it owns, explicitly excluding adjacent responsibilities when confusing.
-- **Consumers:** other architectural modules or release units that need it; name internal callers only when they constrain the boundary.
-- **Public surface:** exported operations/types/events or `Internal only` if no cross-boundary consumer exists.
-- **Hidden decisions:** implementation choices and mutable state ownership that should not leak; omit exhaustive implementation details.
-- **Error/compatibility behavior:** conceptual error categories and compatibility guarantees when needed by clients.
-- **Owner and dependency permissions:** when known, plus enforcement boundary.
-
-The interface includes observable behavior and guarantees, not only function signatures. Keep exports minimal and use stable, consumer-meaningful concepts. Do not expose persistence objects or third-party types unnecessarily. An internal helper **does not need a manufactured public API**.
-
-Favor a **deep module** when possible: a small interface that hides substantial useful complexity. A shallow wrapper that mirrors its dependency often increases navigation and coupling without protecting a design decision. Depth is a qualitative check, not a demand to make every module large or generic.
-
-**Example:** `DocumentStore.save(document)` can hide serialization, retryable storage interactions, and format migration; a wrapper that exposes every method of one storage SDK hides little and can change whenever that SDK changes.
-
-**Example (conceptual):**
-
-```text
-Orders
-  Public: placeOrder(command), getOrder(id), OrderNotFound
-  Private: persistence representation, provider SDK, internal workflow
-  Consumers: Checkout, Admin
-  Depends on: Inventory public interface, Payments public interface
-```
-
-The example does not prescribe domain fields, API wire format, or folder names.
-
-## Cohesion, Coupling, and Stability
-
-- **Cohesion:** related logic and the decisions it must share are owned together.
-- **Coupling:** fewer knowledge dependencies across boundaries; count both import references and behavioral assumptions.
-- **Change locality:** a feature or policy change affects a small, predictable set of modules.
-- **Stability:** an interface with many consumers is costly to change. Put volatile details behind appropriately stable boundaries; do not label a whole module stable only because it changes infrequently today.
-- **Acyclic dependencies:** prefer directed static dependencies among architectural modules; cycles suggest unclear responsibility or abstraction placement. Runtime request/response and notifications need not mirror static import direction.
-
-Robert C. Martin's package cohesion principles (REP, CCP, CRP) are heuristics for **reuse/release, common change, and common use**. Review incoming and outgoing static dependencies when evaluating stability, but do not impose a universal numeric threshold or mistake graph counts for a complete cohesion assessment.
-
-## Interaction Styles
-
-| Style             | Static Dependency / Ownership                                                                          | Use When                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| Direct call       | Caller imports callee's public surface                                                                 | Synchronous capability is needed; boundaries are in one process/build graph |
-| Event publication | Publisher owns event vocabulary; subscribers depend on the published contract, not publisher internals | Observers react independently and runtime coupling is acceptable            |
-| Orchestrator      | Coordinator imports capabilities of participants; participants need not import each other              | A flow spans several responsibilities                                       |
-| Port with adapter | Core owns the needed abstraction; adapter implements it, composition wires them                        | External implementation should be replaceable or isolated                   |
-
-Do not assume an event removes all coupling: payload compatibility, ordering, retry, and ownership still matter, but detailed delivery architecture is outside this skill.
-
-## Resolve Cycles
-
-Inspect actual edges and strongly connected components; a cycle at function/runtime level is not automatically a cycle between **static architectural modules**.
-
-1. Reassign a misplaced responsibility to eliminate the back-edge.
-2. Move a genuinely shared abstraction or invariant to the module that owns it, or to a small shared dependency if justified.
-3. Invert a static dependency with a consumer-owned port **when** inversion protects an important boundary.
-4. Merge modules if the apparent boundary splits one indivisible responsibility.
-
-**Example (static module graph):** `Orders → Notifications → Orders` occurs because `Orders` calls the notification implementation while `Notifications` imports order persistence. One remedy is for `Orders` to publish `OrderPlaced` through an event-publisher port or infrastructure-neutral dispatcher, while `Notifications` consumes the published event contract without importing `Orders` internals. After the change, verify that `Orders` has **no static import of `Notifications`** and `Notifications` does not import order internals; adopting events alone does not eliminate a dependency cycle. Alternatively, use a third-party orchestrator depending on both public interfaces if synchronous coordination is required.
-
-## Boundary Confirmation
-
-For a consequential boundary, bring the proposed modules, consumers, visibility, important allowed edges, and the trade-off against a plausible merge or split to the [Decision Checkpoint](../SKILL.md#2-follow-the-applicable-path). Identify dependency rules and paths as proposed until adopted.
-
-## Boundary Review Questions
-
-- Can one module be changed or tested without understanding another module's internals?
-- Does the interface reveal implementation representations or allow unauthorized writes?
-- Are two modules separated only by pass-through calls?
-- Do consumers rely on undocumented initialization order, global state, or hidden data structures?
-- Is a shared concern owned by a specific module with clear consumers?
-- Is the selected boundary supported by a real visibility or dependency mechanism?
+Confirm the selected surface with a representative consumer and use the [dependency model](dependency-rules.md#define-the-dependency-model) to describe actual and permitted edges. Choose a [control](structural-enforcement.md#select-an-enforcement-mechanism) for boundaries that need protection. If a module is represented chiefly by paths and review, document that limitation.
