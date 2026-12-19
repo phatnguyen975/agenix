@@ -1,56 +1,20 @@
-# NoSQL Sharding
+# Document Sharding
 
-Treat sharding as a scale and distribution decision supported by workload evidence, not as a default architecture choice.
+## Choose a Shard Key
 
-## Sharding Decision
+Start from the approved topology and the distribution need for each collection. Compare candidate keys using query targeting, cardinality, value frequency, write concentration, monotonic growth, and tenant skew. High cardinality by itself may leave a hot value or range. Identify expected broadcast queries and operational limits before selecting a key. [MongoDB Choose a Shard Key](https://www.mongodb.com/docs/manual/core/sharding-choose-a-shard-key/)
 
-Consider sharding only when a replica set and appropriate indexes cannot meet documented storage, throughput, working-set, or write-distribution requirements, or when horizontal distribution is a stated requirement.
+| Strategy | Trade-Off                                                                                                                        |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Ranged   | Can target queries using range keys. Check hot chunks when writes use monotonic values or values concentrated in a narrow range. |
+| Hashed   | Can spread distinct ascending values. Check loss of range targeting and concentration on identical values.                       |
 
-Before selecting a shard key, define:
+Either strategy can use a compound key, and MongoDB compound hashed keys use one hashed field. A ranged key such as `{ tenantId: 1, accountId: 1 }` is a candidate for tenant-scoped account operations. Check whether a hot tenant can still overload the range, whether common queries supply an adequate prefix, and which business keys remain enforceable. [MongoDB Hashed Sharding](https://www.mongodb.com/docs/manual/core/hashed-sharding/)
 
-- Dominant query predicates and whether requests can target a narrow shard range.
-- Cardinality and frequency distribution of candidate values, including tenant skew.
-- Write rate and whether values are monotonic or concentrated in a small range.
-- Expected collection growth, chunk distribution, resharding/migration path, and operational capability.
-- Required unique constraints and whether they are compatible with the shard key.
+## Uniqueness and Identity
 
-## Shard Key Selection
+For a ranged MongoDB sharded collection, enforce cluster-wide uniqueness with a compatible index on the shard key or with the complete shard key as its prefix. Check simple collation, existing unique keys and the restriction against unique hashed indexes. If `_id` is not the shard key, the default `_id` index enforces uniqueness on each shard. Use a globally unique generation strategy or another compatible design when references depend on global identity. [MongoDB Maintain Uniqueness in Sharded Clusters](https://www.mongodb.com/docs/manual/tutorial/maintain-uniqueness-in-sharded-clusters/)
 
-- Prefer a stable key with sufficient cardinality and reasonably balanced value frequency, while retaining useful query targeting.
-- High cardinality alone does not guarantee uniform distribution; inspect hot values and tenant/data skew.
-- Monotonically increasing keys can concentrate inserts at the active range boundary in range-based sharding. Hashed sharding can distribute inserts but may weaken range targeting and ordering locality.
-- Choose a compound key when it better balances distribution and query patterns; field order determines routing and range behavior.
-- Avoid changing a shard key as a casual schema revision. Treat it as a high-impact lifecycle and migration decision.
+Evaluate any business key that cannot use the full shard key as a prefix. For example, with a shard key of `(tenantId, accountId)`, a unique index on `(tenantId, accountId, externalId)` would allow the same external ID in two accounts of one tenant. Choose a compatible shard key or use a separate collection that reserves the exact required key. If the rule must hold at commit, make reservation and the business write atomic, and account for retry, release, and restoration. [MongoDB Unique Constraints on Arbitrary Fields](https://www.mongodb.com/docs/manual/tutorial/unique-constraints-on-arbitrary-fields/)
 
-## Strategies
-
-| Strategy | Properties                                                                                            | Use When                                                             |
-| -------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Ranged   | Shard-key ranges target matching chunks, which may span shards. Monotonic writes can create hot spots | Range reads are important and writes are spread across the key space |
-| Hashed   | Helps spread distinct monotonic values. Original-value ranges generally lose shard targeting          | Monotonic, sufficiently high-cardinality key with equality lookups   |
-| Compound | Raises cardinality (`tenantId` plus a high-cardinality field)                                         | A single field has too few distinct values                           |
-
-## Unique Index Constraints
-
-- In a sharded collection, cluster-wide uniqueness from a unique index requires the shard key or an index with the full shard key as its prefix, subject to the supported index types and collation. A unique index that omits the shard key cannot enforce global uniqueness across shards.
-- If `_id` is not the shard key, the `_id` uniqueness constraint is enforced per shard, not necessarily across the whole sharded cluster. Ensure IDs are globally unique by generation or use a compatible uniqueness design.
-- Unique hashed indexes are not supported. Verify all unique-index and shard-key restrictions for the actual server version before committing the model.
-- A per-tenant unique key often takes the form `{ tenantId: 1, businessKey: 1 }`, but it is valid for cluster-wide enforcement only when compatible with the collection's shard key.
-- Time-series collections have a separate, restricted shard-key contract. Only the `metaField`, its subfields, and (deprecated since MongoDB 8.0) the `timeField` are eligible; zone sharding is unsupported and administrative operations have version-specific restrictions. Avoid `timeField` shard keys and verify target-version restrictions before selecting a sharded time-series design.
-
-Hashing gives identical values the same hash, so it cannot distribute traffic concentrated on one low-cardinality key by itself. Verify the design against [MongoDB sharded uniqueness](https://www.mongodb.com/docs/manual/core/index-unique/#sharded-clusters-and-unique-indexes) and [time-series sharding limits](https://www.mongodb.com/docs/manual/core/timeseries/timeseries-limitations/#sharding).
-
-## Example
-
-For a tenant-scoped workload, a candidate compound key might combine tenant routing with a high-cardinality tenant-local identifier:
-
-```javascript
-// Illustrative candidate only; validate distribution and query targeting first.
-const candidateShardKey = { tenantId: 1, accountId: 1 };
-```
-
-If one tenant dominates writes, this key may still concentrate traffic. A hashed or alternative compound key changes range-query targeting and uniqueness constraints; compare candidates against actual distributions.
-
-## Output Mapping
-
-Include `Sharding` only for an approved sharded topology. State why sharding is needed and summarize rejected key alternatives, then record the chosen key/strategy, query targeting/distribution risk, and unique-index compatibility. Omit the section when sharding is not in scope.
+Check the [partial index restrictions](indexing.md#check-partial-and-sparse-eligibility) for the shard-key index and other proposed indexes. Ensure the source of tie-breakers and reference IDs has the required scope across the shards a query can reach. For special collection types, verify [Time-Series Compatibility](time-series.md#check-compatibility) or the corresponding target documentation.

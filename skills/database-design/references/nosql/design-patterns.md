@@ -1,91 +1,19 @@
-# NoSQL Design Patterns
+# Document Design Patterns
 
-Apply a pattern only when a documented access pattern or domain constraint justifies its read/write and consistency trade-offs. Do not use patterns as defaults.
+## Maintain Derived and Copied Values
 
-## Computed Pattern
+Use a computed value when frequent reads would otherwise repeatedly perform expensive work. Use an extended reference when a small set of stable fields from another document is frequently read with the reference. For either pattern, specify the authoritative source, affected writers, maintenance and reconciliation, and accepted staleness. When a maintained value must be current, verify that the update mechanism can provide that guarantee or derive it at read time.
 
-- **Problem:** A frequently requested value requires repeated expensive computation.
-- **Use when:** Reads dominate writes, the computation is repeatable, and bounded staleness or write-time maintenance is acceptable.
-- **Model:** Store the derived value on the owning document or in a projection. Update atomically with the source write where practical, or recompute using a defined job.
-- **Required contract:** Identify the source of truth, update path, reconciliation process, and acceptable drift/staleness.
-- **Trade-off:** extra write cost, possible staleness.
-- **Avoid when:** The value must always be exact but cannot be updated atomically, or is cheap to calculate.
-- **Example:** `products.reviewCount`, `orders.totalAmount`.
+## Bound Large Related Sets
 
-## Bucket Pattern
+Use a subset when most reads need a consistently selected small part of a set that is also queryable in full. Define which copy is canonical, how membership and ordering are maintained, and what readers see during updates. Use an outlier strategy when a small number of aggregates exceed the usual bounded size and need an overflow collection. Define how the normal and overflow paths remain consistent or use a child collection for all records when large sets are routine.
 
-- **Problem:** A high-volume stream produces many small records with time-window access.
-- **Use when:** Records are append-heavy, commonly queried by time window, and bucket grouping reduces document/index overhead.
-- **Model:** Group a bounded set of measurements by stable dimensions and time window. Define maximum count/size, closure, late-arrival handling, and update contention.
-- **Trade-off:** more complex updates.
-- **Avoid when:** Records need independent updates, arbitrary per-record access dominates, or unbounded bucket growth is possible. For pure time-series measurements, evaluate native time-series collections first.
-- **Example:** `{ deviceId, hourStart, count: 3600, readings: [{ t, v }, ...] }`.
+For append-heavy series scanned in groups, compare a bounded bucket pattern to ordinary documents and any supported [native time-series type](time-series.md). Define the grouping key, maximum count and size, closure, concurrent writes and late arrivals. If important operations individually modify measurements or require distinct access and retention, test whether the bucket arrangement still meets those needs.
 
-## Subset Pattern
+## Model Variants and Attributes
 
-- **Problem:** A large related set is often only partially needed with the parent.
-- **Use when:** Most reads need a small, predictable subset while the full set is queried separately.
-- **Model:** Embed the hot/recent subset on the parent and retain the complete set in a separate collection. Identify canonical ownership and synchronization.
-- **Avoid when:** The subset cannot be maintained consistently or the parent document can grow without bound.
-
-## Extended Reference Pattern
-
-- **Problem:** Reads need a few related display fields but a lookup is too expensive or too frequent.
-- **Use when:** A small set of stable attributes is repeatedly read with the referencing document.
-- **Model:** Store the target identifier plus selected copied fields. Define source of truth, update propagation, staleness, and reconciliation.
-- **Avoid when:** Copied fields change frequently or must be immediately consistent.
-- **Example:** `orders.customer = { _id, name }`.
-
-## Attribute Pattern
-
-- **Problem:** Records share a core structure but have a variable set of attributes that must be queried.
-- **Use when:** Dynamic attributes are numerous/variable and users query across them.
-- **Model:** Use an array of `{ name, value }` entries with controlled value types and indexes appropriate to the query. Prefer typed top-level fields for stable, frequently queried attributes.
-- **Avoid when:** Dynamic field names are not queried or a fixed schema is adequate.
-- **Example:** `attributes: [{ name: "material", value: "steel" }, { name: "weightGrams", value: 850 }]`.
-
-## Polymorphic Pattern
-
-- **Problem:** Several document variants share identity, lifecycle, and common access patterns.
-- **Use when:** Queries span variants or variants share relationships.
-- **Model:** One collection with a required discriminator and variant-specific fields. Validate variants explicitly, for example using `$jsonSchema` with `oneOf`.
-- **Avoid when:** Variants have unrelated lifecycles, access rules, or query patterns.
-- **Example:** `vehicles` with `type: "car" | "truck"` and type-specific fields.
-
-## Outlier Pattern
-
-- **Problem:** A small number of documents have much larger arrays/sets than typical records.
-- **Use when:** Most documents are bounded but exceptional records would exceed the intended document bound.
-- **Model:** Keep the common portion in the primary document and move overflow entries to a separate collection keyed by parent ID.
-- **Avoid when:** The model is unbounded for most records; use a separate child collection directly.
+For variants that share identity, ownership and access, consider a single collection with an explicit discriminator. Check variant validation and which paths and indexes each variant needs. When variable attributes must be searched across documents, a bounded array of structured name-value entries can support a consistent query shape, while stable facts can retain dedicated typed fields. Define the allowed value representation per attribute and use [Match Fields in Arrays](indexing.md#match-fields-in-arrays) to check same-element predicates and multikey behavior.
 
 ## Tree Modeling
 
-- **Problem:** Hierarchical reads need more than a simple parent lookup.
-- **Options:** Parent reference for frequent parent/child traversal; materialized path or ancestor IDs for frequent subtree/ancestor queries; bounded embedding for small fixed trees.
-- **Required contract:** Define subtree queries, move frequency, consistency/update cost, maximum depth, and cycle prevention.
-- **Avoid when:** The query pattern does not justify maintaining duplicated paths or arrays.
-
-## Example
-
-Subset and extended-reference examples identify which values are copied and where the source remains authoritative:
-
-```javascript
-const customerView = {
-  _id: ObjectId("65a000000000000000000001"),
-  customerId: ObjectId("65a000000000000000000002"),
-  customerSummary: { displayName: "Example Customer", tier: "gold" },
-  recentOrders: [
-    {
-      orderId: ObjectId("65a000000000000000000010"),
-      placedAt: ISODate("2026-10-20T10:00:00Z"),
-    },
-  ],
-};
-```
-
-The customer record remains the source of truth for `displayName` and `tier`; the embedded summary needs an explicit propagation or staleness policy. `recentOrders` must have a fixed retention/count bound.
-
-## Output Mapping
-
-For every applied pattern, record the triggering access pattern, source of truth, read/write trade-off, consistency/staleness contract, size/cardinality bound, maintenance, and repair strategy. Omit `Design Patterns` when plain embedding/reference is sufficient.
+Choose a parent reference for frequent direct parent or child operations. Consider a materialized path or an ancestor array for subtree or ancestor access, with a controlled update strategy for moves. Start with bounded embedding only when the tree is small and naturally updated as one document. Check depth, cycle prevention, concurrent moves, and consistency of any copied ancestry. [MongoDB Tree Structures](https://www.mongodb.com/docs/manual/applications/data-models-tree-structures/)

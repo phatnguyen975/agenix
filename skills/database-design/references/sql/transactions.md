@@ -1,65 +1,34 @@
 # SQL Transactions
 
-Define atomic write boundaries, concurrency protection, isolation, and retry behavior from business invariants and access patterns.
+## Define the Atomic Boundary
 
-## Transaction Boundaries
+List the writes that must commit together and any reads that inform them. Keep the transaction as small as the invariant permits and define the outcome on rejection. If a required step fails, roll back the business operation's writes together, including on engines that allow a transaction to continue after a statement error.
 
-- Group the smallest set of writes that must commit or roll back together to preserve one business operation.
-- For each write access pattern, list participating tables, invariant, transaction boundary, and externally visible side effects.
-- Keep transactions short. Do not wait for user input, remote API calls, message delivery, or other unbounded external work while holding database locks.
-- Use an outbox or another durable handoff when a committed database change must trigger an external message; publish after commit and make consumers idempotent.
+For a read with an explicit snapshot requirement, identify which statements must observe a consistent state. Match the isolation level to the invariant and to the target engine's actual guarantees. PostgreSQL treats Read Uncommitted as Read Committed. When operations span a primary and replicas or require durable acknowledgement, verify read freshness and commit durability separately against the deployment's routing and replication settings. [PostgreSQL Transaction Isolation](https://www.postgresql.org/docs/18/transaction-iso.html) · [PostgreSQL Commit Durability](https://www.postgresql.org/docs/18/runtime-config-wal.html#GUC-SYNCHRONOUS-COMMIT)
 
-## Isolation and Anomalies
+| PostgreSQL Level | Design Effect                                                                                                                                                              |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read Committed   | Snapshots can change between statements. Use constraints, atomic statements, or a shared locking protocol to protect rules that depend on earlier reads.                   |
+| Repeatable Read  | Reads use a stable transaction snapshot and some conflicting changes can force retry. Check write skew when writers update disjoint rows after reading the same predicate. |
+| Serializable     | Concurrent transactions can abort when execution cannot follow a serial ordering. All relevant operations must uphold the protocol, including whole-transaction retry.     |
 
-Choose isolation based on the anomaly to prevent. The table describes [PostgreSQL 18 behavior](https://www.postgresql.org/docs/18/transaction-iso.html). Verify defaults, visibility and locking in the selected engine before mapping the same isolation label to it.
+## Choose a Conflict Mechanism
 
-| Level                    | Relevant Behavior                                                                                                                           | Design Guidance                                                                                                                                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read Committed (default) | Each statement sees a snapshot as of that statement. A transaction can observe different committed states across statements.                | Suitable when constraints, atomic statements, or explicit locks protect the invariant.                                                               |
-| Repeatable Read          | Uses a transaction-wide snapshot; conflicting concurrent updates can cause serialization failures. It can still permit write-skew patterns. | Useful for stable multi-statement reads; do not assume it protects every cross-row invariant.                                                        |
-| Serializable             | Detects executions that cannot be placed in a serial order and aborts a transaction when necessary.                                         | Use for invariants spanning rows/predicates when constraints or explicit locking do not provide a simpler safe design. Retry serialization failures. |
+Choose the smallest mechanism that guards the rule at commit. Verify that every path that can invalidate the rule, including maintenance, imports and other services, participates or is guarded by the database.
 
-- PostgreSQL maps Read Uncommitted to Read Committed.
-- State the invariant and possible anomaly explicitly (lost update, write skew, duplicate creation, overselling, stale decision) before selecting a mechanism.
-- Prefer declarative constraints and atomic statements over read-then-write application checks.
+| Situation                                  | Design Mechanism                                                                                                                                                                                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Value bound or state transition on one row | Atomic conditional update and applicable row constraint. Give zero affected rows an explicit outcome.                                                                                                                                      |
+| Stale editor                               | Compare the expected version in a conditional write and return the defined conflict when it fails.                                                                                                                                         |
+| Unique-key creation                        | Use an enforcing constraint or unique index and handle the duplicate outcome. Select a compatible conflict arbiter for an upsert.                                                                                                          |
+| Known rows change together                 | Lock the relevant rows in a consistent order or use suitable atomic updates. Consider bounded wait and contention.                                                                                                                         |
+| Condition spans rows or a predicate        | Use a declarative constraint, a shared lock anchor that all relevant writers acquire, or serializable execution with retries. Walking through the conflicting interleaving must show how competing writers are ordered or one is rejected. |
+| Work claiming                              | If using `SKIP LOCKED` for queue-like work, claim work transactionally and expect retries or duplicate delivery to need idempotent handling.                                                                                               |
 
-## Concurrency Mechanisms
+A reservation count check followed by insert can admit two writers that both see remaining capacity. In PostgreSQL Read Committed, one viable design is for every relevant writer to lock the same parent row with `FOR UPDATE` before reading the count in a subsequent statement and to hold the lock through commit. Locking the currently matching reservations leaves concurrent inserts unguarded. With a fixed snapshot, waiting for a lock on an unchanged parent can still leave the count stale, so use a mechanism that forces a conflict, such as an atomic update of shared state, or use serializable transactions with retries. [PostgreSQL Transaction Isolation](https://www.postgresql.org/docs/18/transaction-iso.html) · [Explicit Locking](https://www.postgresql.org/docs/18/explicit-locking.html)
 
-| Invariant / Workload                           | Candidate Mechanism                                                   | Required Behavior                                                                       |
-| ---------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Single-row balance/counter bound               | Atomic conditional `UPDATE` plus `CHECK` constraint                   | A rejected update is handled as a conflict/business outcome                             |
-| Read-modify-write on known rows                | `SELECT ... FOR UPDATE` or an atomic update                           | Lock only the rows required; define lock order                                          |
-| Shared read where conflicting writes must wait | Appropriate row-level lock, such as `FOR SHARE`                       | Identify which updates/deletes must be blocked                                          |
-| Work queue                                     | `FOR UPDATE SKIP LOCKED`                                              | Claim work transactionally; tolerate duplicate delivery with idempotent processing      |
-| Fail-fast contention                           | `NOWAIT` or bounded lock timeout                                      | Return a defined retry/conflict response                                                |
-| Optimistic concurrency                         | Version column and conditional update                                 | Zero rows updated means stale version/conflict                                          |
-| Concurrent unique-key creation                 | Unique constraint plus `INSERT ... ON CONFLICT` or equivalent         | Never rely on check-then-insert alone                                                   |
-| Cross-row predicate invariant                  | Constraint where expressible, explicit lock protocol, or Serializable | Every writer must follow the same protocol; otherwise use a database-enforced invariant |
+Choose a row lock mode that blocks the changes the operation depends on. PostgreSQL `FOR SHARE` can block relevant updates or deletes for a shared read, and `NOWAIT` can report a row-lock conflict immediately. Reserve `SKIP LOCKED` for operations such as queue claims, where an incomplete result is acceptable. [PostgreSQL Explicit Locking](https://www.postgresql.org/docs/18/explicit-locking.html) · [PostgreSQL SELECT Locking Clause](https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE)
 
-- Acquire multiple locks in a consistent order to reduce deadlocks.
-- A trigger that queries other rows does not automatically make a cross-row rule concurrency-safe. Require suitable locking, a declarative constraint, or Serializable execution.
-- Sequence/identity values can have gaps. Use a serialized counter only when a gap-free number is an explicit requirement and accept its contention cost.
+## Specify Retry and Failure
 
-## Retry and Idempotency
-
-- Treat PostgreSQL serialization failures (`40001`) and deadlocks (`40P01`) as transaction-level failures. Retry the entire transaction in a fresh transaction, with bounded attempts and backoff, or return a defined conflict.
-- Never retry only the failed statement when earlier reads/writes inform the decision.
-- Make retryable operations idempotent. Use a stable request/operation identifier with a unique constraint when clients may repeat submissions.
-- Do not perform irreversible external side effects before commit. Use an outbox, idempotency key, or compensating workflow where required.
-
-## Example
-
-Protect a single-row withdrawal with one conditional statement rather than a separate read followed by a write:
-
-```sql
-UPDATE accounts
-SET balance = balance - $1
-WHERE id = $2 AND $1 > 0 AND balance >= $1
-RETURNING id, balance;
-```
-
-With authorized account access and a correctly typed amount, no row means the account was absent or the amount/balance predicate failed. Distinguish the business outcomes when required. A transfer between two accounts needs a transaction and a consistent lock order.
-
-## Output Mapping
-
-In `Transactions and Concurrency`, record each write operation's `AP-nn`, invariant/atomic boundary, isolation level, concurrency control, retry/idempotency, and client-visible failure. For reads, add a row only when an explicit snapshot or isolation guarantee affects the design.
+In PostgreSQL, handle serialization failure (`40001`) and eligible deadlock failures (`40P01`) by retrying the entire transaction or returning a defined failure. Retry with a fresh transaction and bounded policy. If commit may already have succeeded, use the design's recorded outcome or an idempotent retry path to avoid a second effect. [PostgreSQL Serialization Failure Handling](https://www.postgresql.org/docs/18/mvcc-serialization-failure-handling.html)

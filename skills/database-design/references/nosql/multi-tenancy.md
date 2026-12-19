@@ -1,59 +1,23 @@
-# NoSQL Multi-Tenancy
+# Document Multi-Tenancy
 
-Choose tenant isolation, database/collection boundaries, tenant-aware uniqueness, and authorization from isolation requirements, scale, operations, and query patterns.
+## Choose an Isolation Model
 
-## Isolation Models
+Base isolation on the tenant population, access model, growth and skew, data residency, and recovery and administration needs. Evaluate namespace, privilege and deployment isolation independently. [MongoDB Atlas Multi-Tenant Architecture](https://www.mongodb.com/docs/atlas/build-multi-tenant-arch/)
 
-| Model                              | Isolation                                                              | Trade-offs                                                                                                                                              |
-| ---------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shared collections with `tenantId` | Logical separation in every document                                   | Low operational overhead; every read/write path must enforce tenant scope                                                                               |
-| Database per tenant                | Database namespace and privilege boundary                              | Stronger logical separation/customization; higher provisioning, connection, index, and operations cost                                                  |
-| Dedicated cluster per tenant       | Separate deployment and resource/operational boundary                  | Highest cost and operational overhead; use for strong isolation, residency, or resource-control requirements                                            |
-| Collection per tenant (avoid)      | Separate collection namespace per tenant in one database               | MongoDB documentation advises against this pattern at scale because namespace, index, and operational overhead grow; use only for a justified exception |
-| Hybrid                             | Shared model for most tenants, isolated resources for selected tenants | Flexible but requires explicit routing and lifecycle policy                                                                                             |
+| Model                 | Design Trade-Off                                                                                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared Collections    | Low provisioning overhead. Tenant scope must be carried and enforced on each owned document and relevant access path.                                 |
+| Database per Tenant   | Distinct namespaces and grants support isolation and customization. Account for per-tenant provisioning, index overhead, connections and maintenance. |
+| Dedicated Deployment  | Provides a separate resource and administrative boundary, with additional operating work.                                                             |
+| Collection per Tenant | Increases namespace and index management as tenant count grows. Use only when a bounded population and concrete operational requirement justify it.   |
+| Hybrid                | Use shared and separate arrangements for distinct tenant needs and define how authenticated routing selects the right store.                          |
 
-- A separate database or collection does not automatically provide complete security; roles, administrative access, backups, and application routing still matter.
-- Select the model from isolation requirements, tenant count/size skew, noisy-neighbor risk, customization, migration, and operational limits.
+## Secure Shared Ownership
 
-## Shared Collection Rules
+Use one consistent, required tenant identifier on tenant-owned documents. Derive it from trusted identity and scope each read and change, including both sides of references and lookups, background jobs, and aggregates. For each business key, enforce tenant-scoped uniqueness where required and identify any global exceptions. Apply [Reference Integrity](relationships.md#define-reference-integrity) to same-tenant membership and target lifecycle.
 
-- Every tenant-owned document carries a non-null tenant identifier with one consistent BSON type.
-- Derive tenant identity from trusted authentication/session context; never trust a tenant ID supplied only by the request body or query parameters.
-- Include tenant scope in every tenant-owned read, update, and delete. Centralize enforcement and check that cross-tenant access is denied.
-- Use compound unique indexes such as `{ tenantId: 1, externalKey: 1 }` when uniqueness is per tenant. Use a global unique index only when global uniqueness is explicitly required and shard restrictions permit it.
-- Include `tenantId` in a compound index when it supports a real tenant-scoped query, sort, or uniqueness rule. Do not force it to lead every index without considering query shapes.
-- For references between tenant-owned documents, enforce same-tenant ownership in the trusted write path or transaction. A reference alone does not prove tenant equality.
+MongoDB database roles govern privileges on resources. In shared collections, row-like tenant scoping requires a trusted application boundary or another approved level of isolation. Verify allowed and denied operations, including alternate paths such as reporting, exports and bulk jobs. See [Document Security](security.md) for protection and privileges. [MongoDB Role-Based Access Control](https://www.mongodb.com/docs/manual/core/authorization/)
 
-## Authorization and Operations
+## Plan Tenant Operations
 
-- MongoDB RBAC grants actions on database/collection or cluster resources; it does not provide automatic row-level tenant predicates. Shared-collection tenant isolation therefore requires a trusted application boundary or physical isolation.
-- Do not expose broad administrative credentials to application code. Use least-privilege roles and separate migration/operations identities.
-- Define tenant onboarding, suspension, export, deletion, retention, backup/restore, and migration behavior.
-- If tenants can move between shared and isolated models, define routing metadata and a consistency-safe migration procedure.
-
-## Sharding Considerations
-
-- A tenant key may help targeted routing for tenant-scoped workloads, but tenant skew or monotonic keys can create hotspots depending on shard-key design.
-- Validate shard-key cardinality, value frequency, write distribution, query targeting, and tenant size skew before choosing a key ([Sharding](sharding.md)).
-- Unique indexes on a sharded collection generally must have the shard key as a prefix. Align tenant-scoped uniqueness with the actual shard key and target server restrictions.
-
-## Example
-
-A shared-collection document and per-tenant key make scope explicit:
-
-```javascript
-db.invoices.insertOne({
-  _id: ObjectId("65a000000000000000000001"),
-  tenantId: ObjectId("65a000000000000000000099"),
-  externalKey: "INV-1042",
-  status: "open",
-});
-
-db.invoices.createIndex({ tenantId: 1, externalKey: 1 }, { unique: true });
-```
-
-Every access path must derive the tenant ID from authenticated server context and include it in the predicate; the index does not authorize access.
-
-## Output Mapping
-
-In `Tenant Isolation`, record the isolation model, trusted tenant identifier source/type, scope enforcement point, tenant-scoped unique keys/references, and explicitly allowed cross-tenant access. Put database roles and application authorization in `Security and Data Protection`. Include cross-tenant access checks in the verification summary where applicable.
+Identify how onboarding, suspension, export, hold, deletion and restore affect owned data. For a hybrid arrangement, record the routing owner and how moved tenants retain the intended identity and visibility guarantees. If the store is sharded, assess how the tenant distribution affects [shard-key selection](sharding.md#choose-a-shard-key) and whether the intended unique keys remain enforceable.

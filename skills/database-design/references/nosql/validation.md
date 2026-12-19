@@ -1,76 +1,28 @@
-# NoSQL Validation
+# Document Validation
 
-Use the selected engine's validation to enforce document shape and field-level value rules. The syntax and modes below describe MongoDB. State which invariants remain application- or transaction-enforced.
+## Validate Shape and Values
 
-## Structural Validation
+Apply the engine's supported validation for document shape and field values. For MongoDB, use `$jsonSchema` for required fields, compatible BSON types, ranges, enums, nested shapes, and array bounds. Use closed objects only when needed and enumerate every allowed field, including the generated `_id` at the document root. Explicitly allow null where accepted and distinguish it from an absent field. [MongoDB JSON Schema Validation](https://www.mongodb.com/docs/manual/core/schema-validation/specify-json-schema/) · [JSON Schema Tips](https://www.mongodb.com/docs/manual/core/schema-validation/specify-json-schema/json-schema-tips/)
 
-- For MongoDB collections with a stable document contract, define a `$jsonSchema` validator. For another engine, map the rules to its supported validation or the trusted write path.
-- Specify required fields, BSON types, allowed values, numeric bounds, string length/pattern, array bounds, and nested object shape when part of the domain contract.
-- Use `additionalProperties: false` only for intentionally closed objects; include `_id` and every allowed field. Keep variable attributes open where intended.
-- Set `maxItems` for bounded arrays. If no credible bound exists, reconsider embedding rather than inventing a maximum.
-- Use `oneOf` or an explicit discriminator rule for known variants. Avoid rejecting forward-compatible fields without a deliberate versioning policy.
+For known variants, use a discriminator and verify that a document satisfies only its intended schema when using `oneOf`. Enforce confirmed embedded array bounds with `maxItems` when applicable, and account for concurrent writes if the limit is enforced on a trusted path. Use supported query expressions such as `$expr` for same-document comparisons, for example `endAt > startAt`. Where the collection type lacks validation, specify a trusted input path and cover every writer, import and background job. [MongoDB Query Expression Validation](https://www.mongodb.com/docs/manual/core/schema-validation/specify-query-expression-rules/) · [Time-Series Compatibility](time-series.md#check-compatibility)
 
-**Example:**
+A whole-item uniqueness check treats embedded objects with different values as different items. When the rule is uniqueness by an element's business key, check the set of projected keys against the element count or implement an atomic write that enforces the same condition. [MongoDB Unique Indexes and Schema Validation](https://www.mongodb.com/docs/manual/tutorial/unique-indexes-schema-validation/)
 
-```javascript
-db.createCollection("orders", {
-  validator: {
-    $jsonSchema: {
-      bsonType: "object",
-      required: ["tenantId", "status", "createdAt"],
-      additionalProperties: false,
-      properties: {
-        _id: { bsonType: "objectId" },
-        tenantId: { bsonType: "objectId" },
-        status: { enum: ["pending", "paid", "cancelled"] },
-        createdAt: { bsonType: "date" },
-        items: {
-          bsonType: "array",
-          maxItems: 100,
-          items: {
-            bsonType: "object",
-            required: ["productId", "quantity"],
-            properties: {
-              productId: { bsonType: "objectId" },
-              quantity: { bsonType: "int", minimum: 1 },
-            },
-          },
-        },
-      },
-    },
-  },
-  validationLevel: "strict",
-  validationAction: "error",
-});
-```
+## Reject Invalid Writes
 
-## Validation Modes
+For a new MongoDB collection with an enforceable shape, use `strict` validation and reject invalid writes with `error` unless a different guarantee is explicitly justified. MongoDB 8.1+ also offers `errorAndLog`, so check logging exposure and target-version support when it is selected. Review the effective privileges of every writer and reserve any validation bypass privilege for explicitly authorized paths. [MongoDB Validation Actions](https://www.mongodb.com/docs/manual/core/schema-validation/handle-invalid-documents/) · [MongoDB Validation Privileges](https://www.mongodb.com/docs/manual/core/schema-validation/bypass-document-validation/)
 
-See MongoDB's [validation levels](https://www.mongodb.com/docs/manual/core/schema-validation/specify-validation-level/) and [validation actions](https://www.mongodb.com/docs/manual/core/schema-validation/handle-invalid-documents/) for the target version.
+When reusing a collection, confirm its effective validator and whether persisted documents satisfy it. MongoDB `strict` checks inserts and updates without retroactively checking all stored documents, `moderate` can allow updates to previously invalid documents, and `warn` records violations while allowing invalid writes. Record any gap that affects the new model's assumptions. [MongoDB Validation Levels](https://www.mongodb.com/docs/manual/core/schema-validation/specify-validation-level/) · [Validation Actions](https://www.mongodb.com/docs/manual/core/schema-validation/handle-invalid-documents/)
 
-| Setting            | Option                       | Design meaning                                                                                             |
-| ------------------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `validationLevel`  | `strict`                     | Validate all inserts and updates against the rules; preferred for a new collection with a defined contract |
-|                    | `moderate`                   | Validate inserts and updates to documents that already satisfy validation; transitional compatibility mode |
-|                    | `off`                        | Disable validation; require an explicit reason and compensating controls                                   |
-|                    | `constraint` (MongoDB 9.0+)  | Enforce validation so it cannot be bypassed; validation rules cannot be modified while active              |
-| `validationAction` | `error`                      | Reject invalid writes                                                                                      |
-|                    | `errorAndLog` (MongoDB 8.1+) | Reject invalid writes and log details                                                                      |
-|                    | `warn`                       | Accept invalid writes and log; observation/migration mode, not enforcement                                 |
+If the policy requires a guarantee that covers all stored documents and disallows bypass, evaluate `constraint`, introduced in MongoDB 9.0. Confirm availability and compatibility settings, and use a rejecting action (`error` or `errorAndLog`). Changing validation rules later requires lowering the level first, so account for the change-management trade-off. [MongoDB Validation Levels](https://www.mongodb.com/docs/manual/core/schema-validation/specify-validation-level/)
 
-- Before enabling stricter validation on an existing collection, inspect and remediate legacy documents. Changing validation policy does not repair existing records.
-- MongoDB 9.0 introduced `constraint`. Existing documents must satisfy validation, and the action must be `error` or `errorAndLog`. To edit the rules, change the level to `strict` first.
-- MongoDB time-series collections do not support schema validation. Enforce their shape and value rules in a trusted application write path and record the limitation.
+## Route Other Guarantees
 
-## Cross-Field and Business Rules
+Assign a separate mechanism for any rule the validator cannot express. State which write or access would violate the rule and how the owning mechanism refuses or handles it.
 
-- `$jsonSchema` validates fields and structure. Use `$expr` in the validator for supported same-document comparisons, such as `endAt > startAt`.
-- Unique values require unique indexes, not schema validation.
-- References and target existence are not enforced by a normal reference field; design a race-safe trusted write path when existence or same-tenant membership must hold under concurrent changes. See [Reference Integrity](relationships.md#reference-integrity).
-- Previous-state transitions require conditional updates (match the expected current state in the update filter); a validator cannot inspect the prior value.
-- Invariants spanning documents require a model that puts the invariant in one document, a transaction with an explicit conflict protocol, or another concurrency-safe mechanism.
-- Authorization is not field validation. Enforce permissions using database roles and the application authorization boundary.
-
-## Output Mapping
-
-In each `Collections > <database.collection_name> > Validation` block, record the validator shape, closed/open object policy, validation level/action, same-document rules, and collection-type limitations. Record the intended initial write behavior and failure outcome. In `Business Rules`, identify the enforcement layer and failure behavior for each rule.
+| Rule                                           | Owning Design                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------ |
+| Uniqueness across documents                    | [Indexing](indexing.md#check-uniqueness-and-array-semantics)       |
+| Reference existence and lifecycle              | [Reference Integrity](relationships.md#define-reference-integrity) |
+| Prior state, concurrency or multiple documents | [Transactions](transactions.md)                                    |
+| Authorization and sensitive data               | [Security](security.md)                                            |

@@ -1,60 +1,23 @@
 # SQL Modeling Patterns
 
-Use these patterns only when the domain shape or access patterns justify them. Core relationship placement is covered in [Relationships](relationships.md).
+## Subtype Mapping
 
-## Subtype Modeling
+Establish subtype membership and participation in the logical model first. Choose a representation whose constraints preserve those rules and whose common queries remain straightforward.
 
-| Pattern         | Structure                                                                     | Prefer When                                                                                | Main Trade-off                                                              |
-| --------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| Single table    | One relation with a discriminator and nullable subtype attributes             | Subtypes share most attributes and are commonly queried together                           | Sparse columns and subtype-specific constraints                             |
-| Class table     | Base relation plus one relation per subtype; subtype PK is also an FK to base | Subtypes have substantial attributes or distinct constraints while shared identity matters | Joins for complete subtype reads; ensure exactly-one subtype where required |
-| Concrete tables | One complete relation per concrete subtype                                    | Subtypes are independent and polymorphic queries/references are not needed                 | Duplicated shared columns and difficult cross-subtype uniqueness            |
+| Mapping                  | Use When                                                            | Integrity and Cost                                                                                                                                    |
+| ------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Single Table             | Subtypes share most attributes and are often read together          | Use a discriminator for mutually exclusive variants. Represent overlapping membership explicitly and constrain required and forbidden subtype fields. |
+| Base and Subtype Tables  | Subtypes have distinct attributes or constraints and share identity | Use the base identifier as the subtype key. Enforce coverage for total membership and exclusivity for disjoint membership as separate rules.          |
+| Separate Concrete Tables | Subtypes have independent uses and seldom need shared references    | Account for repeated definitions, any cross-type lookup, and any uniqueness spanning the tables.                                                      |
 
-- Make the discriminator explicit and constrain allowed values.
-- For single-table designs, add checks tying subtype-specific columns to the discriminator; distinguish "not applicable" from "unknown".
-- For class-table designs, a shared PK/FK guarantees subtype row belongs to a base row, but does not by itself guarantee every base row has exactly one subtype. Add a safe lifecycle/constraint strategy when total participation is required.
-- Avoid vendor-specific table inheritance as a substitute for an explicit relationship model.
+## Valid-Time Facts
 
-## Temporal Modeling
+Define the validity interval and how it differs from the time at which the system recorded it. Use separate endpoints or a suitable range type. When the domain forbids overlap or requires coverage, design the corresponding [Temporal and Exclusion Constraints](constraints.md#temporal-and-exclusion-constraints) and check concurrent inserts and corrections.
 
-- Separate valid time (domain-effective interval) from transaction time (when the database recorded the version).
-- Use explicit `valid_from`/`valid_to` or a range type for interval semantics. Define inclusive/exclusive boundaries, open-ended intervals, timezone, and whether zero-length intervals are valid.
-- Prevent overlapping periods per business key when overlap is forbidden. PostgreSQL 18 supports temporal `WITHOUT OVERLAPS` constraints for supported range keys; otherwise use an exclusion constraint or a concurrency-safe alternative.
-- Do not use an audit timestamp as a substitute for business validity.
+## Custom Ordering
 
-## Ordered Child Rows
-
-- Add a `position` attribute only when users define an order independent of business attributes.
-- Scope uniqueness to the parent, such as `UNIQUE (parent_id, position)`. Define how reorder operations avoid transient uniqueness conflicts (for example, a deferrable constraint where supported or a two-phase position update).
-- If chronology or a domain sequence already determines order, use that attribute instead.
+Introduce a position when the domain allows users to choose order independently of existing attributes. Define a stable order, scope position uniqueness to the parent when applicable, and handle reorder conflicts. A deferred unique constraint or a coordinated two-phase update can handle transient collisions where supported. Consider concurrency when two operations reorder or insert into the same list.
 
 ## Semi-Structured Columns
 
-- Use `jsonb` for genuinely variable or externally supplied payloads when the payload is not a substitute for modeled entities.
-- Promote fields to typed columns when they participate in identity, referential integrity, frequent filters/joins, sorting, uniqueness, or business invariants.
-- Validate the required shape and critical keys; document schema evolution and unknown-field behavior.
-- Choose JSONB GIN or expression indexes only for known predicates. Avoid broad indexing of payloads without measured/query-driven need.
-- Use arrays only for bounded, value-like collections with no independent identity or relationship lifecycle. Use child tables for entities, unbounded lists, or independently queried members.
-
-## Example
-
-A class-table subtype shares the base identity through a primary-key/foreign-key pair:
-
-```sql
-CREATE TABLE payments (
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  payment_type text NOT NULL
-);
-
-CREATE TABLE card_payments (
-  payment_id bigint PRIMARY KEY REFERENCES payments(id),
-  card_token_reference text NOT NULL,
-  authorization_code text
-);
-```
-
-This enforces that each card-payment row has a base payment; it does not by itself guarantee that every base payment has exactly one subtype row.
-
-## Output Mapping
-
-In the conditional `Design Patterns` section, record each applied pattern, the entities/tables affected, why alternatives do not fit, the invariants and constraints it requires, and the `AP-nn` access patterns affected. Map detailed columns and constraints in `Tables`; define business rules in `Business Rules`. Omit `Design Patterns` when no specialized pattern applies.
+Use a semi-structured type such as PostgreSQL `jsonb` for fields whose shape is legitimately variable. Promote a fact to a typed column or relation when its keys, integrity, lifecycle, or critical access require relational controls. Define shape and versioning for nested values and choose operator-specific indexes for known operations. Keep arrays bounded and use related rows for independently governed, addressable, or arbitrarily growing members. [PostgreSQL JSON Types](https://www.postgresql.org/docs/18/datatype-json.html) · [PostgreSQL Arrays](https://www.postgresql.org/docs/18/arrays.html)

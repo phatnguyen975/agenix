@@ -1,91 +1,40 @@
-# NoSQL Indexing
+# Document Indexing
 
-Design indexes based on explicit access patterns, query predicates, sorting, uniqueness requirements, and database capabilities. Examples use MongoDB; adapt index types and behavior to the target database.
+## Evaluate the Access Path
 
-## Index Candidates
+Use material filters, sort, result shape, joins and pagination, as well as uniqueness and lifecycle requirements. Compare the expected selectivity and cardinality with collection size, write cost and competing indexes. A scan can be acceptable when a collection is small or a large portion of it must be returned. For a paginated list, use a stable tie-breaker when the chosen cursor order can have duplicates.
 
-- Identify query patterns before proposing indexes. Record collection, filter predicates, sort order, projection, and expected result cardinality.
-- Create indexes when they materially support frequent queries, selective filters, sorting, range queries, uniqueness constraints, geospatial operations, or retention policies.
-- Consider query frequency, selectivity, read/write ratio, and collection size when evaluating index necessity.
-- Do not index every field or reference automatically. Each index adds storage, memory, and write-maintenance costs.
-- A collection scan may be appropriate for small collections or queries returning a large fraction of documents.
-- Consider range-based pagination with stable sort keys instead of deep `skip` pagination on large datasets.
-- Index fields used in MongoDB `$lookup` operations on the foreign collection when they support the join predicates.
+For MongoDB compound indexes, start with equality fields and test the consequences of putting sort fields before or after a selective range field. An index with a usable leading prefix can serve several operations, subject to actual sort, collation and filter requirements. A candidate for a tenant-scoped list sorted newest first is `(tenantId, status, createdAt DESC, _id DESC)` when it filters for one status and `_id` gives a stable order among ties. Justify any additional prefix index by a difference in coverage, options, or measured benefit. [MongoDB Equality, Sort, Range Guideline](https://www.mongodb.com/docs/manual/tutorial/equality-sort-range-guideline/)
 
-## Compound Indexes
+For a lookup, check the foreign collection's index and which predicates the actual pipeline can use. In MongoDB, an equality `$lookup` can benefit from a supporting foreign-field index, and pipeline expressions have additional eligibility restrictions. [MongoDB Lookup Performance](https://www.mongodb.com/docs/manual/reference/operator/aggregation/lookup/#performance-considerations)
 
-- Design compound indexes around specific query patterns. Field order determines which filters and sorts the index can support.
-- Use Equality-Sort-Range (ESR) as a starting heuristic: equality fields first, followed by sort fields, then range fields.
-- Consider Equality-Range-Sort (ERS) when a selective range predicate is more beneficial than index-provided sorting.
-- Follow the leftmost-prefix principle. An index on `{ tenantId: 1, status: 1, createdAt: -1 }` generally supports queries beginning with `tenantId`, but not queries filtering on `status` alone.
-- Consider sort direction and collation compatibility when designing compound indexes. Use a stable tie-breaker for cursor pagination.
-- Avoid redundant prefix indexes unless uniqueness, partial filters, collation, or measured workload justifies them.
+## Check Uniqueness and Array Semantics
 
-## Specialized Indexes
+Define the scope of the key, including tenant, state, collation, null, and missing fields. A non-sparse MongoDB single-field unique index represents null and missing as the same index key. Compound keys enforce uniqueness of the full indexed combination, while a partial unique index applies only to the documents selected by its filter. See [Sharded Uniqueness and Identity](sharding.md#uniqueness-and-identity) when a collection is sharded. [MongoDB Unique Indexes](https://www.mongodb.com/docs/manual/core/index-unique/)
 
-| Index         | Use When                                     | Considerations                                                                                                                                                                        |
-| ------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unique        | Enforcing uniqueness of one or more fields   | Define uniqueness scope, null/missing behavior, and collation. A unique multikey index restricts key collisions across documents. It can allow repeated values within the same array. |
-| Partial       | Indexing only documents matching a condition | Queries must imply the partial filter for index eligibility.                                                                                                                          |
-| Sparse        | Excluding documents without indexed fields   | Understand missing-field and uniqueness behavior.                                                                                                                                     |
-| Multikey      | Querying array elements in MongoDB           | A compound multikey index cannot index multiple array fields in the same document.                                                                                                    |
-| TTL           | Automatically expiring documents             | MongoDB TTL deletion is asynchronous, not an exact-time scheduler.                                                                                                                    |
-| Geospatial    | Geographic and spatial queries               | MongoDB GeoJSON `2dsphere` coordinates use `[longitude, latitude]`.                                                                                                                   |
-| Text / Search | Full-text search and relevance ranking       | Distinguish MongoDB text indexes from MongoDB Search or external search engines.                                                                                                      |
-| Hash          | Equality-based lookups                       | Does not support ordered or range queries through the hashed key.                                                                                                                     |
-| Vector        | Similarity search over embeddings            | Define vector dimensions, distance metric, and filtering requirements.                                                                                                                |
+A unique multikey index enforces uniqueness across separate documents and may allow repeated keys inside an individual document. For uniqueness within an embedded array, use [document validation or an atomic write](validation.md#validate-shape-and-values) to enforce the intended key. [MongoDB Multikey Indexes](https://www.mongodb.com/docs/manual/core/indexes/index-types/index-multikey/)
 
-- Verify that the target database supports the selected index type and its specific restrictions.
-- For MongoDB time-series collections, do not assume ordinary collection behavior: there is no default `_id` index, unique indexes are unsupported, and some secondary index types have `metaField` restrictions. Check the target MongoDB version.
+## Match Fields in Arrays
 
-See [MongoDB unique indexes](https://www.mongodb.com/docs/manual/core/index-unique/) and [multikey limitations](https://www.mongodb.com/docs/manual/core/indexes/index-types/index-multikey/) for engine-specific semantics.
+A MongoDB compound multikey index cannot include two independent array fields in one document. Several indexed paths can share the same array of embedded documents. For example, to find orders containing an item with a given SKU and minimum quantity on that same item, use `$elemMatch` on `items` and check index bounds for `items.sku` and `items.quantity`. Verify the query against a document where one element matches the SKU and another matches the quantity. [MongoDB Multikey Indexes](https://www.mongodb.com/docs/manual/core/indexes/index-types/index-multikey/) · [MongoDB Multikey Bounds](https://www.mongodb.com/docs/manual/core/indexes/index-types/index-multikey/multikey-index-bounds/)
 
-## Example
+## Check Partial and Sparse Eligibility
 
-Tenant-scoped filtering and sorting:
+For a partial index, verify that the query implies its filter and consider missing fields and explicit nulls separately. For an optional scalar business key, use shape validation to keep the key scalar and a compatible filter to select the documents that should reserve it. For an active-only key, check whether restoring an archived document can conflict. MongoDB `_id` and shard-key indexes cannot be partial. [MongoDB Partial Indexes](https://www.mongodb.com/docs/manual/core/index-partial/)
 
-```javascript
-db.orders.createIndex(
-  { tenantId: 1, status: 1, createdAt: -1 },
-  { name: "ix_orders_tenant_status_created" },
-);
-```
+A MongoDB single-field sparse index skips documents missing the field and includes documents explicitly set to null. Check the actual field-presence rule and index behavior before choosing sparse or partial uniqueness. [MongoDB Sparse Indexes](https://www.mongodb.com/docs/manual/core/index-sparse/)
 
-Active-only uniqueness:
+## Select Specialized Indexes
 
-```javascript
-db.users.createIndex(
-  { tenantId: 1, emailNormalized: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { isDeleted: false },
-    name: "uq_users_tenant_email_active",
-  },
-);
-```
+| Kind                   | Decision                                                                                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TTL                    | Use supported date and expiry rules when asynchronous expiry fits. See [Expire Documents](data-lifecycle.md#expire-documents).                                                                            |
+| Geospatial             | Match the target's geometry and operator support. MongoDB GeoJSON uses longitude, then latitude.                                                                                                          |
+| Hashed                 | Consider it for supported equality or sharding cases. Inspect trade-offs with range access and uniqueness.                                                                                                |
+| Text, Search or Vector | Verify the capability, service tier and supported query operations. For vector search, confirm dimensions, distance metric and filters. MongoDB text indexes and MongoDB Search have different contracts. |
 
-## Verification Criteria
+For a specialized collection, check whether the selected key and index properties are supported. Use [Time-Series Compatibility](time-series.md#check-compatibility) for native time series and [Sharding](sharding.md) for a sharded target. [MongoDB Index Types](https://www.mongodb.com/docs/manual/core/indexes/index-types/)
 
-For each index, document:
+## Validate Index Benefits
 
-- Index name and target collection.
-- Indexed fields, key order, and direction.
-- Index type and options (unique, partial, sparse, TTL, collation).
-- Associated access-pattern ID (`AP-nn`).
-- Query frequency, selectivity, and expected result cardinality.
-- Expected filtering and sorting benefits.
-- Storage and write-maintenance impact.
-- Verification status.
-
-Distinguish:
-
-- **Proposed:** Justified by documented access patterns but not yet tested.
-- **Verified:** Evaluated using execution plans, query statistics, or representative benchmarks.
-- **Not needed:** No documented requirement justifies an additional index.
-
-For MongoDB, use `explain("executionStats")` to examine documents examined, keys examined, returned documents, and sort behavior. Do not claim an index is optimal based solely on its field composition.
-
-## Output Mapping
-
-- `Access Patterns`: define the query shape and the `AP-nn` served by each index.
-- `Indexes`: record ordered keys, index options, supporting `AP-nn`/`BR-nn`, and query/uniqueness/lifecycle rationale. Omit `Indexes` when no additional index needs a design decision; do not list implicit/default indexes without a reason.
+Record keys and options, supported operations or rules, expected effect, and cost. For a performance result, compare execution plans or measurements using representative data. In MongoDB, use execution statistics such as documents and keys examined, results returned, and sort stages to assess an access path. [MongoDB Explain Results](https://www.mongodb.com/docs/manual/reference/explain-results/)

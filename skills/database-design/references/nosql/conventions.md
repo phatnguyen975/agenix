@@ -1,90 +1,24 @@
-# NoSQL Conventions
+# Document Conventions
 
-Define consistent naming, identifier, data type, and value representation conventions for document-oriented databases. Examples use MongoDB and BSON; map logical concepts to the target database's native types without assuming identical storage representations.
+## Define Names and Identity
 
-## Naming
+Follow the project's naming convention. For a new convention, use stable domain terms, such as plural collection names and consistent `camelCase` field paths in MongoDB. Avoid characters with special field-path semantics unless the target engine and tooling explicitly support their intended use. Use names that distinguish units, reference roles, calendar dates, and instants. [MongoDB Field Name Restrictions](https://www.mongodb.com/docs/manual/core/document/#field-name-restrictions)
 
-- Follow existing project conventions first. If none exist, establish one convention and apply it consistently. Examples use `camelCase` for field names and plural collection names.
-- Use stable, descriptive, domain-oriented names. Avoid ambiguous names such as `data`, `value`, `info`, or `type` unless their meaning is clear from context.
-- Avoid punctuation or naming patterns that conflict with the database's query language, field-path syntax, or operators. Avoid `.` and leading `$` in field names.
-- Use predicate-style names for boolean fields (`isActive`, `hasConsent`, `canRetry`).
-- Use semantic names for date and time fields, distinguish calendar dates from timestamps (`createdAt`, `updatedAt`, `expiresAt`, `birthDate`).
-- Include measurement units in field names when they are not otherwise explicit (`durationSeconds`, `weightGrams`, `distanceMeters`).
-- Use explicit names for identifiers and references (`customerId`, `orderId`, `lineItemIds`).
-- Use singular names for embedded objects (`shippingAddress`) and plural names for arrays or collections (`lineItems`).
-- Use consistent suffixes and prefixes for fields representing the same semantic category.
-- Avoid encoding mutable business meaning, environment names, or implementation details into field names.
-- Do not use dynamic field names to represent variable attributes. Use a consistent attribute structure instead.
+Choose identifier types and generation points from the required scope and interoperability. An ordinary MongoDB collection uses an immutable `_id`, and a driver or server can supply an `ObjectId` when the writer omits it. A UUID or a stable domain key can suit application-assigned identity where its generation and serialization are defined. Keep the type consistent across stored references and interfaces, and check [Uniqueness and Identity](sharding.md#uniqueness-and-identity) when the collection is sharded. [MongoDB Documents](https://www.mongodb.com/docs/manual/core/document/)
 
-## Identifiers
+## Represent Domain Values
 
-- Use a stable identifier for each entity that requires independent identification.
-- Prefer the target database's native identifier type when it satisfies uniqueness, generation, and interoperability requirements.
-- Choose identifier formats based on system requirements:
-  - Database-generated identifiers when database-local generation is sufficient.
-  - UUIDs when identifiers must be generated independently across services or systems.
-  - Natural identifiers only when they are stable, unique, compact, and safe to expose.
-- Do not use mutable business attributes such as names, email addresses, or phone numbers as primary identifiers.
-- Do not use identifiers as authorization secrets or security credentials.
-- Keep the identifier type and representation consistent across documents and references belonging to the same entity.
-- Do not silently mix strings, numbers, binary values, or native identifier types for the same logical identifier.
-- Define a consistent identifier generation and serialization format across application components.
-- Avoid exposing internal database identifiers when their representation reveals sensitive or unnecessary implementation details.
+Use the target engine's actual types and its driver's serialization rules. Preserve units, precision and the meaning of null or absence. These MongoDB examples use BSON type names or domain representations. [MongoDB BSON Types](https://www.mongodb.com/docs/manual/reference/bson-types/)
 
-## Data Types
+| Meaning                   | Representation and Decision                                                                                                                                                                                             |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Text and Closed Values    | Use strings with documented normalization and comparison rules. Use a stable value set or a discriminator when variants share a collection.                                                                             |
+| Number or Money           | Select BSON `int` (32-bit), `long` (64-bit), `double` for approximate values, or `decimal` (Decimal128) for exact decimal representation. Use exact representations for money and specify currency, scale and rounding. |
+| Boolean                   | Use BSON `bool` for independent yes-or-no facts. Use explicit domain states for mutually exclusive lifecycle stages.                                                                                                    |
+| Instant and Calendar Date | Use BSON `date` for instants. For date-only values use a canonical representation such as `YYYY-MM-DD`. Store local schedules with their time and IANA timezone when local-time rules matter.                           |
+| Nested Values             | Use objects for one structured value and arrays for ordered or repeated values, with documented growth bounds and consistent types.                                                                                     |
+| Binary or Geospatial      | Use `binData` for suitably sized binary content and the target's supported geometry format, such as GeoJSON for MongoDB.                                                                                                |
 
-| Domain Meaning     | Prefer Type                                             | Convention                                                                                               |
-| ------------------ | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Text               | String (`string`)                                       | Define normalization, case sensitivity, and encoding where relevant.                                     |
-| Whole number       | Integer (`int32` or `int64`)                            | Choose according to expected value range.                                                                |
-| Approximate number | Floating-point (`double`)                               | Use only when approximation is acceptable.                                                               |
-| Exact decimal      | Decimal (`decimal128`)                                  | Use for decimal arithmetic requiring exact decimal representation.                                       |
-| Money              | Integer minor units or `decimal128`, plus currency code | Choose exact representation and rounding from domain requirements. Integer units need an explicit scale. |
-| Boolean            | Boolean (`bool`)                                        | Use actual boolean values, not strings or magic numbers.                                                 |
-| Instant            | Date/time instant (`date`)                              | Represent an unambiguous point in time, preferably UTC.                                                  |
-| Calendar date      | Date-only (`string` or explicit components)             | Use canonical `YYYY-MM-DD` representation when using strings.                                            |
-| Enumerated value   | Enum or string (`string`)                               | Use stable, descriptive values rather than positional numbers.                                           |
-| Nested structure   | Object (`object`)                                       | Represent structured, related values as nested objects.                                                  |
-| Ordered collection | Array (`array`)                                         | Keep element types consistent within the same logical array.                                             |
-| Binary content     | Binary (`binData`)                                      | Use only for appropriately sized binary values.                                                          |
-| Null value         | Null (`null`)                                           | Use only when explicit null has defined semantics.                                                       |
-| Identifier         | Identifier (`objectId`, `string`, or `binData`)         | Use one consistent representation for each logical identifier.                                           |
-| Geospatial value   | Geographic geometry (GeoJSON)                           | Use the target database's supported geospatial representation.                                           |
+Define when a field is required, conditionally present, missing, explicitly null, or empty. In MongoDB, a field-exists check includes a field whose value is null. Test missing and null behavior against actual selectors, [validation rules](validation.md#validate-shape-and-values), and [unique indexes](indexing.md#check-uniqueness-and-array-semantics). [MongoDB Field Existence](https://www.mongodb.com/docs/manual/reference/operator/query/exists/)
 
-## Value Semantics and Consistency
-
-- Keep the logical type and representation of each field consistent across documents in the same collection.
-- Distinguish missing fields, explicit null values, empty strings, empty arrays, and empty objects. They have different meanings and should not be treated as interchangeable.
-- Use missing fields for optional values that have not been provided or are not applicable, according to the domain convention.
-- Use explicit null only when it has a defined semantic meaning.
-- Use empty strings, arrays, and objects only when they represent valid domain states.
-- Avoid magic values such as `-1`, `"N/A"`, `"unknown"`, or `"null"` to represent missing data.
-- Use consistent formatting for dates, identifiers, currency codes, phone numbers, and other standardized values.
-- Do not mix formatted display values with machine-readable values in the same field.
-- Avoid storing the same logical value in multiple incompatible representations.
-- Define field-level naming and representation conventions consistently across collections.
-
-## Example
-
-```javascript
-const invoice = {
-  _id: ObjectId("65a000000000000000000001"),
-  customerId: ObjectId("65a000000000000000000002"),
-  fullName: "Example Customer",
-  isActive: true,
-  birthDate: "2000-05-20",
-  createdAt: ISODate("2026-11-04T08:30:00Z"),
-  totalAmount: Decimal128("1250.50"),
-  currencyCode: "USD",
-  tags: ["premium", "verified"],
-  shippingAddress: {
-    city: "Ho Chi Minh City",
-    countryCode: "VN",
-  },
-};
-```
-
-## Output Mapping
-
-- `Design Summary`: identify the target DBMS/version and source requirements.
-- `Collections > <database.collection_name>`: apply project naming/identifier/date-time/money/document-bound conventions consistently; list each field path, selected-engine type, requiredness, validation rule, and meaning.
+For a representative document, use synthetic values in a named serialization, such as Extended JSON or shell syntax. Make stored types explicit where a plain JSON value would lose the distinction, such as an ObjectId or the difference between a BSON `int` and `long`. Check how the caller's driver writes and reads each required type. [MongoDB Extended JSON](https://www.mongodb.com/docs/manual/reference/mongodb-extended-json/)
