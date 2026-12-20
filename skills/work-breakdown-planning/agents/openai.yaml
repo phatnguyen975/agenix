@@ -1,4 +1,4 @@
 interface:
   display_name: "Work Breakdown Planning"
-  short_description: "Plan verifiable work and hard dependencies"
-  default_prompt: "Use $work-breakdown-planning to break down this work at the requested depth with acceptance criteria, verification and hard dependencies."
+  short_description: "Break down work into verifiable outcomes"
+  default_prompt: "Use $work-breakdown-planning to show what each part of this work must deliver, how to verify it, and what needs to happen first."

@@ -18,7 +18,7 @@ A feature delivers a coherent, observable outcome for a user, operator or consum
 
 ### Use Flat Slicing When Needed
 
-When a candidate combines multiple outcomes or leaves its boundary too broad, apply [Flat planning](../../work-breakdown-planning/SKILL.md#planning-depth) and the [Slice Quality Bar](../../work-breakdown-planning/SKILL.md#slice-quality-bar) as a one-level method for refining the catalog. Use [workflow steps, operation boundaries or rule variations](../../work-breakdown-planning/references/slicing-techniques.md#default-tier-techniques-that-perform-the-cut) when the resulting slice delivers a meaningful outcome. Check coverage after each proposed cut. Keep the output at feature level in the Agenix records below. Skip the standalone slice plan, decomposition log and ticket or task planning.
+When a candidate combines multiple outcomes or leaves its boundary too broad, apply [Flat planning](../../work-breakdown-planning/SKILL.md#2-choose-the-planning-depth) and the [Slice Quality Bar](../../work-breakdown-planning/SKILL.md#slice-quality-bar) as a one-level method for refining the catalog. Use [workflow steps, operation boundaries or rule variations](../../work-breakdown-planning/references/slicing-techniques.md#techniques-that-perform-the-cut) when the resulting slice delivers a meaningful outcome. Check coverage after each proposed cut. Keep the output at feature level in the Agenix records below.
 
 ## 3. Map Coverage, Dependencies and Priority
 

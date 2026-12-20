@@ -12,7 +12,7 @@ Identify the feature's actual delivery boundaries, required contracts, independe
 
 - For one owned scope, propose delivering within that scope and confirm it suits the human's intent. Do not invent another track.
 - For a feature spanning frontend and backend, explain the practical choice between delivering complete cross-layer outcomes and separate independently checked tracks using the agreed contract. Ask how the human wants to organize delivery; discuss parallel ownership, dependencies and integration only as relevant. Other multi-boundary scopes follow the same reasoning.
-- Use [Flat slicing and quality criteria](../../work-breakdown-planning/SKILL.md#planning-depth) selectively to compare a material choice. A contract-first split needs a usable pinned contract, independently verifiable boundaries and planned real integration. Do not treat mock-backed checks as real integration or impose an artificial dependency between independent tracks.
+- Use [Flat slicing](../../work-breakdown-planning/SKILL.md#2-choose-the-planning-depth) and [quality criteria](../../work-breakdown-planning/SKILL.md#slice-quality-bar) selectively to compare a material choice. A contract-first split needs a usable pinned contract, independently verifiable boundaries and planned real integration. Do not treat mock-backed checks as real integration or impose an artificial dependency between independent tracks.
 
 Ask only for decisions that remain material, such as ambiguous ownership or an unresolved exposure constraint. Explain a recommendation from project evidence and the human's context; retain already approved choices. If the answer does not establish a feasible approach, clarify before proceeding.
 

@@ -1,140 +1,140 @@
 # Slicing Techniques
 
-Catalog used in Step 3 of the Create flow. Every Slice produced by any technique must still meet the [Slice Quality Bar](../SKILL.md#slice-quality-bar).
+## Choose a Cut
 
-## Selection Rule
+Start with what makes the parent outcome hard to deliver or verify. Compare cuts by the useful results they produce, the dependencies they introduce and how soon each result can be checked. Use the [stop conditions](../SKILL.md#scope-assessment-and-stop-conditions) to choose a cut at the requested depth.
 
-1. Identify the dominant source of size in the Work Item or Slice being split: a multi-step process, several operations, several rules, several data shapes, several interfaces, heavy shared effort, an unproven connection between parts, or a quality target.
-2. Choose the technique that matches that source. Do not walk through the whole catalog.
-3. When several Splits are possible, prefer the one that: isolates parts of low value or doubtful need, or keeps feedback short and dependencies explicit.
-4. Check Coverage after the Split: the child Slices together equal the parent's scope with no missing or duplicated delivery obligations. Shared setup and regression checks may recur without duplicating ownership.
+Keep all the work and safeguards needed for an outcome together, even across components or phases. For a narrower increment, record the scope it can safely serve and where the remaining obligations belong. Use the [Dependency Rules](dependency-and-status.md#dependency-rules) to decide what actually has to precede a slice.
 
-## Default Tier: Techniques That Perform the Cut
+## Techniques That Perform the Cut
 
 ### Workflow Step
 
-Split along the steps of a process. Deliver the simplest end-to-end step first.
+Split a process at a usable state or handoff. Include the checks needed to verify that result.
 
-- **Use when:** the work is naturally described as "first A, then B, then C".
+- **Use When:** A step is useful on its own. When the value depends on the whole process, use an [End-to-End Path](#end-to-end-path).
 - **Examples:**
-  - Checkout → add an item to the cart; apply a discount code; confirm payment.
-  - Document publishing → save a draft; submit for review; publish an approved draft.
-  - Staff onboarding → create the account; assign initial access; send the welcome message.
-- **Pitfall:** one Slice for "all storage of the process", another for "all transitions", another for "all notifications". Their local checks do not demonstrate a complete process outcome.
+  - Save and reopen a document draft for continued editing before public publishing is available.
+  - Confirm a reservation so staff can see that the equipment is held before checkout is supported.
+- **Pitfall:** Splitting storage, transitions or notifications into separate slices when none produces the required process outcome.
+
+### End-to-End Path
+
+Deliver a complete flow for a limited case. Keep the checks and safeguards that apply from start to finish.
+
+- **Use When:** The outcome needs the whole flow and a narrower case still produces a useful result.
+- **Examples:**
+  - Support reservation, collection and return for standard equipment before adding equipment that requires staff approval.
+  - Accept an application, obtain a decision and notify the applicant through the standard review path before adding expedited review.
+- **Pitfall:** Dropping a required step or safeguard to make the first path smaller.
 
 ### Operation Boundary
 
-Split by the distinct operations available on the same thing. Create/Read/Update/Delete is one instance; any set of independently useful operations qualifies.
+Split distinct operations on the same kind of record or resource. Include what each operation needs to produce a usable result.
 
-- **Use when:** the work is described as "the user can do X, Y or Z to this thing".
+- **Use When:** Each action can be useful and checked independently once its inputs are available.
 - **Examples:**
-  - Notes → create; list; edit; delete.
-  - Inventory → receive stock; check stock levels; adjust for damage or loss.
-  - Account → register; update profile; deactivate.
-- **Pitfall:** building every operation's lower layer first, then every operation's entry point. Nothing is usable until both passes finish.
+  - Check existing stock levels and record incoming stock as separate operations.
+  - Create a note and edit an existing note as separate operations.
+- **Pitfall:** Building the lower layers of every operation before completing any one operation.
 
-### Happy Path / Rule Variation
+### Happy Path and Rule Variation
 
-Develop a bounded successful case first where it can be safely isolated. Additional rules or failure paths may be separate Slices, but required safeguards must be present before exposure. This includes growing a simple version into a more complex one step by step.
+Split cases within one operation by the rule or decision that changes them. Enforce the limits of the initial case, including applicable denial and authorization checks.
 
-- **Use when:** one normal case carries most of the value and the complexity lives in exceptions.
+- **Use When:** A useful case can be delivered safely while a different rule or exception remains out of scope.
 - **Examples:**
-  - Money transfer → between two valid accounts with enough balance; reject on insufficient balance; enforce a daily limit.
-  - Loan application → approve when all baseline criteria hold; reject on insufficient income; flag for manual review above a risk threshold.
-  - Coupon → apply a valid active coupon; reject an expired coupon; reject below the order minimum.
-- **Pitfall:** implementing every rule's condition check first so that no case works end to end.
+  - Accept eligible standard returns and reject unsupported requests before adding an authorized exception process.
+  - Apply standard local delivery charges before adding an agreed fee waiver for eligible orders.
+- **Pitfall:** Deferring a check that protects the initial case or allows it to reject unsupported requests.
 
 ### Data Variation
 
-Split by the kind of data handled.
+Split by the data the operation handles. Keep the operation and interface fixed and verify each supported data type.
 
-- **Use when:** the same operation must support more than one data shape.
+- **Use When:** Different inputs or record types need distinct handling and a useful subset can be supported independently.
 - **Examples:**
-  - Search → over one content type; then a second content type.
-  - Report export → summary view; full-detail view.
-  - Price calculation → one currency; then additional currencies.
-- **Pitfall:** one over-general data layer built to handle every variation before any single variation works.
+  - Search photo records by title and caption before adding interviews with speaker metadata.
+  - Import single-item records before adding bundled records through the same import interface.
+- **Pitfall:** Building a general data layer for every variation before completing a useful subset.
 
 ### Interface Variation
 
-Split by the way the same operation is reached or delivered.
+Split by how people or systems reach the same operation. Keep its supported data, rules and result consistent across channels.
 
-- **Use when:** one operation must be offered through several channels.
+- **Use When:** Each interface can deliver and verify the same outcome on its own.
 - **Examples:**
-  - Contact import → through a form; through a file upload.
-  - Notification → by one channel first; then additional channels.
-  - Record lookup → by interactive screen; by programmatic interface.
-- **Pitfall:** building all channels' shared handling first, with no channel complete.
-
-### Major Effort
-
-When the first variant needs most of the effort and later variants are cheap additions, deliver the first variant as one Slice and the remaining variants as separate Slices.
-
-- **Use when:** one capability has several variants and the first one carries the heavy shared work.
-- **Examples:**
-  - Several payment providers → integrate one provider end to end; add each further provider.
-  - Several file formats for import → support one format fully; add the others.
-  - Several languages for a published guide → produce one language including the shared structure; add the rest.
-- **Pitfall:** moving the shared effort into its own Slice. Usually let the first variant own it. A separate technical prerequisite is valid if its contract and verification are independently meaningful.
+  - Offer the same class reservation and confirmation through a website and a front-desk tool.
+  - Look up the same public catalog record from the website and a kiosk.
+- **Pitfall:** Splitting common handling and channel entry points so no channel can be checked end to end.
 
 ### Quality-Target Deferral
 
-Make the behavior work correctly first. Meet the target for performance, scale or another quality attribute in a later Slice.
+Deliver a useful baseline within agreed limits. Record the target that must be met before broader use and keep correctness and safety obligations with the slice they govern.
 
-- **Use when:** the behavior is valid and usable before the quality target is met, and the target is a separate, measurable piece of work.
+- **Use When:** The baseline is acceptable at a restricted scale or exposure and the later quality improvement can be measured separately.
 - **Examples:**
-  - Search returns correct results → later: results arrive within a stated response time.
-  - Batch processing handles a small data set → later: handles the stated volume.
-- **Pitfall:** deferring a target that the behavior needs in order to be correct. In that case the target belongs in the first Slice's acceptance criteria.
+  - Verify correct totals at pilot volume, then meet the agreed full-volume response target before wider use.
+  - Verify catalog searches on a small internal dataset, then meet the response-time target on the full catalog before public rollout.
+- **Pitfall:** Deferring a target that the initial use requires for correctness, safety or acceptance.
 
 ### Tracer Bullet
 
-Build the thinnest real path through all parts of the Boundary, using minimal data, to prove they connect. It is kept and built on afterwards.
+Build a thin working path through the real components and retain it for later slices to extend. State what the path verifies and which delivery obligations remain open.
 
-- **Use when:** the risk is whether the parts connect at all, not the business logic.
+- **Use When:** The main uncertainty is whether the intended components can connect.
 - **Examples:**
-  - Messaging → one fixed message travels from the entry point through storage and back.
-  - Sensor dashboard → one fixed reading travels from ingestion through processing to display.
-  - External payment provider → one minimal transaction completes through the intended path in an authorized sandbox; live side effects need separate authority.
-- **Distinction:** the result is permanent work that later Slices extend. A throwaway spike produces learning, not evidence that the retained implementation works; plan it explicitly as investigation when that is the requested outcome.
+  - Pass one synthetic reading through real ingestion and storage to a chart before handling out-of-order readings.
+  - Send and retrieve one sample message through the intended entry point and real message store.
+- **Distinction:** A tracer bullet verifies a retained path. A disposable experiment only answers an investigation question.
 
-## Conditional Tier: Techniques That Order or Coordinate
+## Effort, Risk, and Coordination
 
-These never cut. They apply only when their condition holds.
+Use these practices to assign shared work, choose among eligible slices or resolve uncertainty. Record the condition that justifies the adjustment and apply the [Dependency Rules](dependency-and-status.md#dependency-rules) to any proposed edge.
+
+### Major Effort
+
+- **Condition:** Several variants need the same substantial work.
+- **Effect:** Give the first useful variant ownership of that work. Plan a separate prerequisite when it provides a usable result that other slices need and has its own check.
+- **Examples:**
+  - Establish the shared loan-count calculation in the first branch report and reuse it in later reports.
+  - Establish the shared import checks with one supported file format and reuse them for additional formats.
+- **Misapplication:** Duplicating the shared work or creating a foundation slice without a usable result and an independent check.
 
 ### Risk-First
 
-- **Condition:** several valid Slices already exist and uncertainty is concentrated in one of them.
-- **Effect:** within a Wave, the Slice that resolves the most uncertainty is placed first. It never overrides a Dependency, creates a new kind of Slice, or relaxes the Slice Quality Bar.
+- **Condition:** Several slices are eligible and one can resolve a material uncertainty earlier.
+- **Effect:** Prefer the slice that yields evidence for the decision and reassess when evidence arrives. Keep hard prerequisites and resource constraints in force.
 - **Examples:**
-  - The Slice that uses an unfamiliar external dependency goes first in its Wave.
-  - The Slice with the least predictable performance on a large data set goes first in its Wave.
-- **Misapplication:** treating prioritized exploration as completed implementation. Risk-based ordering and a tracer bullet may be combined.
+  - Check whether pilot shipments match inventory records before refining an unrelated summary screen.
+  - Verify a real connection to a new service before taking another eligible slice that offers less information about the integration risk.
+- **Misapplication:** Treating priority as a hard dependency or treating an experiment as completed delivery.
 
 ### Contract-First
 
-- **Condition:** independent parties (people or agents) build different parts of the same Work Item at the same time.
-- **Effect:** the interface between the parties is agreed as an explicit artifact before either side implements. The artifact is recorded in the `Contract` entry of the Slice Plan. Reuse an existing agreed contract where valid. Each party verifies its owned boundary; stand-ins do not replace required real integration checks.
+- **Condition:** Separate owners can work against a shared interface, and each owned outcome can be checked once the contract is agreed.
+- **Effect:** Record the agreed contract and what each side can verify. If agreement is pending, record it as a prerequisite where needed and keep dependent acceptance open. Assign any required real integration check to an outcome and identify the components it needs.
 - **Examples:**
-  - A producing team and a consuming team agree on the shape of the interface; the producer tests against it directly, the consumer tests against a stand-in of the same shape.
-  - Two independently maintained services agree on the shape of the data they exchange.
-  - A library's maintainers and an application agree on a new function signature before either implements it.
-- **Misapplication:** treating everything one party owns as a single Slice.
+  - Check shipment event production and display against the agreed contract, then verify the display with an event from the real sender.
+  - Check an exhibit layout against the agreed entry format, then verify publication using actual approved entries.
+- **Misapplication:** Counting checks with sample inputs or stand-ins as evidence that the required components work together.
 
-## Worked Example: Recursive Splitting
+### Bounded Investigation
 
-_Work Item:_ "Let users register an account with email verification". _Mode:_ `Recursive`.
+- **Condition:** The available evidence cannot support a reliable cut or acceptance criterion.
+- **Effect:** Name the question, the smallest useful investigation and the decision it informs. Return a finding with evidence and keep the affected delivery obligation open until the cut or decision can be resolved.
+- **Examples:**
+  - Confirm whether a booking limit applies to a person or a household before writing its acceptance criteria.
+  - Inspect examples of photo and interview records to decide whether they require separate review procedures.
+- **Misapplication:** Treating investigation findings as verified delivery or assuming an unresolved rule when defining slices.
 
-1. **First Split** (Workflow Step): registration creates a pending account and requests verification; successful verification grants access.
-2. **Check the bar:** registration includes valid input, uniqueness, password policy, storage and pending-account access controls. These may form one manageable outcome; several rules do not automatically require another split.
-3. **Refine only if needed:** isolate additional variations where there is a safe verifiable boundary. Do not label registration shippable while required validation/access safeguards are missing. If no safe smaller cut exists, keep the coupled criteria together or report the unresolved complexity.
-4. **Dependencies:** verification requires a pending account; map that hard prerequisite. Checks for invalid registrations can be part of registration's own acceptance, rather than separate dependent delivery items.
-5. **Result:** retain the final items, record why further refinement is or is not needed, and verify coverage plus the combined registration/verification obligations.
+## Worked Breakdown
 
-Only refine the item that needs it. A requested Flat breakdown stops at one level and labels any remaining coarse work honestly.
+An archive needs to approve public catalog entries for its photo and interview collections and publish one index covering both. Photos need accessibility descriptions and interviews need transcripts. Each collection can be reviewed independently, and the index may show only approved entries. The same scope can be planned at either [depth](../SKILL.md#2-choose-the-planning-depth).
 
-## Sources
+| Mode        | Result                                                                                                                                               | Why Refinement Stops                                                                                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Flat`      | Approve both collections → publish the index.                                                                                                        | The handoff groups review under one owner. The combined review is `Coarse` because each collection can be reviewed independently with a shorter feedback cycle.           |
+| `Recursive` | Approve photo entries and verify their descriptions. Approve interview entries and verify their transcripts. Publish the index after both approvals. | Each review has an observable result. Verify that the index includes both approved sets and excludes unapproved entries. Stop when these increments meet the quality bar. |
 
-- Richard Lawrence, [Story Splitting Flowchart](https://www.humanizingwork.com/wp-content/uploads/2020/10/HW-Story-Splitting-Flowchart.pdf), Humanizing Work: splitting patterns and the INVEST criteria (Bill Wake).
-- Mike Cohn, [SPIDR](https://www.mountaingoatsoftware.com/agile/five-simple-but-powerful-ways-to-split-user-stories): additional splitting approaches, including exploration when uncertainty prevents a useful cut.
-- Andrew Hunt and David Thomas, [The Pragmatic Programmer tips](https://pragprog.com/tips/): tracer bullets for incremental integration.
+If interview review is verifiable but too broad and no smaller safe cut fits the budget, keep it `Coarse`. If its approval rule is disputed, report a planning blocker for interview review and dependent index acceptance. Photo review can still be refined independently.

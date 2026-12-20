@@ -1,103 +1,63 @@
 # Dependencies, Order and Status
 
-Read when constructing/updating dependencies or standalone statuses. Graph rules apply across output formats. The four-state model, Sxx notation and derived tables below belong to the standalone [Slice Plan Template](../assets/slice-plan-template.md); a caller-owned format uses its own lifecycle/completion resolver. Status text is not execution evidence.
+Apply the graph rules with any output format. Use the caller's lifecycle and evidence rules when provided. The [Status Model](#status-model) and [Dependency Graph Notation](#dependency-graph-notation) define the standalone [Slice Plan](../assets/slice-plan-template.md#document-structure).
 
 ## Dependency Rules
 
-- An edge `A → B` exists only when B cannot start, or cannot be verified, until A meets the owning prerequisite-completion rule (`DONE` in the standalone model).
-- A preferred order that is not a hard prerequisite does not create an edge.
-- Prefer omitting edges implied by transitivity unless the direct edge captures a distinct contract obligation: for example, `A → B` and `B → C` already enforce A before C.
-- No self-dependency. Every referenced ID must exist.
-- Give shared work one owner: usually the first Slice that needs it. A separate prerequisite is valid when it has an independently verifiable contract; later Slices depend on that contract, not on mere shared file ownership.
-- Record the reason for each edge in the dependent Slice's `Depends on` field.
+Record `A → B` when B needs A's result to start work or pass an acceptance check. Ground the edge in the scope, contract or check that requires the result. If the requirement is uncertain, record what would resolve it and which work's execution eligibility is affected.
+
+| Situation                                                                         | Record                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Another slice provides a required result                                          | In B's `Depends on` field or caller equivalent, record A's ID, the required result and why B needs it. Keep the edge if B directly needs the result even when another path already orders the slices. |
+| The required result is owned outside the plan                                     | Record it as an external prerequisite with its source or owner when known and the current evidence or obstacle. A missing internal record is a graph error.                                           |
+| The slices share an owner, resource or available input, or have a preferred order | Record applicable coordination constraints alongside the graph. Add an edge only for a required result one slice provides to the other.                                                               |
+
+In the standalone model, an internal prerequisite gates the whole dependent slice. When an agreed contract lets both sides pass their own checks, a separate slice can verify the combined outcome with the real components. Give it the combined acceptance criteria and record where it gets each required implementation. See [Contract-First](slicing-techniques.md#contract-first) for coordination.
+
+Check that slice IDs are unique and that each internal prerequisite appears once, refers to an existing slice and differs from the dependent slice. Validate the owning graph, including existing slices when updating a plan. If only a subset is available, state the scope checked and the dependencies that need wider validation.
 
 ## Cycle Check
 
-Mandatory in Step 4 and at every Sync. The method is a topological sort by in-degree (Kahn's algorithm). With adjacency lists and in-degree tracking its traversal is `O(V+E)`. Sorting for deterministic display may add overhead.
+After validating the IDs and edges, run an in-degree topological sort. Collect each batch before removing any of its edges, as in [the batched form of Kahn's algorithm](https://networkx.org/nx-guides/content/algorithms/dag/index.html#networkx-implementation).
 
-1. List every Slice as a node and every Dependency as an edge from prerequisite to dependent.
-2. Compute each node's in-degree (number of prerequisites).
-3. Repeat: remove every node whose in-degree is 0 (one layer), and lower the in-degree of its dependents by one for each removed prerequisite. Stop when an iteration removes no node.
-4. If every node was removed, the graph is a DAG.
-5. If nodes remain, a cycle exists. The remaining nodes include every node on a cycle, and also nodes that merely depend on a cycle. To find an actual cycle:
-   - Repeatedly discard remaining nodes that no other remaining node depends on.
-   - Pick any node left. Step to one of its prerequisites among the nodes left. Repeat until a node appears twice. The nodes between the two appearances form a cycle.
-6. Resolve the cycle as below, then repeat from step 1.
+1. Count each node's incoming edges and index its outgoing edges. Take all remaining nodes with in-degree zero as a batch.
+2. Remove the batch and subtract one from the in-degree of each dependent for each edge removed. Repeat until no batch is available.
+3. If all nodes were removed, the checked graph is acyclic. Otherwise, trace incoming edges within the remainder until a node repeats. Reverse the repeated segment and include the closing edge to show the cycle from prerequisite to dependent. The remaining nodes can include other cycles and work downstream from cycles.
 
-Resolving a cycle:
-
-1. Test each edge against the Dependency Rules. Correct unsupported edges in the proposed work. Existing approved edges require an explicit amendment decision.
-2. For new, unapproved work, if a cycle remains, merge the Slices in the cycle into one and Split it again with a different technique. The merged Slice inherits every Dependency that enters or leaves the cycle.
-3. In the Sync flow, existing Slices are never merged or changed. Resolve the cycle by changing only new Slices and new edges.
-4. If it still cannot be resolved, stop and report the Slices involved to the human.
-
-Do not save the plan while a cycle exists.
+Recheck the cycle's edges against the required results and apply the [Sync Rules](#sync-rules) before changing an existing edge. For new slices with interdependent outcomes, consider merging them or recutting around a usable prerequisite. Preserve coverage and reassign each valid edge to the slice that needs or provides the result. Validate again after changes and report any remaining cycle and the work it blocks.
 
 ## Waves and Execution Order
 
-- A Slice's Wave is 1 when it has no Dependencies; otherwise it is 1 plus the highest Wave among its Dependencies.
-- This equals the layer in which step 3 of the Cycle Check removes the Slice.
-- Slices in one Wave have no dependency path between them and are candidates for parallel execution. Check shared files/resources, ownership and external prerequisites before scheduling; graph independence alone does not grant concurrency.
-- Within a Wave: Risk-first Slices first when that technique applies, otherwise by ID.
+Derive waves from an acyclic graph using the batches in the [Cycle Check](#cycle-check). A slice with no internal prerequisite is in wave 1. Otherwise, its wave number is one plus the highest wave number among its prerequisites. For three slices with only `S01 → S03`, wave 1 contains `S01` and `S02`, and wave 2 contains `S03`.
 
-**Example:** edges `S01→S02`, `S01→S03`, `S02→S04`, `S03→S04`.
+Waves summarize the graph. In the example, `S03` can become eligible after `S01` finishes while `S02` remains open. Check [execution eligibility](#status-model) before starting a slice. Within a standalone wave, display applicable risk priorities first and use stable ID order for ties.
 
-- _Wave 1:_ S01.
-- _Wave 2:_ S02, S03.
-- _Wave 3:_ S04.
-
-## Dependency Graph Notation
-
-- Diagram type: Mermaid `flowchart TD`.
-- One node per Slice: `S01["S01 · Title"]`. Inside labels, replace double quotes with single quotes and remove line breaks and angle brackets.
-- Edge `S01 --> S02` means S01 is a prerequisite of S02.
-- One class per node matching its status: `ready`, `blocked`, `inProgress`, `done`. Class definitions are in the template.
-- Regenerate the graph from the Slice data whenever a Dependency or status changes.
+When records are missing or invalid, report the structural findings and scope checked. If a subset passes the graph checks and includes all of its internal prerequisites, you may show its waves as a partial view. Keep unknown eligibility explicit and preserve existing execution views until their plan can be validated.
 
 ## Status Model
 
-| Status        | Meaning                                                              |
-| ------------- | -------------------------------------------------------------------- |
-| `BLOCKED`     | At least one Dependency is not `DONE`.                               |
-| `READY`       | Every Dependency is `DONE` (or none exist) and work has not started. |
-| `IN-PROGRESS` | Work has started.                                                    |
-| `DONE`        | Every acceptance criterion is checked and Verification has passed.   |
+The standalone status records progress against internal prerequisites and acceptance. Before starting work, check prerequisite completion evidence, granularity, external prerequisites, and any resource, ownership or permission constraints.
 
-**Initial status for new work:** `READY` when every prerequisite is already `DONE` (or none exist), otherwise `BLOCKED`. Preserve existing completion evidence; planning does not set `IN-PROGRESS` or `DONE`.
+| Status        | Meaning                                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `BLOCKED`     | The slice is inactive and incomplete, with an internal prerequisite recorded as `READY`, `BLOCKED` or `IN-PROGRESS`.              |
+| `READY`       | The slice is inactive and incomplete, and all internal prerequisites are recorded as `DONE` or none exist.                        |
+| `IN-PROGRESS` | Work is active, including any required review, and all internal prerequisites are recorded as `DONE` or none exist.               |
+| `DONE`        | All acceptance checks and required reviews are complete with passing evidence, and internal prerequisites are recorded as `DONE`. |
 
-**Transitions:**
+Planning and Sync derive only `READY` and `BLOCKED` for inactive, incomplete slices, using the recorded states of their internal prerequisites. Report uncertainty separately when the records cannot support a status. The execution owner records eligible work starting or resuming from `READY`, a pause back to `READY` while its internal prerequisites remain met, and completion when the `DONE` conditions hold.
 
-| From          | To            | When                                                               | Set by                                         |
-| ------------- | ------------- | ------------------------------------------------------------------ | ---------------------------------------------- |
-| `BLOCKED`     | `READY`       | The last Dependency becomes `DONE`.                                | Derived (Sync or the person updating the plan) |
-| `READY`       | `BLOCKED`     | An explicitly authorized correction makes a prerequisite unmet.    | Owner of the authorized correction             |
-| `READY`       | `IN-PROGRESS` | Work begins.                                                       | Whoever does the work                          |
-| `IN-PROGRESS` | `DONE`        | Every acceptance criterion is checked and Verification has passed. | Whoever does the work                          |
-| `IN-PROGRESS` | `READY`       | Work is stopped before completion.                                 | Whoever does the work                          |
+Flag missing, stale or contradictory completion evidence and `IN-PROGRESS` or `DONE` records with unmet internal prerequisites. Preserve execution-owned statuses and acceptance history while obtaining an evidence correction or an owning decision. Withhold eligibility for affected slices and downstream work that depends on them, even for slices recorded as `READY`.
 
-No other transition exists. `DONE` is final.
+## Dependency Graph Notation
 
-## Invariants
+Render the standalone view as a Mermaid `flowchart TD` with one node per slice, one edge per internal prerequisite, and one status class per node. Use slice IDs for nodes and one-line quoted labels such as `S01["S01 · Prepare the sample"]`. Escape label characters as needed using [Mermaid's label rules](https://mermaid.js.org/syntax/flowchart.html#entity-codes-to-escape-characters).
 
-Check these when reading a plan and report any violation.
-
-- A Slice is `BLOCKED` if and only if at least one Dependency is not `DONE`.
-- An `IN-PROGRESS` or `DONE` Slice has every Dependency `DONE`.
-- A `DONE` Slice has every acceptance criterion checked.
-- The Progress counts equal the number of Slices per status and per Granularity.
-- The Dependency Graph edges equal the `Depends on` data, and each node's class equals its status.
-- Execution Order equals the Waves computed from the Dependencies.
+Draw `S01 --> S02` when `S02` lists `S01` as a prerequisite. Use `ready`, `blocked`, `in-progress` or `done` for the recorded status. Refresh the graph from validated slice records and report evidence or eligibility restrictions in Execution Order.
 
 ## Sync Rules
 
-- Derived data (`BLOCKED`, `READY`, Progress, Dependency Graph, Execution Order) is recomputed. `IN-PROGRESS` and `DONE` are never set by Sync.
-- Scope additions only append: new Slices take the next IDs, new References take the next `R` IDs, and each Split adds a Slicing Log row with its date.
-- Existing Slices keep ID, content, acceptance criteria and Dependencies.
-- In the Work Item section, only the parts the added scope requires change (Outcome, Boundary, References). All other text stays as written.
-- New Slices may depend on existing Slices.
-- A newly discovered prerequisite of an existing Slice requires an explicit amendment decision, not ordinary Sync. Preserve the definition and report affected readiness until its owner resolves the correction.
-- A defect found after `DONE` is recorded as a new Slice.
-
-## Evidence and Limits
-
-Sync reconciles recorded facts; it does not run product verification, certify completion or grant delivery authority. If a completed item's evidence is stale or contradicted, report the conflict and block dependent readiness under the owning rules. Retain history and obtain a disposition rather than silently trusting `DONE` or rewriting it. External prerequisites and resource availability must be recorded alongside the graph; `READY` in this standalone model describes dependency readiness only.
+1. **Reconcile the baseline.** Read definitions, statuses and completion evidence from the owning records. Use the owning lifecycle or [standalone status model](#status-model) to resolve or flag conflicts before planning additions.
+2. **Append confirmed obligations.** For a scope addition, compare it with existing obligations before allocating IDs. Preserve definitions, IDs and acceptance history. Use the owning allocation rules or [standalone ID sequence](../assets/slice-plan-template.md#coverage-and-applicability) and update parent scope and references as needed. New slices may depend on existing ones. If a distinct defect is confirmed for planning after completion, add a new obligation linked to the completed slice.
+3. **Validate the combined plan.** Check coverage, [dependency rules](#dependency-rules) and [cycles](#cycle-check) across the owning plan. Changing an existing definition or edge requires explicit approval under the owning amendment rules. Pending approval, preserve the record and report affected eligibility. A partial update still requires valid internal references and an acyclic owning graph. Report an invalid plan's subset diagnosis separately.
+4. **Update statuses and views.** After validation, reconcile statuses within the owning lifecycle. Rebuild the required order, progress and graph views and verify them against the records. In a standalone plan, report eligibility restrictions in Execution Order and advance `Last Updated` only when other content changes. Save only when the applicable checks pass and the scope and format permit the update.
