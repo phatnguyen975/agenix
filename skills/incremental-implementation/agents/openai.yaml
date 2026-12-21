@@ -1,4 +1,4 @@
 interface:
   display_name: "Incremental Implementation"
-  short_description: "Implement changes in small verified increments"
-  default_prompt: "Use $incremental-implementation to implement this change in small verified increments, respecting dependencies and the selected verification methods."
+  short_description: "Implement changes in verified increments"
+  default_prompt: "Use $incremental-implementation to implement this change in small increments, checking each increment and the combined result."
