@@ -1,7 +1,7 @@
 <div align="center">
   <h1>Agenix</h1>
   <p>From an idea to a verified delivery, with context that stays connected.</p>
-  <p><a href="#get-started">Get started</a> · <a href="#the-workflow">Explore the workflow</a> · <a href="#browser-tools">Browser tools</a> · <a href="#troubleshooting">Troubleshooting</a></p>
+  <p><a href="#get-started">Get started</a> · <a href="#the-workflow">Explore the workflow</a> · <a href="#troubleshooting">Troubleshooting</a></p>
   <small>
     <strong>Author:</strong> Nguyễn Tấn Phát
   </small>
@@ -24,7 +24,6 @@ An AI agent is most useful when it can connect the change in front of it to the 
 - A supported host: [Codex](https://developers.openai.com/plugins/build/plugins), [Claude Code](https://code.claude.com/docs/en/overview) or [Antigravity](https://antigravity.google/).
 - A new project in one GitHub-backed Git repository, with an initial default-branch commit and access to create branches and pull requests.
 - Git, Python 3.11 or later, and the [GitHub CLI](https://cli.github.com/) (`gh`) authenticated for the target repository. Required GitHub permissions depend on the selected tracker and project policy.
-- For browser inspection, Node.js and npm/npx plus a supported Chrome installation, or an explicitly configured compatible browser. Package access may be needed on first use. See [Browser tools](#browser-tools).
 - For Jira Cloud tracking, an accessible Jira project and a scoped API token for each developer. Local and GitHub tracking do not require Jira credentials.
 
 ### Install the Plugin
@@ -130,21 +129,13 @@ Choose **local**, **GitHub Issues** or **Jira Cloud** during setup. Feature reco
 
 Teams can work in separate ticket worktrees. A ticket uses one branch across build, review and fixes; its implementation PR is opened during ticket ship. Fullstack work can be planned as cross-layer slices or as separately delivered tracks coordinated by an approved contract. Feature completion still requires its declared real integration and acceptance checks.
 
-## Browser Tools
-
-Agenix bundles a pinned [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) configuration for browser inspection. It starts a headless browser with an isolated profile; the project supplies the authorized target and test data. An approved alternative can be used when it provides the required evidence.
-
-The host process needs a compatible Node.js LTS version, npm/npx, access to the pinned package on first use and permission to launch the browser. The server can connect before the browser is launched, so verify both when troubleshooting. Microsoft Edge can be selected through the host-supported server configuration using `--executablePath=<absolute-path-to-edge>`. Do not modify an installed plugin bundle; host override capabilities differ. See [Chrome DevTools MCP configuration](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/configuration.md) and [Microsoft's Edge guidance](https://github.com/MicrosoftDocs/edge-developer/blob/main/microsoft-edge/web-platform/devtools-mcp-server.md).
-
 ## Troubleshooting
 
-| Problem                                  | Where to Start                                                                                                                                                                                                          |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agenix or `agx-guide` is unavailable     | Check whether the plugin is installed and enabled for the current host/project. Reload plugins or start a new session. Check host policy and project trust.                                                             |
-| Browser MCP is unavailable               | Inspect MCP status and logs: Claude Code uses `/mcp`; Antigravity CLI uses `/mcp`; Codex exposes MCP/tool diagnostics in its host interface. A server failure does not by itself establish that the plugin is disabled. |
-| MCP connects but the browser fails       | Check Node/npm, package access, browser availability and launch permissions. Use a supported executable override if needed.                                                                                             |
-| Jira access fails                        | Verify the configured site and project, token scope and project permissions. Enter credentials privately; do not paste them into chat or commit them.                                                                   |
-| A workflow stops or a write is uncertain | Inspect the reported checkpoint, branch, PR or tracker record. Resume the same work and reconcile existing writes before retrying.                                                                                      |
+| Problem                                  | Where to Start                                                                                                                                              |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agenix or `agx-guide` is unavailable     | Check whether the plugin is installed and enabled for the current host/project. Reload plugins or start a new session. Check host policy and project trust. |
+| Jira access fails                        | Verify the configured site and project, token scope and project permissions. Enter credentials privately; do not paste them into chat or commit them.       |
+| A workflow stops or a write is uncertain | Inspect the reported checkpoint, branch, PR or tracker record. Resume the same work and reconcile existing writes before retrying.                          |
 
 For more detail, invoke `agx-guide` or read the [workflow guide](skills/agx-guide/references/workflow.md) and [plugin troubleshooting guide](skills/agx-guide/references/troubleshooting.md). For host-specific installation and configuration, consult the official host documentation linked above.
 

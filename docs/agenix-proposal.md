@@ -393,7 +393,7 @@ Setup checks that the installed `gh issue create --help` supports `--parent`; ot
 
 ### Jira Cloud
 
-Use plugin-bundled Python helpers wrapping REST v3 with the standard library (`json`, `urllib.request`, and `base64`); no third-party Python packages or Jira MCP dependency.
+Use plugin-bundled Python helpers wrapping REST v3 with the standard library (`json`, `urllib.request`, and `base64`).
 
 Agenix tickets map to one configured standard Jira issue type (often Story, or Task where appropriate); Agenix tasks map to a configured sub-task type. These are two native hierarchy levels, not Story > Task > Sub-task, and the Git-owned feature does not require a Jira Epic. Keep the native type mapping fixed; Agenix work type/priority remains separate metadata. Setup verifies sub-tasks are enabled and that configured types/required fields/transitions support the workflow, including completed tasks under a still-open parent ticket. Tracker automation must not equate child completion with code merge; incompatible automation/status mappings block setup until corrected.
 
@@ -1090,8 +1090,6 @@ Shared contract definitions and wire schemas live under `docs/contracts/` with p
 | Antigravity | `.antigravity-plugin/plugin.json`                     | `/agenix:agx-build FEAT-003-T01 run`; `disable-model-invocation: true`                                          | `AGENTS.md`                                                      |
 
 The v1 package uses the three manifest locations above with consistent identity and version metadata and shared `skills/` content. Codex reads the portable root manifest and its inline OpenAI extension. Antigravity gives its dedicated manifest precedence over the root manifest. Validate each manifest against its vendor schema.
-
-The local plugin bundle includes a pinned Chrome DevTools MCP server for browser inspection, accessibility and performance evidence. Each host loads its own package configuration. The server uses a separate temporary browser profile and needs no credentials. The project supplies the approved browser target and test data. Browser checks may use another available tool that can produce the required evidence. A missing tool blocks only checks that still lack required evidence.
 
 Apply explicit-only invocation to workflow steps. Verify that `agx-guide` is discoverable for both direct invocation and Agenix usage questions, including before project setup, while ordinary sessions can proceed without loading the guide.
 

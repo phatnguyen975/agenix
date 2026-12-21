@@ -15,7 +15,7 @@ Help people and agents understand Agenix and choose an appropriate human-invoked
 ## Route the Question
 
 - For an overview, first use or workflow navigation, read [Workflow Guide](references/workflow.md). For a particular phase or step, read its linked skill entry and the relevant procedure only when detail is needed.
-- For host, plugin or browser tool access, read [Troubleshooting](references/troubleshooting.md). If the guide is unavailable because the plugin is inactive, point the person to the installation and recovery guidance in the distribution README.
+- For host or plugin access, read [Troubleshooting](references/troubleshooting.md). If the guide is unavailable because the plugin is inactive, point the person to the installation and recovery guidance in the distribution README.
 - For approval, step closure, amendments or handoff, consult [Workflow Control](../../references/workflow-control.md). For tracker, status, exception or delivery questions, load the relevant [work-item rules](../../references/work-items-and-evidence.md), [publication rules](../../references/git-publication.md) or selected tracker guide linked from the workflow guide. Read only what the answer needs.
 
 ## Answer
