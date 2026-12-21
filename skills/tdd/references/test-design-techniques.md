@@ -1,208 +1,67 @@
 # Test Design Techniques
 
-Techniques for building and reviewing the test list. They turn a specification into candidate items.
+## Choose a Technique
 
-## How to Use the Techniques
+Identify the inputs, rules, and states that can change the outcome. Start with the documented conditions and select techniques that address plausible gaps. Combine their cases when the same example provides the required evidence.
 
-1. Identify the data and logic the behavior depends on: inputs, outputs, configuration, state, and the conditions that decide outcomes.
-2. Pick techniques by trigger:
-   | Trigger in the Specification                            | Technique                | Default Coverage Criterion                                                |
-   | ------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------- |
-   | Input has ranges, sets, or formats                      | EP                       | Every partition at least once (Each Choice when there are several inputs) |
-   | Partitions are ordered (limits, lengths, counts, dates) | BVA                      | 3-value BVA: every boundary value and both its neighbors                  |
-   | Several conditions combine to decide an outcome         | Decision Table Testing   | Every feasible rule (column)                                              |
-   | Behavior depends on lifecycle or status                 | State Transition Testing | Valid transitions coverage (0-switch)                                     |
-   | Always, as a final pass                                 | Error Guessing           | Checklist entries relevant to the behavior                                |
-   | A general rule holds for all inputs                     | Property-based Testing   | The property, checked over many inputs                                    |
-3. Derive candidates. Take every expected value from the specification. If the specification does not define the expected result of a derived case (for example, an unspecified invalid input), mark the item `needs-confirmation`; never choose a result yourself.
-4. Filter candidates with "name the break": keep a candidate only if a realistic wrong production change would make its test fail. Drop duplicates; one value may serve several purposes.
-5. Write the survivors as test list items.
+| Behavior Signal                                               | Technique                                             | What It Covers                                                  |
+| ------------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------- |
+| Inputs or outcomes fall into groups processed in the same way | [Equivalence Partitioning](#equivalence-partitioning) | Representative values from the relevant groups                  |
+| Outcomes change at limits in ordered data                     | [Boundary Value Analysis](#boundary-value-analysis)   | Values at and near those limits                                 |
+| Several conditions jointly determine an outcome               | [Decision Table Testing](#decision-table-testing)     | Feasible combinations and decisions                             |
+| Events produce different outcomes depending on state          | [State Transition Testing](#state-transition-testing) | States, transitions, or event sequences selected for coverage   |
+| Common defects could affect the behavior                      | [Error Guessing](#error-guessing)                     | Specific failure conditions suggested by evidence or experience |
+| A guarantee applies across a domain of inputs                 | [Property-Based Testing](#property-based-testing)     | The guarantee across generated or systematically varied inputs  |
 
-## 1. Equivalence Partitioning (EP)
+Derive each expected outcome from the behavior source. Mark an applicable case whose outcome is unspecified as `needs-confirmation` and identify the decision needed. Keep candidates that cover distinct behavior, meaningful risks, or required coverage. For a risk-based subset, state the criterion and identify material omissions.
 
-**Mechanism:** Divide a data element into partitions whose members the system should process the same way. Representatives rely on a hypothesis of equivalent processing; one example per partition meets the selected partition coverage but does not prove equivalence or absence of defects.
+## Equivalence Partitioning
 
-**Rules:**
+Partition inputs, outputs, or other relevant values into groups expected to receive the same treatment. For each characteristic, use nonempty, disjoint groups that cover the defined domain. One representative exercises a partition but cannot establish that all its members behave identically.
 
-- Partitions can be defined for inputs, outputs, configuration values, internal values, time-related values, and interface parameters.
-- Partitions must not overlap and must not be empty. They may be continuous or discrete, ordered or unordered.
-- A valid partition holds values the system should process; an invalid partition holds values the system should ignore or reject.
-- If the specification does not say whether a class of values is valid, or what happens to it, do not decide: mark the item `needs-confirmation`.
-- Coverage item = a partition. Coverage = partitions exercised ÷ partitions identified.
-- Each Choice coverage is the simplest criterion for multiple input partitions. It tests every partition at least once but does not cover all combinations, so defects caused by specific combinations may be missed.
+Identify valid and invalid partitions from the behavior source, and record any uncertainty about how a partition should be handled. To cover every partition, select at least one representative per partition. Keep invalid conditions separate when one rejection would mask another.
 
-**Steps:**
+When several inputs vary, Each Choice coverage exercises every partition of each input at least once using feasible combinations. Check for partitions that no selected case exercises. Use [Decision Table Testing](#decision-table-testing) for combinations that can change the outcome.
 
-1. List each input and output the behavior depends on.
-2. Split each into non-overlapping partitions that cover the whole domain, including invalid ones.
-3. Pick one representative per partition and take its expected result from the specification.
-4. For several inputs, build test cases so that every partition of every input appears at least once; the number of test cases is at least the size of the largest set of partitions. Group valid representatives together. Cover each invalid partition in its own test (one invalid value per test) so that one rejection cannot hide another.
+## Boundary Value Analysis
 
-**Example:** "For integer ages, a ticket category is 0–12 child, 13–64 adult, 65–120 senior; other integers are rejected. Fractional input handling is unspecified."
+Apply this technique when partitions are ordered and limits have representable boundary values. Derive the nearest values from the actual domain and its precision. If there is no immediate neighbor, select meaningful values near the limit and describe them as samples. Resolve uncertainty about precision or inclusivity when it changes the expected outcome.
 
-| Partition                       | Values      | Valid   | Expected             |
-| ------------------------------- | ----------- | ------- | -------------------- |
-| Below range                     | ≤ −1        | no      | rejected             |
-| Child                           | 0–12        | yes     | child                |
-| Adult                           | 13–64       | yes     | adult                |
-| Senior                          | 65–120      | yes     | senior               |
-| Above range                     | ≥ 121       | no      | rejected             |
-| Not a whole number (e.g., 12.5) | unspecified | unknown | `needs-confirmation` |
+- **2-value coverage.** Exercise each boundary value and its closest neighbor in the adjacent partition.
+- **3-value coverage.** Exercise each boundary value and both immediate neighbors where those neighbors exist in the domain. Remove duplicate examples across adjacent boundaries.
 
-Representatives -5, 6, 40, 90 and 200 cover the five integer partitions; fractional handling remains unresolved. When BVA also applies, its values already cover the ordered partitions (see below), so do not duplicate rows.
+For an integer quantity accepted from 1 through 12, use 0 and 1 at the lower boundary and 12 and 13 at the upper boundary for 2-value coverage. The 3-value cases also exercise the neighbors within the accepted range, 2 and 11, and the neighbors farther outside it where they are representable. Testing 12 catches an upper bound that was made exclusive.
 
-**Each Choice with a second input:** add `member` (yes or no), whose effect the specification defines. The age partitions need five tests; membership needs two partitions, so five tests are enough: (−5, member), (6, non-member), (40, member), (90, non-member), (200, member). Every partition of both inputs appears at least once, and the ten combinations are not all required.
+## Decision Table Testing
 
-## 2. Boundary Value Analysis (BVA)
+List the conditions and actions from the behavior source and use one column per combination. Remove combinations that cannot occur under the domain rules. Keep feasible combinations with unresolved actions visible until their outcomes are established.
 
-**Mechanism:** Exercise the boundaries of ordered partitions, because defects often come from misplaced or omitted boundaries. The minimum and maximum of a partition are its boundary values.
+Merge columns only when the differing conditions are irrelevant to the specified outcome. Choose concrete values for the resulting rules, including boundaries and combinations that could expose a defect hidden by the merge. When sampling, record which rules were selected and why. Report the rules exercised out of all feasible rules in the full or minimized table and state which table you used.
 
-**Rules:**
+For example, suppose shipping is free when the buyer is a member or the order total is at least 100. A valid coupon gives a discount at totals of 100 or more regardless of membership, so the high-total coupon rule can cover both membership values. Test both values if a defect could wrongly tie discounts to membership. Check the closest representable total below 100 when the amount precision is known.
 
-- BVA applies only to ordered partitions.
-- **2-value BVA:** for each boundary value, two coverage items: the boundary value and its closest neighbor in the adjacent partition.
-- **3-value BVA:** for each boundary value, three coverage items: the boundary value and both its neighbors.
-- **Why 3-value matters:** if `x ≤ 10` is wrongly implemented as `x = 10`, the 2-value values (10, 11) cannot detect it; 9 does.
+## State Transition Testing
 
-**Steps:**
+Model states, events, guards, resulting states, and applicable effects. Choose a starting state the system can actually reach. Use a fixture that preserves relevant invariants, or execute the event sequence when entering that state is part of the behavior under test.
 
-1. Take the ordered partitions from EP.
-2. Write each partition's minimum and maximum (its boundary values).
-3. Determine the step between neighbors from the specification's precision (whole numbers: 1; currency: 0.01; and so on). If precision is unspecified, record the representational assumptions; if the step changes the expected result, mark the item `needs-confirmation`.
-4. For each boundary value, add its two neighbors. Remove duplicates across adjacent boundaries.
-5. Take each expected result from the specification.
+- **All states.** Visit each state in scope.
+- **Valid transitions (0-switch).** Exercise each valid transition in scope. Add explicit checks for states or effects the selected paths do not exercise.
+- **All transitions.** Exercise valid transitions and attempt the invalid transitions in the model. Isolate invalid attempts when one failure could hide another.
+- **Ordered sequences.** Exercise successive transitions together when the order or history changes the outcome.
 
-**Example:** Same ticket specification, whole numbers.
+For an order that can move from Created to Paid to Shipped, the path can visit all three states and exercise both valid transitions. An attempt to ship from Created separately checks the guard. Assert the documented rejection and retained state when that is the contract. Treat a missing state/event rule as an open question when the source leaves its handling unspecified.
 
-| Limit Between        | Boundary Values | 3-value Set        | Expected                           |
-| -------------------- | --------------- | ------------------ | ---------------------------------- |
-| below range / child  | −1 and 0        | −2, −1, 0, 1       | rejected, rejected, child, child   |
-| child / adult        | 12 and 13       | 11, 12, 13, 14     | child, child, adult, adult         |
-| adult / senior       | 64 and 65       | 63, 64, 65, 66     | adult, adult, senior, senior       |
-| senior / above range | 120 and 121     | 119, 120, 121, 122 | senior, senior, rejected, rejected |
+## Error Guessing
 
-What the values detect (checked against mutated implementations):
+Use past defects, observed incidents, and familiar failure modes as prompts. Convert only relevant prompts into concrete cases with expected outcomes from the behavior source. Choose conditions that have distinct consequences or exercise a different path.
 
-- EP representatives alone (−5, 6, 40, 90, 200) miss a boundary shifted by one, such as `age < 12` instead of `age ≤ 12`. The boundary values catch it.
-- Looking only at the values around the child/adult limit, the 2-value pair (12, 13) cannot detect `age ≤ 12` implemented as `age = 12`; the 3-value neighbor 11 does.
+- Missing, invalid, duplicate, or out-of-range inputs
+- Time boundaries, different ordering, repeated requests, or concurrent operations
+- Dependency timeouts, malformed responses, and partial failure or recovery
+- Access denied or ownership mismatches when the behavior has an access boundary
 
-**Applies beyond numbers:** lengths, collection sizes, dates and times, versions, and any other ordered data.
+## Property-Based Testing
 
-## 3. Decision Table Testing
+State a guarantee over a defined input domain and explicit preconditions, then exercise it on varied inputs. Derive the property independently from the behavior source. Use project tooling when appropriate and retain a counterexample that reproduces any failure.
 
-**Mechanism:** Record how combinations of conditions lead to outcomes. Each column of the table is a rule: one unique combination of conditions with its actions. Each feasible rule becomes one test.
-
-**Rules:**
-
-- Rows hold conditions and actions; columns hold rules. Limited-entry tables use Boolean values; extended-entry tables may use several values (ranges, partitions, discrete values).
-- **Notation:** `T` condition satisfied; `F` not satisfied; `–` irrelevant for the outcome; `N/A` infeasible combination. For actions, `X` action occurs; blank action does not occur.
-- A full table has one column for every combination. Delete columns with infeasible combinations. Merge columns whose differing conditions do not affect the outcome.
-- Coverage item = a column with a feasible combination. Coverage = columns exercised ÷ feasible columns.
-- The number of rules grows exponentially with the number of conditions. Reduce with a minimized table or a risk-based choice, and record the reduction.
-- Building the table exposes gaps and contradictions in the specification.
-
-**Steps:**
-
-1. List conditions and actions from the specification.
-2. Enumerate the combinations (2ⁿ for n Boolean conditions), one column each.
-3. Mark infeasible combinations `N/A` only when the specification or domain makes them impossible.
-4. Fill actions from the specification. An outcome the specification does not define is a gap: mark the item `needs-confirmation`.
-5. Merge columns only when the specification states that the differing condition is irrelevant. When unsure, keep them separate.
-6. Each remaining column becomes one test with concrete values for the conditions (columns with the same shape become rows of one data-driven test).
-
-**Example:** "Shipping is free when the customer is a member or the order total is at least 100. A valid coupon gives 10% off only when the order total is at least 100."
-
-- **Conditions:** C1 (member), C2 (total ≥ 100), C3 (valid coupon).
-- **Actions:** A1 (free shipping), A2 (10% off).
-- **Full table, eight rules:**
-  |                    | R1  | R2  | R3  | R4  | R5  | R6  | R7  | R8  |
-  | ------------------ | --- | --- | --- | --- | --- | --- | --- | --- |
-  | **Conditions**     |     |     |     |     |     |     |     |     |
-  | C1 (member)        | T   | T   | T   | T   | F   | F   | F   | F   |
-  | C2 (total ≥ 100)   | T   | T   | F   | F   | T   | T   | F   | F   |
-  | C3 (valid coupon)  | T   | F   | T   | F   | T   | F   | T   | F   |
-  | **Actions**        |     |     |     |     |     |     |     |     |
-  | A1 (free shipping) | X   | X   | X   | X   | X   | X   |     |     |
-  | A2 (10% off)       | X   |     |     |     | X   |     |     |     |
-- **Minimized:** merge the columns whose outcomes are equal and whose differing condition is irrelevant by the specification (R1+R5, R2+R6, R3+R4, R7+R8). Four rules instead of eight:
-  |                    | R1+R5 | R2+R6 | R3+R4 | R7+R8 |
-  | ------------------ | ----- | ----- | ----- | ----- |
-  | **Conditions**     |       |       |       |       |
-  | C1 (member)        | –     | –     | T     | F     |
-  | C2 (total ≥ 100)   | T     | T     | F     | F     |
-  | C3 (valid coupon)  | T     | F     | –     | –     |
-  | **Actions**        |       |       |       |       |
-  | A1 (free shipping) | X     | X     | X     |       |
-  | A2 (10% off)       | X     |       |       |       |
-- Merging hides interactions the specification does not rule out; for a condition whose irrelevance is not stated, keep the full columns. For example, after merging, a wrongly implemented "coupon applies only to non-members" survives if the merged discount-applicable rule R1+R5 is exercised only with a non-member.
-
-A condition that is itself a limit (C2: total ≥ 100) still needs Boundary Value Analysis when choosing concrete values: use 99.99 for `F` and 100 for `T`, otherwise `total > 100` survives.
-
-## 4. State Transition Testing
-
-**Mechanism:** Model states, events, and the transitions between them. A test is a sequence of events that causes a sequence of state changes.
-
-**Rules:**
-
-- A transition is labeled `event [guard condition] / action`. Guard and action are omitted when absent.
-- A state table has states as rows and events (with guards) as columns. Each cell holds the target state and action. Empty cells are invalid transitions.
-- **Coverage criteria:**
-  - **All states:** every state is visited. Weakest.
-  - **Valid transitions (0-switch):** every valid transition is exercised. A common baseline. Covers states reached by the modeled valid transitions; unreachable or isolated states need separate analysis.
-  - **All transitions:** every valid transition is exercised and every invalid transition is attempted. Covers the modeled valid and invalid transitions; separately account for unreachable states. Select safety-critical coverage from the applicable safety standard and risk analysis; this generic criterion is not certification.
-- Attempt only one invalid transition per test, to avoid fault masking (one defect hiding another).
-
-**Steps:**
-
-1. List the states and events from the specification.
-2. Build the state table. Each empty cell is an invalid transition.
-3. Take the expected result of each valid transition from the specification: target state and action. Take the expected result of an invalid attempt from the specification (e.g. rejected with an error, state unchanged). If it is unspecified, mark the item `needs-confirmation`.
-4. Choose the criterion: valid transitions coverage by default; add invalid attempts (all transitions coverage) when wrongly allowing a transition would cause harm.
-5. Write event sequences that cover the chosen items. Use a valid fixture to establish the starting state when that preserves relevant invariants. Retain the event sequence when reaching the state is itself part of the behavior; do not manufacture impossible state through private mutation.
-
-**Example:** "An order starts `Created`. `pay` moves `Created` to `Paid`. `ship` moves `Paid` to `Shipped`. `cancel` moves `Created` or `Paid` to `Cancelled` (a `Paid` order is refunded). `Shipped` and `Cancelled` are final."
-
-| State / Event | pay       | ship      | cancel              |
-| ------------- | --------- | --------- | ------------------- |
-| Created       | → Paid    | (invalid) | → Cancelled         |
-| Paid          | (invalid) | → Shipped | → Cancelled, refund |
-| Shipped       | (invalid) | (invalid) | (invalid)           |
-| Cancelled     | (invalid) | (invalid) | (invalid)           |
-
-- 4 valid transitions and 8 invalid cells (12 in total).
-- Valid transitions coverage with 3 tests: `[pay, ship]`; `[cancel]`; `[pay, cancel]`.
-- All states coverage is met by `[pay, ship]` and `[cancel]`, which never exercises `Paid` → `Cancelled`. That is why it is weaker.
-- All transitions coverage adds 8 single-attempt tests, such as "ship from Created is rejected and the state stays Created".
-- Valid transitions coverage cannot detect a transition that is wrongly allowed; only invalid attempts can.
-
-## 5. Error Guessing
-
-**Mechanism:** Anticipate defects from knowledge of how similar software fails and which mistakes developers tend to make. A fault attack is the methodical form: work from a list of possible errors and design tests that expose them. Errors may concern input, output, logic, computation, interfaces, or data.
-
-**Steps:**
-
-1. Run the checklist below against each behavior in the test list. Use only entries relevant to that behavior; a long checklist loses value.
-2. Turn each relevant entry into a candidate item with a concrete input.
-3. Take the expected result from the specification. If unspecified, mark the item `needs-confirmation`.
-4. Apply the "name the break" filter.
-
-**Checklist:**
-
-- **Input:** empty, missing or null, whitespace only, zero, negative, maximum or overflow, wrong type, malformed format, very long, special characters and Unicode.
-- **Collections and data:** empty, single element, duplicates, ordering, large volume.
-- **Time:** time zones, daylight-saving shifts, month and year ends, leap years.
-- **Calls and state:** repeated call (idempotence), different call order, concurrent access.
-- **Dependencies:** timeout, error response, malformed response, partial failure.
-- **Authorization:** missing permission, wrong owner.
-
-**Example:** For a function that parses a quantity from text, relevant entries: empty text, whitespace only, negative sign, a value above the maximum, a number with a thousands separator. Each becomes an item only if the specification states its result.
-
-## 6. Property-based Testing
-
-**Mechanism:** State an independently justified property over its defined input domain and preconditions, then check many generated examples. Finite sampling is not proof for every input.
-
-- **Round trip:** `decode(encode(x)) = x`.
-- **Idempotence:** `f(f(x)) = f(x)`.
-- **Ordering:** a sorted result is non-decreasing and contains the same elements as the input.
-
-Use a contract-backed property as the independent oracle. Use an existing property-testing tool, or explicit data-driven examples when none is available; do not install a new tool implicitly. Round-trip consistency alone does not establish compatibility with an external encoding standard; combine it with independently known examples when that compatibility matters.
+A sorting contract can require both ordered output and preservation of elements, including duplicates. Checking both properties detects a sorted result that dropped repeated values. Use concrete examples for specific boundaries or regressions and report the input domain and how it was sampled.
