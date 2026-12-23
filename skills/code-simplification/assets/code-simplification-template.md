@@ -1,4 +1,4 @@
-# Report Template
+# Code Simplification Template
 
 Replace placeholders with observed results. End each metadata line except the last with two spaces. Use `Completed` when the requested work and its required checks are finished, including a justified no-change result. Use `Partial` when part of the requested work is verified and the rest remains open. Use `Blocked` when a missing prerequisite or failed check prevents verified completion of any part of the request.
 
