@@ -30,7 +30,7 @@ For read-only work, assess opportunities, behavior risks, and prerequisites with
 
 ## Outputs
 
-Summarize the changes or findings, verification evidence, and remaining gaps. For a full report, use the caller's format or the [Report Template](assets/report-template.md) and default to chat. Save a file only when requested or required, using the specified authorized path or, if none is specified, a unique OS temporary subdirectory that meets access and retention needs. Name the temporary report `code-simplification-<scope-slug>.md` using lowercase ASCII letters, digits, and hyphens for the slug. Resolve destination or overwrite conflicts with the caller before writing, then read the saved report back and share its path.
+Summarize the changes or findings, verification evidence, and remaining gaps. For a full report, use the caller's format or the [Code Simplification Template](assets/code-simplification-template.md) and default to chat. Save a file only when requested or required, using the specified authorized path or, if none is specified, a unique OS temporary subdirectory that meets access and retention needs. Name the temporary report `code-simplification-<scope-slug>.md` using lowercase ASCII letters, digits, and hyphens for the slug. Resolve destination or overwrite conflicts with the caller before writing, then read the saved report back and share its path.
 
 ## Verification
 
