@@ -1,49 +1,28 @@
-# Axis: spec-compliance
+# Axis: Spec Compliance
 
-## Purpose
+## Inventory the Requirements
 
-Verify that the change satisfies the applicable, explicit requirements and non-goals without silently inventing product behavior.
+Review authoritative requirements, acceptance criteria, constraints, and explicit non-goals that apply to the candidate. Record their exact sources, sections, and versions where relevant. Treat incidental PR or commit rationale as context and put unresolved source conflicts or ambiguous obligations under [Questions](findings.md#questions).
 
-## Method
+Inventory independently assessable obligations and preserve source IDs. Qualify IDs by source or sub-item if they collide or describe compound requirements. Assign local IDs once for unlabeled obligations, then share the inventory when partitioning the review.
 
-1. Identify authoritative Spec sources supplied by the user or clearly associated with the change. Record source path, section, version/commit, and precedence when sources conflict.
-2. Extract atomic, testable requirements: behaviors, acceptance criteria, constraints (including security, performance, compatibility, and operational constraints), and explicit non-goals. Preserve source requirement IDs; for sources without IDs, assign local IDs `R1`, `R2`, etc. once in the shared input package so partitioned reviews do not reuse IDs for different requirements.
-3. Map each requirement to changed code, relevant unchanged code, and tests. Do not infer a requirement from implementation, a commit message alone, or a function name.
-4. Trace acceptance criteria and examples through the implementation, including boundary values, error behavior, permissions, and state transitions.
-5. Classify each requirement using the status vocabulary below.
-6. Identify behavior that is explicitly outside scope or contradicts a stated non-goal. Do not call every undocumented behavior "scope creep"; when the spec is silent, list it as uncovered behavior or ask a Question if its acceptability matters.
-7. If a requirement is ambiguous or authoritative sources conflict, record a Question. Report a finding only for a demonstrable conflict with an unambiguous requirement.
-8. Quote the smallest useful spec excerpt for every finding and identify its source and section.
+## Checklist
 
-## Status Vocabulary
+- Traceability from each obligation to candidate code, relevant existing behavior, or actual verification.
+- Actors, preconditions, triggers, inputs, states, outcomes, side effects, and consumers.
+- Boundary values, alternate and denial paths, recovery, and state transitions.
+- Conditions and required evidence for security, performance, compatibility, and operational constraints.
+- Missing or nonconforming required behavior, explicit exclusions, and behavior left unspecified.
 
-- **Implemented:** all stated conditions are satisfied by the implementation.
-- **Partial:** at least one stated condition or case is missing, while some are implemented.
-- **Missing:** no implementation for the requirement is present in the reviewed change or its relevant context.
-- **Incorrect:** implementation exists but contradicts the requirement.
-- **Not verifiable:** code review cannot establish the requirement (for example, a production business metric or external operational property).
-- **Violated:** use only for an explicit non-goal that the change contradicts.
+## Traceability
 
-## Axis Extras
+Return one row per applicable obligation with requirement ID, source and obligation, status, and evidence or limit. Cite the governing clause and candidate evidence for each spec finding. Preserve traceability when another axis owns the finding and link verified findings or questions after aggregation. Disclose absent sources and unassessed scope without inventing requirements.
 
-Return a traceability table in the result:
-
-| Req | Atomic Requirement                                  | Status                                                                    | Evidence                                             |
-| --- | --------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------- |
-| R1  | <quoted or paraphrased requirement (file, section)> | <Implemented / Partial / Missing / Incorrect / Not verifiable / Violated> | <changed path:lines, test, or reason not verifiable> |
-
-Also list behavior not covered by the spec with `path:lines`. This list is descriptive, not automatically a finding.
-
-## Severity Guidance
-
-- Missing/incorrect core requirement or explicit non-goal affecting safety, data, access, or a public contract — Critical or High.
-- Material requirement partially met — High or Medium according to impact and likelihood.
-- Minor acceptance gap — Medium or Low.
-- Unspecified behavior — not a finding unless it clearly exceeds explicit scope or conflicts with a stated constraint/non-goal.
-
-## Boundaries
-
-- General logic defects not tied to a requirement belong to correctness.
-- Project rule violations belong to standards-compliance.
-- Missing tests belong to testing; keep the requirement's implementation status here.
-- Do not infer requirements from code or reviewer preference.
+| Status         | Meaning                                                                                |
+| -------------- | -------------------------------------------------------------------------------------- |
+| Implemented    | Evidence establishes that all stated conditions are satisfied.                         |
+| Partial        | Evidence establishes that some required conditions are satisfied and others are unmet. |
+| Missing        | The obligation has no implementation in the candidate or relevant existing code.       |
+| Incorrect      | Behavior exists and contradicts the obligation.                                        |
+| Not Verifiable | The available evidence cannot establish whether the obligation is satisfied.           |
+| Violated       | The candidate demonstrably violates an explicit prohibition or scope exclusion.        |

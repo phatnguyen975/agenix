@@ -1,148 +1,85 @@
 # Findings
 
-Defines the shared finding schema, severity, confidence, exclusions, IDs, and verdict. Every sub-agent and the main agent must use the same contract.
+## Finding Record
+
+A finding describes one supported problem in the reviewed scope. Establish what the candidate does, why that behavior or condition matters, and what would show that the fix works.
+
+| Field                   | Required Content                                                                                                                               |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| ID and Title            | A final ID assigned by the coordinator and a concise title naming the problem.                                                                 |
+| Axis and Category       | One owning axis and the applicable checklist topic, contract, or documented rule.                                                              |
+| Severity and Confidence | Independent assessments using the criteria below.                                                                                              |
+| Location                | Exact affected path and line range verified against the reviewed snapshot. Include separate locations if needed to demonstrate a shared cause. |
+| Evidence                | A minimal excerpt or precise reference to candidate code, configuration, governing sources, or actual verification output.                     |
+| Problem and Impact      | The consequence, affected users or systems, and conditions under which it occurs. Identify unverified context that affects the assessment.     |
+| Recommendation          | An actionable, proportional correction that addresses the supported cause.                                                                     |
+| Fix Verification        | A specific check, observable behavior, or invariant that would establish resolution.                                                           |
+| Related                 | Other finding or requirement IDs when there is a useful dependency or relationship. Omit when none.                                            |
+
+Use `path:start-end` for the identified candidate snapshot. Use `path@base:start-end` for deleted lines and identify the deleted hunk. For a supplied diff, verify path and side-specific coordinates from the artifact and say that the underlying checkout could not be verified when only the artifact is available. If exact file coordinates are unavailable, cite the exact artifact, section, or hunk that supports the finding and state the location limit.
+
+Use titles and evidence locations to identify related findings in draft axis results. The coordinator assigns final finding IDs and resolves cross-references during aggregation. For security findings, follow the evidence guidance in the [security checklist](axis-security.md).
+
+## Finding Ownership
+
+Choose the axis responsible for the root cause and correction. Merge duplicate observations that describe the same defect and fix, retaining the strongest evidence. Keep separate findings for independently actionable causes even when they share code. Refer an observation to the owning axis before counting it.
+
+| Axis            | Owns                                                                                                                    | ID Prefix |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------- | --------- |
+| implementation  | Defects in logic, design, maintainability, project rules, compatibility, and operations that lack a more specific owner | IMP       |
+| testing         | An independently actionable shortfall in test coverage, validity, or reliability                                        | TST       |
+| spec-compliance | A demonstrable requirement or non-goal divergence whose corrective work is defined by the governing requirement         | SPC       |
+| performance     | Unacceptable runtime cost or resource use under the applicable workload or budget                                       | PRF       |
+| security        | A weakness in a security control or trust boundary with supported consequences                                          | SEC       |
+| user-facing     | A usability, accessibility, or localization problem in the direct user experience                                       | UXF       |
+
+Use the axis that owns the specific defect when a missing or defective control also violates a requirement. For example, an authorization defect belongs to security and a retry guard placed after a write belongs to implementation. Use spec-compliance when the obligation gap itself defines the problem, such as an explicitly required workflow being omitted. Preserve traceability to the finding in either case.
+
+Keep independently actionable test gaps when a production fix would leave the checks ineffective. A removed retry case and a loose assertion for a distinct operation can require separate test corrections.
+
+Assign finding IDs sequentially by owning axis when issuing a new report, such as `IMP-01`. Keep stable IDs for persisting findings when revising an existing report and update references when findings are merged or removed. Order by severity and indicate remediation dependencies when they affect priority.
 
 ## Severity
 
-Severity reflects the **credible impact and likelihood in the changed context**, not the axis, author's intent, or OWASP category number.
+| Level    | Criteria                                                                                                                                     |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Critical | Severe impact is realistically reachable or a critical invariant is broken, such as major data loss or a core operation becoming unusable.   |
+| High     | Material impact is plausible under realistic conditions, such as a serious compatibility break or a regression on a common path.             |
+| Medium   | The consequence is meaningful but bounded, such as a significant edge-case, a localized maintainability problem, or a material coverage gap. |
+| Low      | The change has a concrete, limited impact and the improvement is optional.                                                                   |
 
-| Severity | Meaning                                                                                                          | Typical Examples                                                                                                                                           |
-| -------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Critical | Must be fixed before merge/release; severe impact is readily reachable or the change breaks a critical invariant | Remotely exploitable compromise; broad privileged access; major data loss/corruption; core operation unusable; severe production secret exposure           |
-| High     | Should be fixed before merge; plausible, material impact under realistic conditions                              | Significant authorization/data exposure; common-path defect; unsafe migration; important contract break; missing tests for security/data-critical behavior |
-| Medium   | Should be fixed; may be deferred with an owner, reason, and tracking item                                        | Edge-case defect with bounded impact; material maintainability/performance gap; partial test gap; moderate rule deviation                                  |
-| Low      | Optional improvement with limited impact                                                                         | Small hygiene or readability improvement with a concrete rationale                                                                                         |
-
-Do not inflate severity to make a finding visible. Do not downgrade a confirmed high-impact defect to be polite. When uncertain between adjacent levels, choose the lower level and explain the uncertainty.
+Calibrate using reachability, affected users or systems, reversibility, and impact. A mandatory rule or important axis does not set severity by itself. Explain an unverified condition when it affects calibration and choose a level supported by the evidence.
 
 ## Confidence
 
-| Confidence | Meaning                                                                               | Handling                                                                   |
-| ---------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| High       | Directly verified in changed code, applicable documents, or actual command output     | Report as a finding                                                        |
-| Medium     | Strong technical reasoning, but one material context element is unverified            | Report as a finding and state the verification gap in Evidence/Limitations |
-| Low        | Plausible suspicion, ambiguous requirement, or missing evidence prevents confirmation | Put under Questions, not Findings                                          |
-
-Severity and confidence are independent. A potentially Critical issue with Low confidence is a Question until verified.
-
-## Finding Schema
-
-Each finding must contain all fields below. Use `N/A: <reason>` only when a field truly cannot apply.
-
-| Field              | Required Content                                                                                                                                                                                                                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ID                 | Axis prefix and sequential number, e.g. `COR-01`; assigned by the main agent after deduplication                                                                                                                                                                                                  |
-| Title              | Concise, defect-oriented statement of the problem; avoid vague wording such as "Improve security"                                                                                                                                                                                                 |
-| Axis               | One primary owning axis                                                                                                                                                                                                                                                                           |
-| Severity           | Critical, High, Medium, or Low                                                                                                                                                                                                                                                                    |
-| Confidence         | High or Medium; Low belongs in Questions                                                                                                                                                                                                                                                          |
-| Location           | Exact path and line range: `path:start-end` resolves against the reviewed snapshot (head/working tree). For deleted lines that no longer exist there, use `path@base:start-end` and label it as deleted. For multiple distinct sites, list each exact anchor; do not use an ambiguous prose range |
-| Category           | Relevant axis checklist item or exact documented rule                                                                                                                                                                                                                                             |
-| Evidence           | Minimal code/config/test/command excerpt and, where relevant, exact spec/rule source and section. Redact secrets. Evidence must establish the behavior, not merely show a suspicious name                                                                                                         |
-| Problem and impact | What happens, who/what is affected, conditions required, and concrete impact; quantify when supported                                                                                                                                                                                             |
-| Recommendation     | Smallest actionable change that addresses the root cause; state constraints and avoid speculative rewrites                                                                                                                                                                                        |
-| Fix verification   | Specific test, command, invariant, query/metric, or observable behavior that would prove resolution                                                                                                                                                                                               |
-| Related            | Related finding IDs and/or `Also flagged by: <axis names>`; use `None` when empty                                                                                                                                                                                                                 |
-
-For security findings, Evidence or Problem and impact must describe the attack path in prose: attacker, controlled input/capability, vulnerable behavior, and resulting impact. Do not include working exploit payloads or code.
-
-For multiple locations caused by one root cause, list every confirmed affected location in the same finding. A deleted-line finding must use a base-side anchor (`path@base:start-end`) and identify the deleted diff hunk; do not invent a head-side line number. Avoid combining independent causes merely because they share a file.
-
-Example (illustrative; language-neutral pseudocode):
-
-```markdown
-### COR-01: Pagination omits the final item
-
-| Severity | Confidence | Axis        | Location           | Category        |
-| -------- | ---------- | ----------- | ------------------ | --------------- |
-| High     | High       | correctness | src/list.ext:42-47 | Boundary values |
-
-**Evidence**
-
-`end = start + page_size - 1; items = all[start:end]` — the slice end is exclusive, so the final item is excluded.
-
-**Problem and impact**
-
-Every full page returns one fewer item than requested; records can be skipped by consumers.
-
-**Recommendation**
-
-Set the exclusive slice end to `start + page_size` and retain the existing upper-bound clamp.
-
-**Fix verification**
-
-A regression test with 10 records and page size 5 returns two complete pages of 5 records without overlap or omission.
-
-**Related**
-
-None
-```
-
-## Ownership and Deduplication
-
-- Each finding has exactly one **primary Axis**, chosen by the axis that owns the root defect and remediation.
-- Report one finding per root cause. If several axes identify the same defect and same remediation, keep the best-evidenced version and note the other axes as `Also flagged by`.
-- Keep separate findings when the root causes or required remediations differ, even if locations overlap.
-- An out-of-axis observation is not a finding for the current agent. Route it to the owning axis or list it in Out-of-scope Observations.
-- The main agent verifies every finding and may ask the owning axis to substantiate it; it must not create an unsupported finding from an aggregation hunch.
-
-## ID Prefixes
-
-| Axis                      | Prefix |
-| ------------------------- | ------ |
-| spec-compliance           | SPC    |
-| standards-compliance      | STD    |
-| correctness               | COR    |
-| design                    | DES    |
-| maintainability           | MNT    |
-| testing                   | TST    |
-| security                  | SEC    |
-| performance               | PRF    |
-| dependencies              | DEP    |
-| compatibility-operability | CMP    |
-| user-facing               | UXF    |
-
-The main agent assigns IDs sequentially by primary axis only after findings have been verified, deduplicated, and ordered. Re-number after any finding is dropped or merged. Update every `Related` reference. Question IDs use `Q-01`, `Q-02`, etc.
+| Level  | Criteria and Handling                                                                                                                                |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| High   | Direct evidence establishes the problem and its relevant conditions. Include it as a finding.                                                        |
+| Medium | Available evidence supports the problem under a realistic condition, with a material context limit. Include it as a finding and identify that limit. |
+| Low    | A missing premise or unresolved source prevents substantiation. Record a Question.                                                                   |
 
 ## Exclusions
 
-Do not report:
+- Omit pre-existing issues the candidate did not introduce, expose, or materially affect. In an explicit current-file review, existing defects in those files may be in scope.
+- Summarize duplicate low-level tool diagnostics in verification results. Keep substantive defects with their own evidenced impact even when a tool can detect them.
+- Omit personal preference, speculative future needs, stylistic polish without a governing rule or practical consequence, and behavior permitted by applicable sources.
+- Keep out-of-scope material as context or a separately labeled observation when useful. Give it no finding ID and exclude it from verdict counts.
 
-- For diff-based reviews, pre-existing problems the change does not introduce, touch, expose or materially affect. For an explicit current-file review, existing defects within the supplied files are in scope; do not claim they are new.
-- Duplicate low-level diagnostics already captured in actual tooling output. Summarize those failures in Verification instead. Do not assume configured tooling ran or passed; substantive behavior/security defects remain reportable even if a tool could detect them.
-- Personal preference, speculative future needs, or style polish without a documented rule or concrete engineering impact.
-- Behavior explicitly allowed by an authoritative requirement or project rule.
-- A theoretical vulnerability without a credible attacker-controlled path and impact.
-- Code outside the selected review boundary, except as evidence/context for an in-scope defect.
-- A missing test as a duplicate production-code defect; report the production defect on its owning axis and the test gap only when it is a distinct testing finding.
+## Questions
 
-## Calibration Rules
+The coordinator resolves draft questions from the available sources or authorized checks. Ask the caller for a decision or missing information when the review depends on their input. Carry unresolved material limitations into the verdict.
 
-- Apply severity consistently across axes: equal impact and likelihood receive equal severity.
-- Calibrate documented-rule violations by credible impact and likelihood, not mandatory wording alone. Explain the protected invariant and consequence; advisory wording does not reduce a proven high-impact defect.
-- Advisory-rule deviation is normally Low unless a concrete material impact is established.
-- Raise severity for broad exposure, irreversible effects, security/data-integrity risk, or many affected users; lower it for contained, reversible impact.
-- Do not use severity as a proxy for confidence or for the importance of the axis.
+Give each remaining question a `Q-01` style ID, axis, location or source, and the evidence or decision still needed. Link relevant findings or requirements where useful. Keep supported findings even if a related question remains open.
 
 ## Verdict
 
-| Verdict               | Condition                                                                                                       |
-| --------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Request changes       | At least one Critical or High finding remains                                                                   |
-| Inconclusive          | No Critical/High finding, but unresolved material questions or coverage gaps could change the scoped conclusion |
-| Approve with Comments | No Critical/High findings remain, but one or more Medium/Low findings remain                                    |
-| Approve               | No findings remain                                                                                              |
+Apply these rules in order. Count in-scope verified findings from [Completed and Partial scopes](sub-agent-roles.md#coverage-status). Disclose every coverage limitation that affects the result. Requested exclusions narrow the verdict scope, and missing material evidence within that scope remains unresolved.
 
-The verdict/counts include verified findings returned by `Completed` and `Partial` axes. A `Partial` axis contributes its substantiated findings, but an absence of findings does not imply full coverage. `Failed` and skipped axes are not assessed. Always disclose every non-Completed status and its scope. Questions do not add findings or counts. Evaluate verdicts in table order: confirmed Critical/High findings take precedence; otherwise material uncertainty makes the result Inconclusive. Approve/Approve with Comments require sufficient coverage of the requested applicable scope. Requested exclusions narrow the verdict scope; unavailable material evidence within that scope cannot be treated as a pass. A verdict is a review recommendation, not merge/release authorization.
+| Verdict               | Condition                                                                                                             |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Request Changes       | At least one Critical or High finding is confirmed.                                                                   |
+| Inconclusive          | No Critical or High finding is confirmed, and a material question or coverage gap could change the scoped conclusion. |
+| Approve with Comments | Coverage supports the scoped conclusion and only Medium or Low findings remain.                                       |
+| Approve               | Coverage supports the scoped conclusion and no findings remain.                                                       |
 
-## Question Entries
-
-Use Questions for confidence-Low concerns, unresolved spec/source conflicts, or details needed to determine applicability. Each entry states:
-
-- ID (`Q-01`, sequential)
-- Axis
-- Location (`path:line`, range, or `n/a`)
-- Uncertainty (what is uncertain and why it cannot be confirmed)
-- Needed to Settle It (exact information, evidence, or decision needed to resolve it)
-
-Do not use Questions to hide a finding that is already supported by evidence.
+Use Inconclusive for a nonempty candidate when no selected axis could provide a reliable assessment. State the applicable scope and its limit. Treat the verdict as a review recommendation. Merge, release, and remediation require separate authority.
