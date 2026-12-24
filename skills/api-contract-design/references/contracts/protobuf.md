@@ -1,164 +1,34 @@
-# Protobuf Contract
+# Protobuf
 
-## Scope
+## Edition and Imports
 
-- Authoring rules for `.proto` files describing gRPC services and message types.
-- Baseline Edition 2026; fallback Edition 2024, then proto3 only for legacy toolchains. Messages also serve as payload schemas for binary messaging when the project uses Protobuf there.
+Follow the project's supported syntax or edition for existing definitions. For a new definition targeting Edition 2026, use the [bundled template](../../assets/service.proto), which requires `protoc` 36.0 or newer. Verify compiler, plugin and runtime support with the [edition table](https://protobuf.dev/support/version-support/) and [feature settings](https://protobuf.dev/editions/features/).
 
-## Edition Rules
+- For Edition 2026, declare `edition = "2026"`, package and imports, then applicable options and definitions. Preserve package identity and import roots. Choose language-specific options only for actual generation targets.
+- Check effective naming, presence, enum openness, encoding, UTF-8, JSON behavior and limits. Edition 2026 defaults include `STYLE2026`, `STRICT` visibility and `PROTO_LIMITS2026`. Verify the allowed scope before overriding any feature.
+- With `STRICT` visibility, explicitly export top-level messages and enums other files need to import. Keep types local when they are used within one file. Use `import option` where supported when only the dependency's custom options are needed. Compile against the actual import roots and dependencies.
+- Follow the [style guide](https://protobuf.dev/programming-guides/style/) and applicable compiler checks. Use `lower_snake_case` fields, PascalCase message and service names, and prefixed `UPPER_SNAKE_CASE` enum values where compatible with the existing schema.
 
-- `edition = "2026";` is the current baseline and replaces `syntax = "proto3";`; the edition declaration selects feature defaults. Check effective encoding, presence, enum handling, generated APIs and ProtoJSON when changing editions, even when field numbers and declared types are unchanged. Edition 2026 requires `protoc` 36.0 or later; Edition 2024 requires 32.0 or later. Confirm runtime and generated-code support too.
-- Behaviors are controlled by features:
-  | Feature                              | Values                                                  | Controls                                        |
-  | ------------------------------------ | ------------------------------------------------------- | ----------------------------------------------- |
-  | `features.field_presence`            | `EXPLICIT`, `IMPLICIT`, `LEGACY_REQUIRED`               | Whether unset differs from default              |
-  | `features.enum_type`                 | `OPEN`, `CLOSED`                                        | Handling of unknown enum numbers                |
-  | `features.repeated_field_encoding`   | `PACKED`, `EXPANDED`                                    | Wire encoding of repeated scalars               |
-  | `features.utf8_validation`           | `VERIFY`, `NONE`                                        | UTF-8 checking of strings                       |
-  | `features.message_encoding`          | `LENGTH_PREFIXED`, `DELIMITED`                          | Encoding of sub-messages                        |
-  | `features.json_format`               | `ALLOW`, `LEGACY_BEST_EFFORT`                           | JSON mapping strictness                         |
-  | `features.enforce_naming_style`      | `STYLE2026`, `STYLE2024`, `STYLE_LEGACY`                | Naming-style enforcement                        |
-  | `features.enforce_proto_limits`      | `PROTO_LIMITS2026`, `LEGACY_NO_EXPLICIT_LIMITS`         | Compiler limits for messages, oneofs, and enums |
-  | `features.default_symbol_visibility` | `EXPORT_ALL`, `EXPORT_TOP_LEVEL`, `LOCAL_ALL`, `STRICT` | Which symbols other files may import            |
-- Edition 2026 changes defaults, including `STYLE2026` naming, strict symbol visibility, and `PROTO_LIMITS2026`; do not assume Edition 2024 defaults. Features can be set at the allowed scope and overridden at narrower scopes. Check the feature's allowed scope before setting it explicitly; `enforce_proto_limits` is not a file-level option.
-- Edition 2026 supports custom ProtoJSON strings for enum values through `(pb.enumvalue.json).string`. This changes JSON representation, not the numeric Protobuf wire value. Use it only when every relevant parser, serializer, generated-code runtime, and gateway supports the option; treat the chosen JSON string as a compatibility-sensitive contract value.
-- Edition grammar (verify against the selected edition):
-  - No `required` label; use `LEGACY_REQUIRED` only for legacy compatibility.
-  - No `optional` label needed; explicit presence is the default.
-  - `reserved` names are unquoted identifiers.
-  - No `import weak`; `import option` imports custom options only.
-  - `export` and `local` keywords control symbol visibility. Under Edition 2026 `STRICT`, messages and enums are local by default; export only top-level types intentionally imported by other `.proto` files. Keep service-specific request/response and helper messages local when they are used only in the service file. Service declarations themselves are not importable message/enum types and cannot be marked `export`.
-  - No `ctype` field option.
-- Mixed projects may import proto2 and proto3 files from editions files and the reverse.
-- Use Edition 2024 when the compiler/runtime does not support Edition 2026. Use proto3 only when the project toolchain does not support editions; then `syntax = "proto3";`, explicit `optional` for scalar presence where needed, and quoted `reserved` names.
+## Fields and Presence
 
-## File Layout
+- Assign permanent field numbers. Prefer 1–15 for frequent fields when available. Never renumber or reuse a tag. Reserve removed numbers and names, for example `reserved 3;` and `reserved coupon_code;` in Editions.
+- Choose integer width and signed encoding by value range and distribution. Use `string` for UTF-8, `bytes` for binary, `Timestamp` for instants and `Duration` for elapsed time. Specify units, size limits and precision.
+- Explicit presence distinguishes an unset scalar from a supplied default. Repeated and map fields lack presence, so omission and an explicitly empty collection can have the same parsed value. For an update mask, define its root, allowed paths and treatment of empty and absent masks. State whether a selected path replaces, merges or clears a value, including repeated and map fields. See [Field Presence](https://protobuf.dev/programming-guides/field_presence/).
+- A `oneof` permits at most one active member. Enforce a required choice separately.
+- For maps, use integer, Boolean or string keys. Duplicate keys resolve to the last value in binary parsing. Use repeated records when ordering or duplicate keys matter.
+- Use a neutral zero value such as `ORDER_STATUS_UNSPECIFIED` where the edition requires the first enum value to be zero. Define handling of unknown numeric values. Reserve removed enum numbers and names and check JSON spelling before introducing aliases.
 
-- Preserve the project's `.proto` package, module, and import layout; file name `lower_snake_case.proto`.
-- Package names normally carry a major API version (for example `company.domain.v1`); use the project's established package policy.
-- Within a file, order declarations consistently: edition/syntax, package, imports, file options, then definitions.
-- Use comments on services, RPCs, messages, and fields to describe the element they accompany. Keep cross-cutting transport, authentication, and operational policies in maintained API documentation when they cannot be expressed at the relevant declaration.
-- Import only what is used; avoid cyclic imports. Keep imported definitions stable and available to the generated-code toolchain.
+## Services and Messages
 
-## Naming
+Give RPCs request and response messages with independent evolution paths when their semantics differ. Reuse a type only where both directions share meaning, bounds and compatibility obligations. For [streaming](../protocols/grpc.md#service-and-method-design), put `stream` on each streaming side and document completion, cancellation and partial effects.
 
-| Element                     | Style                                           |
-| --------------------------- | ----------------------------------------------- |
-| Message, enum, service, RPC | `PascalCase`                                    |
-| Field, oneof                | `lower_snake_case`                              |
-| Enum value                  | `UPPER_SNAKE_CASE`, prefixed with the enum name |
-| Package                     | lowercase dotted                                |
+- Describe required values, permissions, status codes, deadlines and retry conditions at the relevant message or method. Use `idempotency_level` only when the implementation can meet the stated semantics. Describe and enforce any retry conditions, such as a required request ID, independently of the descriptor option.
+- Document constraints that Protobuf cannot express and verify them in the consumer-facing service or message flow. When using [Protovalidate](https://protovalidate.com/), check imports and annotations at compilation, then exercise required presence and cross-field CEL rules with the project's runtime.
+- For standalone message payloads, select the root message and its dependencies without introducing a service. Check the agreed envelope and wire encoding separately.
 
-- Repeated field names are plural.
-- Service names end in `Service`; request and response messages end in `Request` and `Response`.
+## Evolution and Verification
 
-## Fields
-
-- Field numbers 1–15 use one tag byte; reserve them for frequent fields.
-- Never change or reuse a field number; the number identifies the field on the wire.
-- Scalar types: choose `int64`/`uint64`/`sint64` by value range and sign pattern; `string` for UTF-8 text; `bytes` for binary.
-- Time: `google.protobuf.Timestamp`; durations: `google.protobuf.Duration`; masks: `google.protobuf.FieldMask`; flexible structures only when unavoidable: `google.protobuf.Struct`/`Any`.
-- Presence: explicit presence distinguishes unset from default; use it for values where "unset" matters (partial updates, optional filters). Implicit presence only where the default value is meaningless as a distinct state.
-- `oneof` for mutually exclusive fields; adding a field to an existing `oneof` is compatible, moving existing fields into one is not.
-- `map<K, V>` for dictionaries; keys are integral or string types.
-- Mark deprecated fields `[deprecated = true]`.
-- Document each field in a comment: meaning, units, bounds, and whether it is output-only.
-
-**Example:** removing a field safely.
-
-```proto
-// Before
-message Order {
-  string id = 1;
-  OrderStatus status = 2;
-  string coupon_code = 3;
-}
-
-// After: number and name are reserved, never reused.
-message Order {
-  string id = 1;
-  OrderStatus status = 2;
-  reserved 3;
-  reserved coupon_code;
-  string note = 4;
-}
-```
-
-## Enums
-
-- First value is the zero value and is named `<ENUM>_UNSPECIFIED`.
-- Value names are prefixed with the enum name.
-- Open enums (default in editions) preserve unknown numbers; consumers handle unknown values.
-- Never reuse a number; `reserved` removed numbers and names.
-
-```proto
-enum OrderStatus {
-  ORDER_STATUS_UNSPECIFIED = 0;
-  ORDER_STATUS_PENDING = 1;
-  ORDER_STATUS_PAID = 2;
-}
-```
-
-## Services
-
-- One service per capability; RPCs follow the gRPC reference (shapes, naming, errors).
-- Prefer dedicated request and response types per RPC so each method can evolve independently. Reuse a message only when its direction, semantics, and constraints are genuinely identical (for example, a symmetric bidirectional-stream frame). Keep service-specific request/response types local by default under Edition 2026 `STRICT`; export a type only when another `.proto` file must import it.
-- Comment each RPC with behavior, idempotency, error codes, and deadline expectations.
-
-## Constraints
-
-- Core Protobuf has no min, max, or pattern keywords.
-- Value constraints use Protovalidate (`buf.validate`) annotations:
-  - Standard rules per field type: string length and pattern, numeric ranges, repeated size limits, required fields.
-  - Custom rules written in CEL.
-- Import Protovalidate definitions and annotate fields only when the project declares and supports the dependency. Identify Protovalidate accurately as a Buf ecosystem project, not a Protobuf language feature; pin compatible plugin/runtime versions in project configuration.
-- When the project does not use Protovalidate, state constraints in field comments.
-
-```proto
-import "buf/validate/validate.proto";
-
-message CreateOrderRequest {
-  string request_id = 1 [(buf.validate.field).string.uuid = true];
-  string note = 2 [(buf.validate.field).string.max_len = 500];
-  repeated string tags = 3 [(buf.validate.field).repeated.max_items = 20];
-}
-
-message DateRange {
-  option (buf.validate.message).cel = {
-    id: "date_range.order"
-    message: "end must not be before start"
-    expression: "this.end >= this.start"
-  };
-  google.protobuf.Timestamp start = 1;
-  google.protobuf.Timestamp end = 2;
-}
-```
-
-## Compatibility Rules
-
-- **Compatible:** add fields with new numbers; add enum values; add RPCs and services; add new messages.
-- **Breaking:** remove or renumber fields; change a field's type to an incompatible one; change field presence semantics; reuse numbers or names; rename a package, service, or RPC; change an RPC's streaming shape.
-- When removing a field, `reserved` its number and name.
-- Changing between wire-compatible scalar types is possible only within documented compatible groups; treat it as breaking unless the Protobuf documentation lists it as compatible.
-- Breaking changes require a new package version.
-
-## Anti-Patterns
-
-- Reusing field numbers.
-- Enum without a zero `_UNSPECIFIED` value.
-- Sharing one message across unrelated RPCs.
-- `Any` or `Struct` for data with a known shape.
-- Constraints undocumented because the format cannot express them.
-- Unversioned packages.
-
-## Checklist
-
-- [ ] `edition` (or `syntax`) declared; package versioned.
-- [ ] Naming follows the table; enum zero values named `_UNSPECIFIED`.
-- [ ] Field numbers never reused; removed ones reserved.
-- [ ] Presence semantics chosen per field.
-- [ ] Edition-specific features and ProtoJSON enum strings are supported by the complete compiler/runtime/toolchain; JSON representation changes are reviewed for compatibility.
-- [ ] Constraints expressed by annotations or comments.
-- [ ] RPC comments list errors, idempotency, and deadlines.
-- [ ] Public services, RPCs, messages, and fields have useful element-level comments where needed; transport and runtime policies are documented and enforced separately.
-- [ ] Under Edition 2026 `STRICT`, only reusable cross-file message/enum entry points are exported; service-local request/response and helper types remain local unless cross-file reuse is required.
+1. Compile the actual entry points and imports with the supported compiler. Inspect generated clients or descriptors for changed names, visibility, services, streaming directions and effective features.
+2. Compare [binary compatibility](https://protobuf.dev/programming-guides/editions/#updating) separately from [ProtoJSON](https://protobuf.dev/programming-guides/json/), generated client source and business behavior. A field rename can preserve the tag while breaking JSON and generated accessors. A wider numeric type can lose data in old readers and changing an RPC name or streaming shape can break callers even if the messages still parse.
+3. Check unknown fields and enum values, presence, defaults and new `oneof` alternatives in both directions. An older reader may treat an unknown alternative as unset. Check enum aliases, custom JSON names and the string encoding of 64-bit integers. Test read-modify-write paths for loss of unknown fields, especially across JSON intermediaries.
+4. Check [rollout order](../concerns/versioning-compatibility.md#readers-and-writers), including delayed consumers. Run configured compatibility checks such as `buf breaking` against the supported revision and state which kinds of compatibility they cover.

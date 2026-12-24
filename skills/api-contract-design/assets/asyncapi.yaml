@@ -1,75 +1,27 @@
-# AsyncAPI contract template (WebSocket and messaging). Baseline: AsyncAPI 3.1.0; fallback 3.0.0.
-#
-# HOW TO FILL
-#   1. Write a concise application overview in info.description only when it adds
-#      consumer-facing context; describe delivery and interaction semantics on the
-#      relevant channel, operation, or message.
-#   2. Replace every placeholder (names, hosts, addresses, scopes) with project values;
-#      example.com hosts are illustrative only.
-#   3. Keep every field marked (R); delete every optional section the API does not use.
-#   4. Define each message and schema once under components and reference it with $ref
-#      from channels and operations.
-#   5. Describe one application's perspective: `send` means it sends; `receive` means it receives.
-#   6. For broker channels, state delivery guarantee, ordering scope, retention, and
-#      dead-letter policy; for live sessions, state ordering, replay, and reconnect behavior.
-#   7. Give every message a stable name and at least one example; define a payload schema and
-#      effective content type when it carries a payload. Add headers and correlation data when used.
-#   8. Pin bindingVersion in every binding; confirm binding field lists in the AsyncAPI bindings repository.
-#   9. Delete this guide and all (R)/(O) comments before delivery.
-#
-# Legend: (R) required by the specification; (O) optional.
-asyncapi: 3.1.0 # (R)
-id: urn:example:orders:events # (O) application identifier (URI recommended)
-info: # (R)
-  title: Orders Events # (R)
-  version: 1.0.0 # (R) contract version (semantic versioning), not the AsyncAPI version
-  description: | # (O) concise consumer-facing application overview; omit when summary is sufficient
-    Application contract for order lifecycle messages and real-time order updates.
-    Delivery, ordering, replay, and reconnect behavior are defined on the relevant channels and operations.
-  termsOfService: https://example.com/terms # (O)
-  contact: {
-      name: API Support,
-      url: "https://example.com/support",
-      email: "api-support@example.com",
-    } # (O)
-  license: {
-      name: Apache 2.0,
-      url: "https://www.apache.org/licenses/LICENSE-2.0.html",
-    } # (O)
-  tags: # (O)
-    - { name: orders, description: Order domain events }
-  externalDocs: {
-      description: Full documentation,
-      url: "https://example.com/docs",
-    } # (O)
-defaultContentType: application/json # (O)
+# AsyncAPI 3.1.0 from the orders service perspective. Keep each selected operation's
+# channels, servers, bindings and referenced components. Start with publishOrderPlaced
+# for a broker event, receiveSubscribe and sendLiveOrderUpdates for WebSocket, or
+# requestQuote with both channels for request-reply.
 
-servers: # (O)
+asyncapi: 3.1.0
+id: urn:example:orders:events
+info:
+  title: Orders Events
+  version: 1.0.0
+  description: |
+    Application contract for order lifecycle messages and real-time order updates.
+    The orders service also requests quotes and accepts correlated replies.
+defaultContentType: application/json
+
+servers:
   broker:
-    host: broker.example.com:9092 # (R) host and optional port
-    protocol: kafka # (R)
-    protocolVersion: "4.4.0" # (O) illustrative Kafka version; replace with the deployed broker/protocol version
-    pathname: / # (O)
-    title: Event broker # (O)
-    summary: Production broker # (O)
-    description: Kafka-compatible broker. # (O)
-    variables: # (O)
-      env:
-        {
-          description: Environment,
-          default: prod,
-          enum: [prod, staging],
-          examples: [prod],
-        }
-    security: # (O) AsyncAPI uses Security Scheme Objects or Reference Objects here.
+    host: broker.example.com:9093
+    description: Kafka over TLS with SASL/SCRAM-SHA-256 authentication.
+    protocol: kafka-secure
+    security:
       - $ref: "#/components/securitySchemes/brokerScram"
-    tags: [{ name: internal }] # (O)
-    externalDocs: { url: "https://example.com/docs/broker" } # (O)
-    bindings: # (O) Kafka server binding
-      kafka:
-        schemaRegistryUrl: https://registry.example.com
-        schemaRegistryVendor: confluent
-        bindingVersion: 0.5.0
+    tags: [{ name: internal }]
+    externalDocs: { url: "https://example.com/docs/broker" }
   realtime:
     host: realtime.example.com
     protocol: wss
@@ -77,20 +29,20 @@ servers: # (O)
     security:
       - $ref: "#/components/securitySchemes/bearer"
 
-channels: # (O)
-  orderPlaced: # key used for references
-    address: orders.order.placed # (O) topic, queue, or path; null when dynamic
-    title: Order placed # (O)
-    summary: Order placed events # (O)
-    description: | # (O)
-      Delivery: at-least-once. Ordering: per order identifier (message key). Retention: 7 days. Dead-letter after 5 failed attempts.
-    servers: # (O) restrict to listed servers
+channels:
+  orderPlaced:
+    address: orders.order.placed
+    description: |
+      Delivery is at least once. The Kafka key is the order ID. Within each partition, read in offset order.
+      The topic is configured for seven days of time-based retention. Consumers that
+      process records concurrently must preserve offset order where effects depend on it.
+    servers:
       - $ref: "#/servers/broker"
-    messages: # (O)
+    messages:
       orderPlaced: { $ref: "#/components/messages/OrderPlaced" }
-    tags: [{ name: orders }] # (O)
-    externalDocs: { url: "https://example.com/docs/orders-events" } # (O)
-    bindings: # (O) Kafka channel binding
+    tags: [{ name: orders }]
+    externalDocs: { url: "https://example.com/docs/orders-events" }
+    bindings:
       kafka:
         topic: orders.order.placed
         partitions: 12
@@ -101,7 +53,14 @@ channels: # (O)
         bindingVersion: 0.5.0
   liveOrders:
     address: /orders/{orderId}
-    description: WebSocket session channel. Messages are ordered per connection; reconnect uses an application resume token and replays at most the prior 24 hours.
+    description: |
+      Connect to wss://realtime.example.com/v1/stream/orders/{orderId}. Send a bearer token in
+      the opening handshake using a client that supports authorization headers.
+      Missing or invalid credentials receive HTTP 401 before upgrade.
+      Send one Subscribe message after connecting. Once the order is authorized, the server sends a
+      snapshot followed by updates in connection order. Each update carries the full current order.
+      The server closes with 1008 if access is denied or revoked and 4001 if its send buffer fills.
+      Renew access before reconnecting after 1008. Back off after 4001 and resubscribe for a fresh snapshot.
     parameters:
       orderId: { description: Order identifier., examples: [ord_01HZX] }
     servers:
@@ -109,53 +68,51 @@ channels: # (O)
     messages:
       subscribe: { $ref: "#/components/messages/Subscribe" }
       orderUpdate: { $ref: "#/components/messages/OrderUpdate" }
-    bindings: # (O) WebSockets channel binding; confirm fields in the bindings repository
+    bindings:
       ws:
         method: GET
         bindingVersion: 0.1.0
   orderQuoteRequests:
     address: orders.quote.requests
-    description: Request messages are delivered at least once; deduplicate by correlationId. Requests expire after 60 seconds; there is no global ordering guarantee.
+    description: |
+      Kafka write access to this topic is restricted to the orders service. The service
+      uses the same headers and payload on retry. The responder drops requests past expiresAt
+      and deduplicates by correlationId within the orders service until that deadline.
+      The responder checks replyTo against that service's allowed destinations, echoes
+      correlationId in the reply and replays a completed reply on duplicate delivery.
     servers:
       - $ref: "#/servers/broker"
     messages:
       quoteRequest: { $ref: "#/components/messages/QuoteRequest" }
   orderQuoteReplies:
-    address: null # dynamic reply address resolved at runtime
-    description: One reply per request correlationId; reply destinations expire with the 60-second request lifetime.
+    address: null
+    description: |
+      The orders service sets expiresAt to 60 seconds after the first send
+      and accepts the first matching reply until then.
+      Timeout ends the request. Discard late, duplicate and unmatched replies.
     servers:
       - $ref: "#/servers/broker"
     messages:
       quoteReply: { $ref: "#/components/messages/QuoteReply" }
 
-operations: # (O)
+operations:
   publishOrderPlaced:
-    action: send # (R) send | receive, from the perspective of the described application
-    channel: { $ref: "#/channels/orderPlaced" } # (R)
-    title: Publish order placed # (O)
-    summary: Emit an event when an order is placed. # (O)
-    description: Published after the order transaction commits (transactional outbox). # (O)
-    externalDocs: { url: "https://example.com/docs/orders-events" } # (O)
-    bindings: # (O) Kafka operation binding
+    action: send
+    channel: { $ref: "#/channels/orderPlaced" }
+    title: Publish order placed
+    summary: Emit an event when an order is placed.
+    description: Published after order creation commits. Consumers deduplicate by the pair of ce_source and ce_id.
+    externalDocs: { url: "https://example.com/docs/orders-events" }
+    bindings:
       kafka:
         clientId: { type: string, enum: [orders-service] }
         bindingVersion: 0.5.0
-    traits: # (O) a trait property must not override the target's property
+    traits:
       - $ref: "#/components/operationTraits/orderEvent"
-    messages: # (O) subset of the channel's messages
-      - $ref: "#/channels/orderPlaced/messages/orderPlaced"
-  consumeOrderPlaced:
-    action: receive
-    channel: { $ref: "#/channels/orderPlaced" }
-    summary: Receive order placed events (shipping service).
     messages:
       - $ref: "#/channels/orderPlaced/messages/orderPlaced"
-    bindings:
-      kafka:
-        groupId: { type: string, enum: [shipping-service] }
-        bindingVersion: 0.5.0
   sendLiveOrderUpdates:
-    action: send # the server sends updates to the client
+    action: send
     channel: { $ref: "#/channels/liveOrders" }
     messages:
       - $ref: "#/channels/liveOrders/messages/orderUpdate"
@@ -169,15 +126,15 @@ operations: # (O)
     channel: { $ref: "#/channels/orderQuoteRequests" }
     messages:
       - $ref: "#/channels/orderQuoteRequests/messages/quoteRequest"
-    reply: # (O) request-reply
+    reply:
       address:
-        location: $message.header#/replyTo # (R) runtime expression
+        location: $message.header#/replyTo
         description: Reply destination taken from the request header.
       channel: { $ref: "#/channels/orderQuoteReplies" }
       messages:
         - $ref: "#/channels/orderQuoteReplies/messages/quoteReply"
 
-components: # (O)
+components:
   schemas:
     Order:
       type: object
@@ -189,153 +146,146 @@ components: # (O)
       required: [id, status, total, createdAt]
     Money:
       type: object
-      description: Amount in minor currency units with an ISO 4217 currency code; for EUR, 1250 means EUR 12.50.
+      description: Amount in minor currency units with an ISO 4217 currency code. For EUR, 1250 means EUR 12.50.
       properties:
         amount:
-          {
-            type: integer,
-            minimum: 0,
-            maximum: 999999999999,
-            description: Non-negative integer minor units.,
-          }
+          type: integer
+          minimum: 0
+          maximum: 999999999999
+          description: Non-negative integer minor units.
         currency: { type: string, pattern: "^[A-Z]{3}$" }
       required: [amount, currency]
       additionalProperties: false
-    Envelope: # CloudEvents attributes carried as message headers
+    Envelope:
       type: object
+      description: CloudEvents Kafka binary-mode headers. Header names and values are UTF-8 strings.
       properties:
-        ce_id: { type: string, maxLength: 128 }
+        ce_id: { type: string, minLength: 1, maxLength: 128 }
         ce_source: { type: string, format: uri-reference, maxLength: 2048 }
         ce_specversion: { type: string, const: "1.0" }
-        ce_type: { type: string, maxLength: 256 }
+        ce_type: { type: string, const: com.example.order.placed.v1 }
         ce_time: { type: string, format: date-time }
-        traceparent: { type: string, maxLength: 64 }
-        correlationId: { type: string, maxLength: 128 }
-        replyTo: { type: string, maxLength: 256 }
-      required: [ce_id, ce_source, ce_specversion, ce_type]
+        ce_traceparent: { type: string, maxLength: 64 }
+        content-type: { type: string, const: application/json }
+      required: [ce_id, ce_source, ce_specversion, ce_type, content-type]
     RequestHeaders:
       type: object
       properties:
-        correlationId: { type: string, maxLength: 128 }
-        replyTo: { type: string, maxLength: 256 }
+        correlationId: { type: string, minLength: 1, maxLength: 128 }
+        replyTo:
+          type: string
+          pattern: '^orders\.quote\.replies\.[a-zA-Z0-9_-]+$'
+          maxLength: 249
+        expiresAt: { type: string, format: date-time }
         traceparent: { type: string, maxLength: 64 }
-      required: [correlationId, replyTo]
+      required: [correlationId, replyTo, expiresAt]
     ReplyHeaders:
       type: object
       properties:
-        correlationId: { type: string, maxLength: 128 }
+        correlationId: { type: string, minLength: 1, maxLength: 128 }
         traceparent: { type: string, maxLength: 64 }
       required: [correlationId]
-  servers: # (O) reusable servers
-    sandbox: { host: sandbox.example.com, protocol: wss }
-  serverVariables: # (O)
-    env: { default: prod, enum: [prod, staging] }
-  channels: # (O) reusable channels
-    deadLetter:
-      address: orders.dead-letter
-      description: Messages that failed processing after 5 attempts.
-      messages:
-        failed: { $ref: "#/components/messages/OrderPlaced" }
-  operations: # (O) reusable operations
-    consumeDeadLetter:
-      action: receive
-      channel: { $ref: "#/components/channels/deadLetter" }
-      messages:
-        - $ref: "#/components/channels/deadLetter/messages/failed"
   messages:
     OrderPlaced:
-      name: OrderPlaced # (O)
-      title: Order placed # (O)
-      summary: An order was placed. # (O)
-      description: Fact event; consumers fetch current state when needed. # (O)
+      name: OrderPlaced
+      title: Order placed
+      summary: An order was placed.
+      description: Order state at creation. Later changes require a fresh read.
       externalDocs: { url: "https://example.com/docs/orders-events" }
-      headers: { $ref: "#/components/schemas/Envelope" } # (O)
-      payload: { $ref: "#/components/schemas/Order" } # (O)
-      correlationId: { $ref: "#/components/correlationIds/default" } # (O)
-      bindings: # (O) Kafka message binding
+      headers: { $ref: "#/components/schemas/Envelope" }
+      payload: { $ref: "#/components/schemas/Order" }
+      bindings:
         kafka:
           key:
-            {
-              type: string,
-              description: Order identifier used as ordering key.,
-            }
+            type: string
+            description: Order identifier used as ordering key.
           bindingVersion: 0.5.0
-      examples: # (O)
+      examples:
         - name: pending
           summary: Newly placed order
           headers:
-            {
-              ce_id: evt_01,
-              ce_source: /orders-service,
-              ce_specversion: "1.0",
-              ce_type: com.example.order.placed.v1,
-            }
+            ce_id: evt_01
+            ce_source: urn:example:orders-service
+            ce_specversion: "1.0"
+            ce_type: com.example.order.placed.v1
+            ce_time: "2026-03-01T09:30:00Z"
+            content-type: application/json
           payload:
-            {
-              id: ord_01HZX,
-              status: PENDING,
-              total: { amount: 1250, currency: EUR },
-              createdAt: "2026-03-01T09:30:00Z",
-            }
-      traits: # (O)
+            id: ord_01HZX
+            status: PENDING
+            total:
+              amount: 1250
+              currency: EUR
+            createdAt: "2026-03-01T09:30:00Z"
+      traits:
         - $ref: "#/components/messageTraits/orderEvent"
     Subscribe:
       name: Subscribe
+      description: The requested orderId must match the authorized channel parameter.
       contentType: application/json
       payload:
         type: object
         properties:
-          type: { const: subscribe }
+          type: { type: string, const: subscribe }
           orderId: { type: string, maxLength: 64 }
         required: [type, orderId]
+        additionalProperties: false
       examples:
         - name: subscribeOrder
           summary: Subscribe to one order
           payload: { type: subscribe, orderId: ord_01HZX }
     OrderUpdate:
       name: OrderUpdate
+      description: Full order snapshot. The first message establishes state and each subsequent message replaces it.
       contentType: application/json
-      payload: # Multi Format Schema Object (other schema formats)
-        schemaFormat: application/vnd.aai.asyncapi+json;version=3.1.0
-        schema: { $ref: "#/components/schemas/Order" }
+      payload: { $ref: "#/components/schemas/Order" }
       examples:
         - name: changedOrder
           payload:
-            {
-              id: ord_01HZX,
-              status: PAID,
-              total: { amount: 1250, currency: EUR },
-              createdAt: "2026-03-01T09:30:00Z",
-            }
-    AvroOrderPlaced: # Multi Format Schema Object with a non-AsyncAPI schema format
+            id: ord_01HZX
+            status: PAID
+            total:
+              amount: 1250
+              currency: EUR
+            createdAt: "2026-03-01T09:30:00Z"
+    # Use this standalone payload example to define a separate Avro message.
+    # Define its channel and any envelope, message key and schema registry bindings for the integration.
+    AvroOrderPlaced:
       name: AvroOrderPlaced
-      contentType: application/vnd.apache.avro+json
+      description: An Avro record serialized using Avro JSON encoding.
+      contentType: application/json
       payload:
-        schemaFormat: application/vnd.apache.avro;version=1.9.0
+        schemaFormat: application/vnd.apache.avro+yaml;version=1.9.0
         schema:
           type: record
           name: OrderPlaced
           namespace: com.example.orders
           fields:
             - { name: id, type: string }
-            - { name: total, type: long }
+            - {
+                name: totalMinorUnits,
+                type: long,
+                doc: Amount in minor units of the specified currency.,
+              }
+            - { name: currency, type: string, doc: Three-letter ISO 4217 code. }
       examples:
         - name: avroOrderPlaced
-          payload: { id: ord_01HZX, total: 1250 }
+          payload: { id: ord_01HZX, totalMinorUnits: 1250, currency: EUR }
     QuoteRequest:
       name: QuoteRequest
       headers: { $ref: "#/components/schemas/RequestHeaders" }
       correlationId: { $ref: "#/components/correlationIds/default" }
       payload:
-        {
-          type: object,
-          properties: { orderId: { type: string } },
-          required: [orderId],
-        }
+        type: object
+        properties:
+          orderId: { type: string, maxLength: 64 }
+        required: [orderId]
       examples:
         - name: quoteForOrder
           headers:
-            { correlationId: corr_01, replyTo: orders.quote.replies.client_01 }
+            correlationId: corr_01
+            replyTo: orders.quote.replies.client_01
+            expiresAt: "2026-03-01T09:31:00Z"
           payload: { orderId: ord_01HZX }
     QuoteReply:
       name: QuoteReply
@@ -346,82 +296,18 @@ components: # (O)
         - name: quoteReply
           headers: { correlationId: corr_01 }
           payload: { amount: 1250, currency: EUR }
-  securitySchemes: # every security scheme type
-    userPassword: { type: userPassword, description: Username and password. }
-    apiKey: {
-        type: apiKey,
-        in: user,
-        description: API key sent as the user name.,
-      } # in: user | password
-    x509: { type: X509, description: Client certificate. }
-    symmetricEncryption:
-      {
-        type: symmetricEncryption,
-        description: Shared-secret payload encryption.,
-      }
-    asymmetricEncryption:
-      {
-        type: asymmetricEncryption,
-        description: Public-key payload encryption.,
-      }
-    httpApiKey: { type: httpApiKey, name: X-API-Key, in: header } # in: query | header | cookie
+  securitySchemes:
     bearer:
-      {
-        type: http,
-        scheme: bearer,
-        bearerFormat: JWT,
-        description: Access token validated by the gateway.,
-      }
-    oauth:
-      type: oauth2
-      flows:
-        clientCredentials:
-          tokenUrl: https://auth.example.com/token
-          availableScopes: { "orders:read": Read order events }
-      scopes: ["orders:read"]
-    oidc:
-      {
-        type: openIdConnect,
-        openIdConnectUrl: "https://auth.example.com/.well-known/openid-configuration",
-        scopes: ["openid"],
-      }
-    plain: { type: plain, description: SASL PLAIN. }
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token validated by the gateway.
     brokerScram: { type: scramSha256, description: SASL/SCRAM-SHA-256. }
-    scramSha512: { type: scramSha512, description: SASL/SCRAM-SHA-512. }
-    gssapi: { type: gssapi, description: SASL GSSAPI (Kerberos). }
-  parameters: # (O) reusable channel parameters
-    orderId: { description: Order identifier. }
   correlationIds:
     default:
       description: Correlation identifier carried in the message headers.
       location: $message.header#/correlationId
-  replies: # (O)
-    quoteReply:
-      address: { location: $message.header#/replyTo }
-      channel: { $ref: "#/channels/orderQuoteReplies" }
-      messages:
-        - $ref: "#/channels/orderQuoteReplies/messages/quoteReply"
-  replyAddresses: # (O)
-    replyTo:
-      {
-        location: $message.header#/replyTo,
-        description: Destination for the reply.,
-      }
-  externalDocs: # (O)
-    orders: { url: "https://example.com/docs/orders-events" }
-  tags: # (O)
-    internal: { name: internal, description: Internal use only. }
   operationTraits:
     orderEvent: { tags: [{ name: orders }] }
   messageTraits:
     orderEvent: { tags: [{ name: orders }] }
-  serverBindings: # (O)
-    kafkaDefault: { kafka: { bindingVersion: 0.5.0 } }
-  channelBindings: # (O)
-    kafkaDefault:
-      { kafka: { partitions: 12, replicas: 3, bindingVersion: 0.5.0 } }
-  operationBindings: # (O)
-    kafkaDefault:
-      { kafka: { clientId: { type: string }, bindingVersion: 0.5.0 } }
-  messageBindings: # (O)
-    kafkaDefault: { kafka: { key: { type: string }, bindingVersion: 0.5.0 } }

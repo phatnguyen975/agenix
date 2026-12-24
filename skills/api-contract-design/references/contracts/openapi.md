@@ -1,202 +1,41 @@
-# OpenAPI Contract
+# OpenAPI
 
-## Scope
+## Document and References
 
-- Authoring rules for OpenAPI documents describing REST, SSE, and webhooks.
-- Reference examples target [3.2.1](https://spec.openapis.org/oas/v3.2.1.html); use the project's supported edition, including [3.1.2](https://spec.openapis.org/oas/v3.1.2.html) when appropriate. Fields marked (3.2) exist only in 3.2.x documents.
-- Field types and constraints inside schemas follow the schema-modeling rules.
+Follow the project's declared OpenAPI version, reference layout and toolchain. For a new contract targeting 3.2.1, select parts of the [bundled template](../../assets/openapi.yaml) by operation ID or component name. Check the features used against the [OpenAPI 3.2.1 specification](https://spec.openapis.org/oas/v3.2.1.html) or the project's selected version.
 
-## Version Rules
+- Set `openapi` to the specification version and `info.version` to the document version, alongside `info.title`. In 3.2.1, include at least one of `paths`, `webhooks` or `components`. Explain the API in `info` and place specific guarantees on the operation or schema.
+- Keep short `description` values as plain text. Use CommonMark in supported description fields when lists, inline code or links improve readability. In YAML, use a literal block (`|`) for multiline Markdown and preview it in the target documentation tool. OpenAPI 3.2.1 specifies CommonMark 0.27 as the baseline for tools that render rich text. [Rich Text Formatting](https://spec.openapis.org/oas/v3.2.1.html#rich-text-formatting)
+- Define server URLs and variable defaults, and check overrides at path and operation level. Resolve external references from their document base and identify a target document by its `$self` URI when present. For a [Schema Object](schema-modeling.md#dialect-and-references), account for any base URI set by `$id`.
+- Reuse components where the object permits references. A Reference Object accepts only its defined fields. A Path Item Object with `$ref` leaves the result undefined if a field appears locally and in the referenced object. Verify the assembled description from its entry point, including callback expressions, security names, discriminator mappings and operation links.
 
-- `openapi: 3.2.1` for examples in this skill. Keep the project's supported version for existing documents and verify toolchain support before choosing a version for new documents.
-- Patch versions fix errors and clarify text; tooling treats all 3.2.x documents as the same feature set.
-- Upgrading 3.1 to 3.2 is a version change plus optional adoption of new fields; the Schema Object stays a superset of JSON Schema 2020-12.
-- `info.version` is the API contract version, not the OpenAPI version.
-- Under 3.1, `query`, `additionalOperations`, `in: querystring`, `itemSchema`, `$self`, and the device authorization flow are unavailable; use the alternatives noted below.
+## Operations and Parameters
 
-## Document Structure
+- Match the HTTP method and path. For 3.2 features such as `query` for QUERY and `additionalOperations` for extension methods, verify client and gateway support. Give operations stable, unique `operationId` values and describe preconditions and effects.
+- Declare each path variable with the exact name and `required: true`. Check effective parameters by name and location after applying path-level inheritance and operation overrides. For HTTP headers, account for case-insensitive names.
+- Use exactly one of `schema` or single-entry `content` per parameter. For schema-based arrays and objects, check `style` and `explode` against an encoded request, such as `?status=PAID&status=SHIPPED` for exploded form style. In 3.2, use a single `in: querystring` parameter with `content` to describe the whole query string. Keep individual query parameters out of both the operation and its path item. [Parameter Locations](https://spec.openapis.org/oas/v3.2.1.html#parameter-locations)
+- Describe `Accept` and `Content-Type` through media types and `Authorization` through security schemes. Document [negotiation behavior](../concerns/content-negotiation-and-file-transfer.md#http-negotiation) where applicable. Specify body presence with `requestBody.required` independently from required properties.
 
-| Field               | Required                                 | Use                                                                                                                    |
-| ------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `openapi`           | Yes                                      | Specification version                                                                                                  |
-| `$self` (3.2)       | No                                       | Base URI of the document for relative references                                                                       |
-| `info`              | Yes                                      | `title`, `version` required; optional `summary`, consumer-facing `description`, `termsOfService`, `contact`, `license` |
-| `jsonSchemaDialect` | No                                       | Default `$schema` for Schema Objects; omit to use the OAS dialect                                                      |
-| `servers`           | No                                       | Base URLs, with `variables`; (3.2) `name`                                                                              |
-| `paths`             | One of `paths`, `components`, `webhooks` | Path items                                                                                                             |
-| `webhooks`          | No                                       | Provider-initiated requests                                                                                            |
-| `components`        | No                                       | Reusable objects                                                                                                       |
-| `security`          | No                                       | Default security requirements                                                                                          |
-| `tags`              | No                                       | Tag metadata and grouping                                                                                              |
-| `externalDocs`      | No                                       | Link to further documentation                                                                                          |
+## Bodies and Responses
 
-## Operations
+- Define supported media types under `content` with [schemas](schema-modeling.md) and representative examples. For example, `updateOrder` accepts a merge patch whose allowed fields differ from the returned order.
+- Select the actual media type for raw bytes. For multipart, define part names or positions, media types, sizes and required parts. See `putOrderAttachment` for named parts in the template.
+- Use `encoding` for named parts. For positional multipart in 3.2, use `prefixEncoding` for initial parts, `itemEncoding` for repeated parts or both. Choose named or positional encoding at each level and verify tool support for nested parts. See `MultipartOrderedParts`, `MultipartStreamingImages` and `MultipartNested` in the template.
+- Document successful outcomes and known [failures](../concerns/errors.md#http-failures) with descriptions. Quote status keys in YAML. Specific codes override ranges such as `2XX`, and `default` covers otherwise unspecified responses. Omit content where HTTP forbids it.
+- Declare headers clients depend on, such as `Location`, `ETag` and `Retry-After`. Check that links point to real operations with compatible parameters and request bodies.
+- Use `example` or named `examples` where the object permits them. In 3.2, `dataValue` represents a logical value and `serializedValue` represents its wire encoding. Verify serialization separately from value validation, including record boundaries and terminators for sequential media.
 
-- Path item methods: `get`, `put`, `post`, `delete`, `options`, `head`, `patch`, `trace`; (3.2) `query`; (3.2) `additionalOperations` for other HTTP methods.
-- Operation fields: `tags`, `summary`, `description`, `externalDocs`, `operationId`, `parameters`, `requestBody`, `responses`, `callbacks`, `deprecated`, `security`, `servers`.
-- `operationId`: unique across the document, stable, `camelCase`; code generators use it, so renaming is breaking for generated clients.
-- `summary` is one line; `description` states behavior, preconditions, side effects, and idempotency.
-- Mark deprecated operations with `deprecated: true` and name the replacement in the description.
-- Under 3.1, a body-bearing read may use `post` as an interoperability convention when `query` (3.2) or HTTP QUERY (RFC 10008) is unavailable. State that the application handler is read-only, but never label POST as an HTTP safe or idempotent method; do not promise generic safe-method caching, prefetching, or intermediary retries.
+## Security Requirements
 
-| Good `operationId`                                     | Bad                            |
-| ------------------------------------------------------ | ------------------------------ |
-| `listOrders`, `getOrder`, `createOrder`, `cancelOrder` | `orders_get`, `Order1`, `doIt` |
+Declare mechanisms in `components.securitySchemes` and apply them with `security`. Check the effective policy from the perspective of the receiver of each request. An operation can override a root default with its own array.
 
-## Parameters
+- Separate array entries express alternatives. Multiple scheme names in one entry require all of them. For example, `[{OAuth2: ["orders:read"], MutualTLS: []}]` requires both schemes, assuming both are declared in `components.securitySchemes`.
+- An empty array removes inherited OpenAPI security requirements. An empty requirement object permits anonymous access as an alternative. For signed webhooks and callbacks, describe signature verification separately when the scheme cannot express it.
+- Verify each OAuth flow, endpoint and scope against the selected [authentication profile](../concerns/authentication-authorization.md#credential-choice). Check credential placement and 401 challenges. A scheme declaration alone cannot enforce permissions.
 
-- Fields: `name`, `in` (`query`, `header`, `path`, `cookie`; (3.2) `querystring`), `description`, `required`, `deprecated`, `allowEmptyValue`, `style`, `explode`, `allowReserved`, `schema` or `content`, `example`/`examples`.
-- Path parameters are always `required: true`.
-- Every Parameter Object defines exactly one of `schema` or `content`. Use `schema` for ordinary scalar/array parameters and state useful types and bounds; use `content` when a parameter is represented by a specific media type. Set defaults and maximums for paging parameters.
-- Reuse shared parameters through `components.parameters`.
-- `in: querystring` (3.2) describes the whole query string as one schema through `content`; do not mix it with `in: query` in one operation.
-- Header parameters named `Content-Type`, `Accept`, and `Authorization` are not declared as parameters; use `requestBody` media types and `security`.
+## Streams and Provider Requests
 
-```yaml
-parameters:
-  - name: limit
-    in: query
-    description: Page size; default 20, maximum 100.
-    schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
-  - name: orderId
-    in: path
-    required: true
-    schema: { type: string, maxLength: 64 }
-```
-
-## Request Bodies and Media Types
-
-- `requestBody`: `description`, `content` (required), `required`.
-- Media type object: `schema`, (3.2) `itemSchema`, `example`/`examples`, `encoding`, (3.2) `prefixEncoding`, `itemEncoding`. `schema` describes the complete payload; `itemSchema` describes each item in a sequential stream.
-- Declare every accepted media type; JSON default `application/json`; PATCH formats `application/merge-patch+json` or `application/json-patch+json`.
-- Binary content: model the payload with JSON Schema content keywords when useful; use `application/octet-stream` or the specific media type for raw bytes. Multipart form uploads use `multipart/form-data` and name-based `encoding`; ordered/streaming parts use `multipart/mixed` with positional `prefixEncoding` or `itemEncoding`.
-- `encoding` (name-based) MUST NOT appear with `prefixEncoding` or `itemEncoding` in the same Media Type Object. `prefixEncoding` and `itemEncoding` MAY appear together: the former describes positional prefix parts and the latter describes remaining repeated array items. Both apply only to multipart; `encoding` applies to multipart and `application/x-www-form-urlencoded`. The same three fields are also available on Encoding Objects for one level of nested multipart encoding; support beyond one nested level is optional.
-- Create, update, and read schemas are separate components when their fields differ.
-
-## Responses
-
-- `responses` is a map of status codes (`200`, `4XX` ranges, `default`); document each defined success response and each known, consumer-relevant error response. Use ranges or `default` intentionally; do not imply that undocumented infrastructure failures are exhaustively enumerated.
-- Response fields: (3.2) `summary`; `description` (required in 3.1, optional in 3.2; always write it); `headers`; `content`; `links`.
-- Declare response headers that clients rely on: `Location`, `ETag`, `Retry-After`, `RateLimit`, `RateLimit-Policy`, `Deprecation`, `Sunset`, `Link`.
-- Error responses reference one shared Problem Details schema with media type `application/problem+json`.
-- `default` covers unexpected errors only; it does not replace explicit statuses.
-
-```yaml
-responses:
-  "404":
-    description: Order not found.
-    content:
-      application/problem+json:
-        schema: { $ref: "#/components/schemas/Problem" }
-        examples:
-          missing:
-            summary: Unknown identifier
-            value:
-              type: https://example.com/problems/not-found
-              title: Order not found
-              status: 404
-              detail: No order with identifier ord_01HZX.
-              instance: /requests/9f2c
-```
-
-## Components
-
-- Maps: `schemas`, `responses`, `parameters`, `examples`, `requestBodies`, `headers`, `securitySchemes`, `links`, `callbacks`, `pathItems`, (3.2) `mediaTypes`.
-- Component names match `^[a-zA-Z0-9._-]+$`; use `PascalCase` for schemas.
-- Define each reusable thing once and reference with `$ref`; never copy definitions between operations.
-- Shared building blocks to define: `Problem`, `Error` extensions, pagination parameters, rate-limit headers, idempotency header, common responses (`Unauthorized`, `Forbidden`, `NotFound`, `TooManyRequests`).
-
-## Security Schemes
-
-| `type`          | Fields                                                                                                                                                             |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `apiKey`        | `name`, `in` (`query`, `header`, `cookie`)                                                                                                                         |
-| `http`          | `scheme` (`basic`, `bearer`, ...), `bearerFormat`                                                                                                                  |
-| `mutualTLS`     | none                                                                                                                                                               |
-| `oauth2`        | `flows`: `implicit`, `password`, `clientCredentials`, `authorizationCode`, (3.2) `deviceAuthorization`; each flow has URLs and `scopes`; (3.2) `oauth2MetadataUrl` |
-| `openIdConnect` | `openIdConnectUrl`                                                                                                                                                 |
-
-- Common field: `description`; (3.2) `deprecated`.
-- Security requirement semantics: array items are alternatives (OR); keys inside one object are combined (AND).
-- Declare default `security` at the root; override per operation; `security: []` marks a deliberately public operation.
-- List scopes per operation.
-- Avoid declaring `implicit` and `password` flows in new contracts (current OAuth security guidance discourages them).
-
-```yaml
-# Alternatives (OR): either credential is accepted.
-security:
-  - OAuth2: [orders:read]
-  - ApiKeyAuth: []
-# Combined (AND): both credentials are required in one requirement object.
-security:
-  - OAuth2: [orders:read]
-    ApiKeyAuth: []
-# Public operation:
-security: []
-```
-
-## Webhooks and Callbacks
-
-- `webhooks`: map of names to path items describing requests the provider sends to consumers (event delivery).
-- `callbacks` on an operation: requests the provider sends to a URL supplied in that operation's request, using runtime expressions such as `{$request.body#/callbackUrl}`.
-- Describe the signature and delivery headers as header parameters on the webhook operation.
-- Subscription management is a normal REST path set in `paths`.
-
-```yaml
-webhooks:
-  orderPaid:
-    post:
-      operationId: orderPaidWebhook
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/OrderEvent" }
-      responses:
-        "2XX": { description: Event acknowledged. }
-```
-
-## Streaming (SSE)
-
-- `text/event-stream` (3.2) response with `itemSchema` describing one event; use `data` with `contentMediaType` and `contentSchema` for JSON payloads.
-- Other sequential types are described with `itemSchema` as well (for example JSON Lines or `multipart/mixed`).
-- Under 3.1, media type `text/event-stream` with a string schema and the event format in the description.
-
-## Tags, Examples, Discriminator
-
-- Tag object: `name`, `description`, `externalDocs`; (3.2) `summary`, `parent`, `kind`.
-- Example object: `summary`, `description`, `value`, `externalValue`; (3.2) `dataValue`, `serializedValue`.
-- Every request and response media type has at least one example that validates against its schema; mutually exclusive variants use `examples`.
-- Discriminator: `propertyName`, `mapping`; (3.2) `defaultMapping`. Use with `oneOf` for polymorphic payloads.
-
-## Authoring Rules
-
-- Do not expose `TRACE` by default; it can reflect sensitive request information. Use it only for a justified requirement with explicit security review and no credential or secret reflection.
-- Use `info.summary` and `info.description` for a concise consumer-facing API overview when useful; omit redundant metadata. Put behavioral details in the relevant operation, parameter, request/response, or schema descriptions.
-- Give each operation a stable unique `operationId` and a useful `summary`; use tags consistently when they improve navigation. Document `responses` for each applicable operation so consumers can identify supported outcomes. This is an authoring rule even where the selected edition makes the field optional. Define effective security at the root and override it only where needed; an operation inherits root security unless it explicitly overrides it.
-- Reuse over repetition: schemas, parameters, responses, and headers live in `components`.
-- Nullable values use type arrays (`type: [string, "null"]`), not `nullable`.
-- Unused components are removed.
-- Server URLs contain no real hosts or credentials; use documented placeholders and `variables`.
-- Order: `info`, `servers`, `security`, `tags`, `paths`, `webhooks`, `components`.
-
-## Anti-Patterns
-
-- Duplicate schema definitions per operation.
-- Missing error responses; only `200`.
-- `additionalProperties: true` on request schemas by accident.
-- Unbounded strings, arrays, and numbers.
-- Inline anonymous schemas that generators name unpredictably.
-- `operationId` omitted or renamed casually.
-- Examples that do not validate.
-- Real tokens or customer data in examples.
-
-## Checklist
-
-- [ ] `openapi` version is baseline or recorded fallback.
-- [ ] API overview is concise and does not duplicate structured contract metadata; operation-level behavior is documented at the relevant operation or component.
-- [ ] Each operation has a stable unique `operationId`, a defined success response, known consumer-relevant error responses, and representative examples. Effective security is explicit through root inheritance or operation-level overrides.
-- [ ] Shared Problem Details schema used by every error response.
-- [ ] Paging, idempotency, rate-limit, and caching headers declared where relevant.
-- [ ] All reusable objects in `components` and referenced.
-- [ ] 3.2-only fields appear only in 3.2.x documents.
+- For sequential media in 3.2, use `itemSchema` for individual records and `schema` when describing the complete content. In the template's `streamOrderEvents` operation, `itemSchema` describes a parsed [SSE event](../protocols/sse.md) with integer `retry` and string `data` when those fields are present. For JSON inside `data`, use `contentMediaType` and `contentSchema` and validate the decoded example. Document the resume header if supported.
+- For independent [webhooks](../protocols/webhooks.md), see `orderStatusChangedWebhook`. Use top-level `webhooks` with a named Path Item for each interaction.
+- For callbacks tied to an operation, see `createOrder` and `OrderShipped`. Verify the runtime expression such as `{$request.body#/callbackUrl}` against the actual exchange and state what happens if an optional URL is absent. Include how the receiver obtains verification credentials and how the sender handles rejection and redelivery.
+- Check request direction, effective security, signature headers, payload, acceptance and retry semantics from the receiver's perspective. Validate the assembled document after extracting shared parts.

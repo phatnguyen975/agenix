@@ -1,4 +1,4 @@
 interface:
   display_name: "API Contract Design"
-  short_description: "Design and review consumer-facing API contracts"
-  default_prompt: "Use $api-contract-design to draft or review the relevant API contract using the project's selected protocol and format."
+  short_description: "Design and review API contracts for compatibility"
+  default_prompt: "Use $api-contract-design to design or review this interface, define consumer-visible behavior and assess changes against any supported contract."

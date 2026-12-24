@@ -1,158 +1,33 @@
-# AsyncAPI Contract
+# AsyncAPI
 
-## Scope
+## Application and Servers
 
-- Authoring rules for AsyncAPI documents describing WebSocket and Messaging APIs.
-- Baseline 3.1.0 (minor release; changing `asyncapi: 3.0.0` to `3.1.0` keeps existing documents valid); fallback 3.0.0.
-- Payload schemas follow the schema-modeling rules for the AsyncAPI Schema Object.
+Describe the contract from one application's perspective. Identify who sends, receives and replies before choosing operations. The guidance below follows the [AsyncAPI 3.1.0 specification](https://www.asyncapi.com/docs/reference/specification/v3.1.0). For an existing contract, verify its declared version and applicable transport bindings.
 
-## Version Rules
+- Declare `asyncapi` for the specification version and `info.version` for the application API version, alongside `info.title`. Use `info.description` for shared context and attach channel and message obligations to the relevant elements.
+- Keep short `description` values as plain text. Use CommonMark in supported description fields when lists, inline code or links improve readability. In YAML, use a literal block (`|`) for multiline Markdown and preview it in the target documentation tool. [Operation Object](https://www.asyncapi.com/docs/reference/specification/v3.1.0#operationObject)
+- Set server `host` and `protocol`, plus `pathname`, variables, protocol version and security when applicable. Verify the resulting connection target and environment. Define an effective message content type through `defaultContentType` or a message override.
+- When creating from the [AsyncAPI 3.1.0 template](../../assets/asyncapi.yaml), select `liveOrders` and its two operations for a WebSocket session. For a broker event, start with `publishOrderPlaced`. For request-reply, start with `requestQuote`. Keep only the referenced servers, messages, traits, schemas and bindings.
 
-- `asyncapi: 3.1.0` for new documents; keep the project's version otherwise.
-- AsyncAPI 3 separates channels, operations, and messages; channels are reusable across documents.
-- `info.version` is the contract version, not the AsyncAPI version.
-- Version 2.x documents use a different structure (`publish`/`subscribe` on channels); do not mix structures.
+## Channels and Operations
 
-## Document Structure
+1. Give each channel a stable reference key. Put the actual topic, queue or path in `address` and declare template parameters. For a dynamically resolved address, document the resolution mechanism. Restrict the channel to its applicable servers.
+2. List allowed messages under the channel. Reference shared definitions from `components.messages`. Make schemas and discriminators specific enough that a received message matches exactly one permitted message.
+3. Define `action: send` when this application sends and `action: receive` when it receives. Reference a root channel from a root operation. Omitting `messages` selects all channel messages while an empty array selects none. For a subset, point to entries within the selected channel, such as `#/channels/liveOrders/messages/subscribe`.
+4. In `reply`, reference the reply channel and select messages through that channel. If `reply.address` is dynamic, leave the referenced channel's `address` absent or set it to `null`. Check the runtime expression against the request example and confirm that the reply carries the documented correlation value.
+5. Describe [delivery and ordering](../protocols/messaging.md#delivery-and-ordering) or [session behavior](../protocols/websocket.md#messages-and-flow-control) on the channel or operation. Include the relevant timeout, recovery and failure path.
 
-| Field                | Required | Use                                                                                                                                 |
-| -------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `asyncapi`           | Yes      | Specification version                                                                                                               |
-| `id`                 | No       | Application identifier (URI recommended)                                                                                            |
-| `info`               | Yes      | `title`, `version` required; optional consumer-facing `description`, `termsOfService`, `contact`, `license`, `tags`, `externalDocs` |
-| `servers`            | No       | Named connection targets                                                                                                            |
-| `defaultContentType` | No       | Content type used when a message omits `contentType`                                                                                |
-| `channels`           | No       | Named addressable message destinations                                                                                              |
-| `operations`         | No       | Send and receive operations on channels                                                                                             |
-| `components`         | No       | Reusable objects                                                                                                                    |
+## Messages and Encodings
 
-## Servers
+- Use a stable message name. Declare application headers as a key-value map schema and describe protocol headers through the appropriate binding. Check `correlationId.location` against a real header or payload path such as `$message.header#/correlationId`.
+- Use the [native schema dialect](schema-modeling.md#dialect-and-references) when it can express the payload. For another schema language, use a Multi Format Schema Object with a supported `schemaFormat` and `schema`. Specify the message's wire `contentType` separately. Verify actual encoding, framing and reader support.
+- For Avro, see `AvroOrderPlaced` in the template. Check record names, defaults, unions and reader/writer resolution with the project's tooling. Verify the Avro schema dialect separately from the payload encoding and any registry framing.
+- For binary Protobuf, check the declared payload [media type and framing](https://protobuf.dev/reference/protobuf/mime-types/) against actual wire encoding. The [AsyncAPI 3.1 multi-format table](https://www.asyncapi.com/docs/reference/specification/v3.1.0#schema-formats-table) lists Protobuf versions 2 and 3. For Editions, verify a supported schema identifier with the actual parser before inlining the schema as a string.
+- For a Kafka event carrying a Protobuf message, identify its fully qualified type and verify the registry subject or schema reference, framing and key encoding. If the parser lacks support, link the authoritative `.proto` and record the validation gap. Check [field definitions](protobuf.md#fields-and-presence) and imports separately.
+- Validate examples of headers and payloads against the effective message. Apply traits in order and preserve the target's own properties, then validate the merged object. For a message without a payload, specify what signals the action.
 
-- Fields: `host` (required), `protocol` (required), `protocolVersion`, `pathname`, `title`, `summary`, `description`, `variables`, `security`, `tags`, `externalDocs`, `bindings`.
-- `host` carries host and optional port; `pathname` carries the path (in version 3 the version 2 `url` is split).
-- Protocol values name the transport (for example `kafka`, `amqp`, `mqtt`, `ws`, `wss`, `nats`).
-- One server entry per environment or broker.
+## Bindings and Access
 
-## Channels
-
-- Fields:
-  | Field                                                     | Meaning                                                                                                                           |
-  | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-  | `address`                                                 | Optional string or `null`; topic, queue, or path; may contain `{parameters}`. If absent or `null`, the address is unknown/dynamic |
-  | `messages`                                                | Map of messages allowed on the channel                                                                                            |
-  | `servers`                                                 | Restricts the channel to listed servers                                                                                           |
-  | `parameters`                                              | Variables used in `address`                                                                                                       |
-  | `title`, `summary`, `description`, `tags`, `externalDocs` | Documentation                                                                                                                     |
-  | `bindings`                                                | Protocol-specific settings                                                                                                        |
-- A channel describes where messages travel, not who sends them. `address` is optional in AsyncAPI 3.1; include a concrete address when known and use `null` (or omit it) only when it is genuinely unknown or resolved dynamically at runtime.
-- `parameters` declare address variables with `description`, `enum`, `default`, `examples`, `location`.
-- Name channel keys in `camelCase`; the `address` holds the real name.
-
-```yaml
-channels:
-  telemetry:
-    address: fleet/{deviceId}/telemetry
-    parameters:
-      deviceId: { description: Device identifier. }
-    messages:
-      telemetry: { $ref: "#/components/messages/Telemetry" }
-```
-
-## Operations
-
-- Fields: `action` (`send` or `receive`, required), `channel` (reference, required), `title`, `summary`, `description`, `security`, `tags`, `externalDocs`, `bindings`, `traits`, `messages` (subset of the channel's messages), `reply`.
-- `send`: the described application sends messages to the channel. `receive`: the application receives messages from the channel. Perspective is always the described application.
-- `reply` (request-reply): `address` (`location` runtime expression, `description`), `channel`, `messages`; or reference a reusable reply in `components.replies`.
-- Each operation lists the messages it uses explicitly.
-
-```yaml
-operations:
-  publishTelemetry: # the described application produces messages
-    action: send
-    channel: { $ref: "#/channels/telemetry" }
-  onTelemetry: # the described application consumes messages
-    action: receive
-    channel: { $ref: "#/channels/telemetry" }
-  requestQuote: # request-reply
-    action: send
-    channel: { $ref: "#/channels/quoteRequests" }
-    reply:
-      address: { location: $message.header#/replyTo }
-      channel: { $ref: "#/channels/quoteReplies" }
-```
-
-An application normally uses one action per channel; the second operation above shows the consumer's view.
-
-## Messages
-
-- Fields: `headers`, `payload`, `correlationId`, `contentType`, `name`, `title`, `summary`, `description`, `tags`, `externalDocs`, `bindings`, `examples`, `traits`.
-- `payload` and `headers` use the AsyncAPI Schema Object or a Multi Format Schema Object (`schemaFormat` + `schema`) for other formats such as Avro, OpenAPI Schema, or JSON Schema draft-07.
-- `correlationId`: `location` as a runtime expression (for example `$message.header#/correlationId`) and `description`.
-- Examples: `name`, `summary`, `headers`, `payload`; provide at least one representative example per message.
-- One message per message type; shared envelope fields live in a reusable `headers` schema.
-
-```yaml
-components:
-  messages:
-    OrderPlaced:
-      name: OrderPlaced
-      contentType: application/json
-      headers: { $ref: "#/components/schemas/Envelope" }
-      payload: { $ref: "#/components/schemas/Order" }
-      examples:
-        - name: pending
-          payload: { id: ord_01HZX, status: PENDING }
-```
-
-## Components and Traits
-
-- Component maps:
-  - Definitions: `schemas`, `servers`, `channels`, `operations`, `messages`, `securitySchemes`, `serverVariables`, `parameters`, `correlationIds`, `replies`, `replyAddresses`, `externalDocs`, `tags`.
-  - Traits: `operationTraits`, `messageTraits`.
-  - Bindings: `serverBindings`, `channelBindings`, `operationBindings`, `messageBindings`.
-- Component keys match `^[a-zA-Z0-9\.\-_]+$`.
-- Traits add shared fields to operations or messages; a trait property must not override the same property on the target object.
-- Use `$ref` where the AsyncAPI object type supports Reference Objects. AsyncAPI 3 security arrays contain Security Scheme Objects or Reference Objects; this differs from OpenAPI's Security Requirement Object map.
-
-## Security Schemes
-
-- Types: `userPassword`, `apiKey`, `X509`, `symmetricEncryption`, `asymmetricEncryption`, `httpApiKey`, `http`, `oauth2`, `openIdConnect`, `plain`, `scramSha256`, `scramSha512`, `gssapi`.
-- Declare in `components.securitySchemes`; apply through `servers[*].security` and `operations[*].security`.
-- `servers[*].security` and `operations[*].security` are arrays of Security Scheme Objects or Reference Objects. Reference a component with `- $ref: "#/components/securitySchemes/bearer"`; do not use OpenAPI's `{ schemeName: [scopes] }` Security Requirement Object shape here.
-- Entries within one security array are alternatives (OR): satisfying one is sufficient for that array. If both server-level and operation-level security are present, the applicable server requirement and operation requirement must both be satisfied (AND across the two levels). Do not repeat the same scheme at both levels unless the duplication is intentional.
-- For OAuth2, the scheme defines `flows[*].availableScopes` and its `scopes` field. Document consumer-relevant scope requirements in the relevant operation description or linked security documentation when the format cannot express per-operation scope selection.
-
-## Bindings
-
-- Bindings add protocol-specific settings at server, channel, operation, and message level: for example Kafka (topic configuration, key schema, group), AMQP (exchange, queue, delivery mode), MQTT (QoS, retain), WebSockets (method, query, headers), HTTP.
-- Every binding object has `bindingVersion`; pin it.
-- Confirm field lists in the AsyncAPI bindings repository for the chosen protocol and version.
-- Use bindings only for settings that change broker or connection behavior; keep business semantics in descriptions and schemas.
-
-## Authoring Rules
-
-- Use `info.description` for a concise consumer-facing application overview when useful. Put delivery, ordering, retention, security, and reply semantics on the relevant server, operation, channel, or message.
-- Define messages and schemas in `components`; reference them from channels and operations.
-- Every application message has a stable name and representative example. When it carries a payload, define its schema and effective content type (explicit `contentType` or `defaultContentType`). Add header schemas and correlation data only when used.
-- State delivery guarantee, ordering scope, retention, and dead-letter policy in channel descriptions.
-- State idempotency expectations for consumers in operation descriptions.
-- Do not embed credentials or real broker hosts.
-
-## Anti-Patterns
-
-- Describing the same message in several channels instead of referencing one component.
-- `send`/`receive` from the wrong perspective.
-- Payload-bearing messages without a representative example, payload schema, or effective content type.
-- Putting business rules only in bindings.
-- Mixing AsyncAPI 2.x and 3.x structures.
-- Open payload schemas on consumed messages where strictness is required.
-
-## Checklist
-
-- [ ] `asyncapi` version is baseline or recorded fallback.
-- [ ] Application overview is concise; channel and operation semantics are documented at the relevant objects.
-- [ ] Each channel has messages and a delivery description; include `address` when known, or explicitly use `null`/omit it only for a genuinely dynamic or unknown address.
-- [ ] Each operation has `action`, `channel`, and explicit `messages`.
-- [ ] Each message has a stable name and example; payload schema and effective content type are defined when it carries a payload; correlation is defined where replies require it.
-- [ ] Bindings pinned with `bindingVersion`.
-- [ ] Security schemes declared and applied.
+- Use [transport bindings](https://github.com/asyncapi/bindings) at the supported server, channel, operation or message level. Pin each applicable `bindingVersion` independently of the AsyncAPI document version. Check the fields used, such as Kafka key schema, AMQP routing, MQTT QoS or WebSocket handshake parameters.
+- Server and operation `security` arrays contain Security Scheme Objects or references to them. Within each array one alternative must be satisfied. When both levels apply, satisfy both levels. Verify effective scopes, publish and subscribe permissions and any message-level identity.
+- Validate the document, then separately check binding fields, channel references, parameter substitutions, effective security and encoded examples. Verify that the documented application can produce and consume exactly the intended messages.

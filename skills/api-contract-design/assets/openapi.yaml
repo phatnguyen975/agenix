@@ -1,78 +1,54 @@
-# OpenAPI contract template (REST, SSE, webhooks). Baseline: OpenAPI 3.2.1; fallback 3.1.2.
-#
-# HOW TO FILL
-#   Copy only the applicable operations and their referenced components. Each sample uses
-#   synthetic data and policies; verify these against project requirements.
-#   1. Write a concise API overview in info.description only when it adds consumer-facing
-#      context; describe individual behavior at the relevant operation, parameter, or response.
-#   2. Replace every placeholder (names, URLs, hosts, scopes, identifiers) with project values.
-#      example.com hosts are illustrative only; never ship real secrets, hosts, or personal
-#      data in examples.
-#   3. Keep every field marked (R); delete every optional section the API does not use.
-#   4. Define each schema, parameter, header, and response once under components and reference
-#      it with $ref.
-#   5. Give each operation a stable unique operationId, a concise summary, relevant descriptions,
-#      documented success and known error responses, and representative examples. Apply effective
-#      security at the root or operation level; omit redundant overrides.
-#   6. Fields marked (3.2) exist only in 3.2.x documents; delete them when the project uses 3.1.x.
-#   7. Delete this guide, the "SCHEMA KEYWORD CATALOG" component, and all (R)/(O) comments before
-#      delivery.
-#
-# Legend: (R) required by the specification; (O) optional; (3.2) exists only in 3.2.x.
-openapi: 3.2.1 # (R)
-$self: https://api.example.com/contracts/orders/openapi.yaml # (O)(3.2) base URI of this document
-info: # (R)
-  title: Orders API # (R)
-  summary: Create and track orders. # (O)
-  description: | # (O) concise consumer-facing API overview; omit when summary is sufficient
-    API for creating, retrieving, updating, and tracking customer orders.
-    Real-time order updates are described by the event-stream operation.
-  termsOfService: https://example.com/terms # (O)
-  contact: # (O)
-    name: API Support
-    url: "https://example.com/support"
-    email: "api-support@example.com"
-  license: # (O) name required; identifier and url are mutually exclusive
-    name: Apache 2.0
-    identifier: Apache-2.0
-  version: 1.0.0 # (R) contract version (semantic versioning), not the OpenAPI version
-# jsonSchemaDialect: <dialect URI> # (O) omit to use the OAS dialect
-servers: # (O) defaults to "/" when omitted
+# OpenAPI 3.2.1. Copy the operations and their path parameters, effective security,
+# referenced components and link targets. Set $self to the new document's URI.
+# Use streamOrderEvents for SSE, orderStatusChanged for an independent webhook,
+# or createOrder and its OrderShipped callback for request-scoped delivery.
+
+openapi: 3.2.1
+$self: https://api.example.com/contracts/orders/openapi.yaml
+info:
+  title: Orders API
+  summary: Create and track orders.
+  description: Manage customer orders and track status changes through an event stream or signed notifications.
+  version: 1.0.0
+servers:
   - url: "https://{environment}.example.com/v1"
-    name: primary # (O)(3.2)
+    name: primary
     description: Production and sandbox
     variables:
       environment:
-        default: api # (R)
+        default: api
         enum: [api, sandbox]
         description: Target environment
-security: # (O) default requirements; alternatives (OR)
+security:
   - OAuth2: ["orders:read"]
-tags: # (O)
-  - name: Orders # (R)
-    summary: Orders # (O)(3.2)
+tags:
+  - name: Orders
+    summary: Orders
     description: Order lifecycle operations.
-    kind: nav # (O)(3.2) classification of the tag
+    kind: nav
     externalDocs:
       description: Order guide
       url: "https://example.com/docs/orders"
   - name: Order Events
     summary: Order events
-    parent: Orders # (O)(3.2) parent tag name
+    parent: Orders
     kind: nav
-externalDocs: # (O)
+externalDocs:
   description: Full documentation
   url: "https://example.com/docs"
 
-paths: # (R unless components or webhooks present)
+paths:
   /orders:
-    summary: Order collection # (O)
-    description: Create and list orders. # (O)
-    parameters: [] # (O) parameters common to all operations on this path
+    summary: Order collection
+    description: Create and list orders.
     get:
       tags: [Orders]
       summary: List orders
-      description: Returns orders visible to the caller, newest first. Cursor pagination; maximum page size 100.
+      description: |
+        Returns visible orders by descending creation time, then ascending ID. Traversal uses live data.
+        Cursors bind the caller and filters and expire after one hour.
+        Invalid or expired cursors return 400. Restart without a cursor.
+        The response link is usable when the page has an item and the caller has access to getOrder.
       externalDocs:
         url: "https://example.com/docs/orders#list"
       operationId: listOrders
@@ -82,10 +58,8 @@ paths: # (R unless components or webhooks present)
         - $ref: "#/components/parameters/IfNoneMatch"
         - name: status
           in: query
-          description: Filter by status. Repeat the parameter for several values.
+          description: Repeat the parameter to match any supplied status. Omit it to include all statuses.
           required: false
-          deprecated: false
-          allowEmptyValue: false
           style: form
           explode: true
           allowReserved: false
@@ -94,11 +68,12 @@ paths: # (R unless components or webhooks present)
             items: { $ref: "#/components/schemas/OrderStatus" }
             maxItems: 5
           examples:
-            single: { summary: One status, dataValue: [PENDING] } # dataValue is (3.2)
+            single: { summary: One status, dataValue: [PENDING] }
       responses:
         "200":
-          description: A page of orders.
+          description: A page of orders. A null nextCursor marks the last page.
           headers:
+            Cache-Control: { $ref: "#/components/headers/PrivateRevalidation" }
             ETag: { $ref: "#/components/headers/ETag" }
             RateLimit: { $ref: "#/components/headers/RateLimit" }
             RateLimit-Policy: { $ref: "#/components/headers/RateLimitPolicy" }
@@ -121,24 +96,28 @@ paths: # (R unless components or webhooks present)
               parameters:
                 orderId: "$response.body#/items/0/id"
         "304":
-          description: Not modified; no response body.
+          description: The authorized representation is unchanged.
           headers:
+            Cache-Control: { $ref: "#/components/headers/PrivateRevalidation" }
             ETag: { $ref: "#/components/headers/ETag" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         default: { $ref: "#/components/responses/UnexpectedError" }
-      deprecated: false
       security:
         - OAuth2: ["orders:read"]
         - ApiKeyAuth: []
-      servers: # (O) operation-level server override
-        - url: "https://api.example.com/v1"
     post:
       tags: [Orders]
       summary: Create an order
-      description: Creates an order. Safe to retry only with the same Idempotency-Key.
+      description: |
+        Keys are scoped to caller and operation for 24 hours. Retry the same body with the same key.
+        The same key and body replay a completed result or return 409 while processing.
+        Reusing the key with a different body returns 422.
+        Supplying callbackUrl requests a shipment callback to a destination registered for the caller.
+        The sender uses the key provisioned for that destination during onboarding.
+        Omitting callbackUrl disables delivery.
       operationId: createOrder
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -155,6 +134,8 @@ paths: # (R unless components or webhooks present)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Order" }
+              examples:
+                pending: { $ref: "#/components/examples/PendingOrder" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -162,7 +143,7 @@ paths: # (R unless components or webhooks present)
         "422": { $ref: "#/components/responses/UnprocessableContent" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         default: { $ref: "#/components/responses/UnexpectedError" }
-      callbacks: # (O) requests the provider sends to a caller-supplied URL
+      callbacks:
         orderShipped: { $ref: "#/components/callbacks/OrderShipped" }
       security:
         - OAuth2: ["orders:write"]
@@ -173,33 +154,41 @@ paths: # (R unless components or webhooks present)
       tags: [Orders]
       summary: Get an order
       operationId: getOrder
+      description: Returns the current order visible to the caller. Use the response ETag for conditional updates.
       parameters:
         - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
           description: The order.
           headers:
+            Cache-Control: { $ref: "#/components/headers/PrivateRevalidation" }
             ETag: { $ref: "#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Order" }
+              examples:
+                pending: { $ref: "#/components/examples/PendingOrder" }
         "304":
-          description: Not modified; no response body.
+          description: The authorized representation is unchanged.
           headers:
+            Cache-Control: { $ref: "#/components/headers/PrivateRevalidation" }
             ETag: { $ref: "#/components/headers/ETag" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         default: { $ref: "#/components/responses/UnexpectedError" }
     patch:
       tags: [Orders]
       summary: Update an order
-      description: JSON Merge Patch (RFC 7396). A null value removes an optional field.
+      description: >
+        Apply a JSON Merge Patch (RFC 7396). Omitting note leaves it unchanged.
+        Setting it to null removes it from the order.
       operationId: updateOrder
       parameters:
         - name: If-Match
           in: header
           required: true
-          description: ETag of the version being updated.
+          description: Strong entity tag returned by getOrder. Refetch on a 412 before preparing a new patch.
           schema: { type: string, maxLength: 256 }
       requestBody:
         required: true
@@ -210,36 +199,50 @@ paths: # (R unless components or webhooks present)
       responses:
         "200":
           description: The updated order.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Order" }
+              example:
+                id: ord_01HZX
+                status: PENDING
+                note: Gift wrap requested
+                total:
+                  amount: 1250
+                  currency: EUR
+                createdAt: "2026-03-01T09:30:00Z"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "428": { $ref: "#/components/responses/PreconditionRequired" }
         default: { $ref: "#/components/responses/UnexpectedError" }
       security:
         - OAuth2: ["orders:write"]
     delete:
       tags: [Orders]
-      summary: Cancel an order
-      operationId: cancelOrder
+      summary: Delete an order
+      operationId: deleteOrder
       responses:
-        "204": { description: Order cancelled. }
+        "204": { description: Order deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/UnexpectedError" }
       security:
         - OAuth2: ["orders:write"]
   /orders/{orderId}/attachments:
-    parameters: # (O) shared by every operation on this path
+    parameters:
       - $ref: "#/components/parameters/OrderId"
-      - name: X-Request-Source # header parameter
-        in: header
-        schema: { type: string, maxLength: 64 }
-      - name: session_hint # cookie parameter
-        in: cookie
-        schema: { type: string, maxLength: 128 }
     put:
       tags: [Orders]
-      summary: Upload an attachment
+      summary: Create or replace the order's PDF attachment
+      description: >
+        Accept one PDF of up to 10 MiB. An omitted metadata part or label clears
+        the prior label on replacement.
       operationId: putOrderAttachment
       requestBody:
         required: true
@@ -248,35 +251,32 @@ paths: # (R unless components or webhooks present)
             schema:
               type: object
               properties:
-                file: { type: string, contentMediaType: application/pdf }
+                file: {}
                 metadata:
-                  {
-                    type: object,
-                    properties: { label: { type: string, maxLength: 100 } },
-                  }
+                  type: object
+                  properties:
+                    label:
+                      type: string
+                      maxLength: 100
+                  additionalProperties: false
               required: [file]
-            encoding: # (O) per-property encoding
+              additionalProperties: false
+            encoding:
               file:
-                contentType: application/pdf # (O)
-                headers: # (O)
-                  X-Checksum: { schema: { type: string, maxLength: 128 } }
+                contentType: application/pdf
               metadata:
                 contentType: application/json
-                style: form # (O)
-                explode: true # (O)
-                allowReserved: false # (O)
       responses:
-        "204": { description: Attachment stored. }
-        "413": {
-            $ref: "#/components/responses/UnexpectedError",
-            description: Attachment too large.,
-          } # $ref with description override
-        "415":
-          {
-            $ref: "#/components/responses/UnexpectedError",
-            summary: Unsupported type,
-            description: Unsupported attachment type.,
-          }
+        "201": { description: Attachment created at the request URI. }
+        "204": { description: Existing attachment replaced. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413":
+          $ref: "#/components/responses/UnexpectedError"
+          description: PDF exceeds 10 MiB.
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
       security:
         - OAuth2: ["orders:write"]
     head:
@@ -285,7 +285,15 @@ paths: # (R unless components or webhooks present)
       operationId: headOrderAttachment
       responses:
         "200": { description: Exists. }
-        "404": { $ref: "#/components/responses/NotFound" }
+        "401":
+          description: Missing or invalid credentials.
+          headers:
+            WWW-Authenticate:
+              example: Bearer realm="orders"
+              schema:
+                type: string
+        "403": { description: Not permitted. }
+        "404": { description: Attachment missing. }
     options:
       tags: [Orders]
       summary: Supported methods for attachments
@@ -298,11 +306,14 @@ paths: # (R unless components or webhooks present)
           headers:
             Allow: { $ref: "#/components/headers/Allow" }
   /orders/{orderId}/summary:
-    $ref: "#/components/pathItems/OrderSummary" # (O) path item defined once under components
+    $ref: "#/components/pathItems/OrderSummary"
   /orders/search:
-    query: # (O)(3.2) safe, idempotent request with a body (RFC 10008)
+    query:
       tags: [Orders]
       summary: Search orders
+      description: |
+        Search visible orders by relevance, then ascending ID for ties. Cursors bind the caller and search query.
+        They expire after one hour. Invalid or expired cursors return 400. Restart without a cursor.
       operationId: searchOrders
       requestBody:
         required: true
@@ -312,28 +323,39 @@ paths: # (R unless components or webhooks present)
             example: { q: "priority customer", limit: 20 }
       responses:
         "200":
-          description: Matching orders.
+          description: A page of matches. A null nextCursor marks the last page.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/OrderPage" }
+              example: { items: [], nextCursor: null }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
         default: { $ref: "#/components/responses/UnexpectedError" }
-    additionalOperations: # (O)(3.2) methods outside the fixed set
+    # Keep this extension-method example only where clients and gateways support PURGE.
+    additionalOperations:
       PURGE:
         tags: [Orders]
         summary: Purge cached search results
-        description: Illustrative extension method, not a generally standardized HTTP method.
         operationId: purgeOrderSearchCache
         security:
           - OAuth2: ["orders:write"]
         responses:
           "204": { description: Purged. }
+          "401": { $ref: "#/components/responses/Unauthorized" }
+          "403": { $ref: "#/components/responses/Forbidden" }
   /orders/{orderId}/events:
     parameters:
       - $ref: "#/components/parameters/OrderId"
     get:
       tags: [Order Events]
       summary: Stream order events (SSE)
-      description: Server-sent events for one order. Resume with Last-Event-ID; replay window 24 hours; heartbeat comment every 15 seconds.
+      description: |
+        Use a streaming HTTP client that supports bearer authorization. Heartbeats are comments every 15 seconds.
+        Omit Last-Event-ID to follow new changes. Supply it to resume after an event for this order within 24 hours.
+        On 410, refresh order state and reconnect without the expired ID. Changes between the read and
+        reconnect can be missed. Events arrive in order on this stream.
+        The SSE id and event match the JSON id and type. Deduplicate by event ID when resuming.
       operationId: streamOrderEvents
       parameters:
         - name: Last-Event-ID
@@ -343,9 +365,13 @@ paths: # (R unless components or webhooks present)
       responses:
         "200":
           description: Event stream.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: "no-store" }
+              example: no-store
           content:
             text/event-stream:
-              itemSchema: # (3.2) schema of one event
+              itemSchema:
                 type: object
                 properties:
                   event: { type: string, enum: [order.updated, order.shipped] }
@@ -355,16 +381,30 @@ paths: # (R unless components or webhooks present)
                     type: string
                     contentMediaType: application/json
                     contentSchema: { $ref: "#/components/schemas/OrderEvent" }
-                required: [data]
+                required: [id, event, data]
+              examples:
+                update:
+                  serializedValue: |+
+                    id: evt_01
+                    event: order.updated
+                    data: {"id":"evt_01","type":"order.updated","createdAt":"2026-03-01T09:30:00Z","data":{"id":"ord_01HZX","status":"PAID","total":{"amount":1250,"currency":"EUR"},"createdAt":"2026-03-01T09:00:00Z"}}
+
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { description: Resume position expired. }
   /reports:
     get:
       tags: [Orders]
-      summary: Export report parameters as one query string
+      summary: Download a report for a date range
       operationId: getReport
+      description: |
+        Report dates are in UTC. Include from and exclude to. Supply both dates
+        or omit both to report on the most recent complete UTC day. The from date must precede to.
       parameters:
         - name: reportQuery
-          in: querystring # (3.2) whole query string described by content
-          required: true
+          in: querystring
           content:
             application/x-www-form-urlencoded:
               schema:
@@ -372,20 +412,37 @@ paths: # (R unless components or webhooks present)
                 properties:
                   from: { type: string, format: date }
                   to: { type: string, format: date }
+                dependentRequired:
+                  from: [to]
+                  to: [from]
                 additionalProperties: false
+              examples:
+                oneDay:
+                  dataValue: { from: "2026-03-01", to: "2026-03-02" }
+                  serializedValue: "from=2026-03-01&to=2026-03-02"
       responses:
         "200":
-          description: Report.
+          description: CSV report with order ID and status.
           content:
             text/csv:
               schema: { type: string, maxLength: 10485760 }
+              example: "id,status\r\nord_01HZX,PAID\r\n"
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
-webhooks: # (O) provider-initiated requests (3.1+)
+webhooks:
   orderStatusChanged:
     post:
       tags: [Order Events]
       summary: Order status changed
       operationId: orderStatusChangedWebhook
+      description: |
+        The sender delivers a notification when the order changes status.
+        The signing key is provisioned for the subscription during onboarding.
+        Verify the Standard Webhooks signature before accepting. A 2xx confirms durable receipt.
+        Retry timeouts, 429 and 5xx with backoff for up to 24 hours. Honor Retry-After.
+        Stop on other failures and report them to the subscriber. Deduplicate by webhook-id.
       parameters:
         - $ref: "#/components/parameters/WebhookId"
         - $ref: "#/components/parameters/WebhookTimestamp"
@@ -405,10 +462,15 @@ webhooks: # (O) provider-initiated requests (3.1+)
                 total: { amount: 1250, currency: EUR }
                 createdAt: "2026-03-01T09:00:00Z"
       responses:
-        "2XX": { description: Event accepted; any 2xx acknowledges delivery. }
-      security: [] # Receiver authenticates the signed webhook headers, not the API's OAuth scheme.
+        "2XX": { description: Event accepted. Any 2xx acknowledges delivery. }
+        "400": { description: Invalid notification. }
+        "403": { description: Signature or timestamp rejected. }
+        "429": { $ref: "#/components/responses/DeliveryThrottled" }
+        "5XX": { description: Receiver unavailable. }
+      # Clear the inherited Orders API OAuth requirement for the receiver.
+      security: []
 
-components: # (O)
+components:
   schemas:
     OrderStatus:
       type: string
@@ -419,12 +481,12 @@ components: # (O)
       description: Amount in minor units with currency.
       properties:
         amount:
-          {
-            type: integer,
-            description: Non-negative integer minor units from 0 through 999999999999; for EUR 1250 means EUR 12.50.,
-            minimum: 0,
-            maximum: 999999999999,
-          }
+          type: integer
+          description:
+            Non-negative integer minor units from 0 through 999999999999. For EUR 1250 means
+            EUR 12.50.
+          minimum: 0
+          maximum: 999999999999
         currency:
           { type: string, pattern: "^[A-Z]{3}$", description: ISO 4217 code. }
       required: [amount, currency]
@@ -437,34 +499,24 @@ components: # (O)
         status: { $ref: "#/components/schemas/OrderStatus" }
         total: { $ref: "#/components/schemas/Money" }
         note:
-          {
-            type: [string, "null"],
-            maxLength: 500,
-            description: Free text; null when none.,
-          }
+          type: string
+          maxLength: 500
+          description: Free text, present only when stored.
         createdAt: { type: string, format: date-time, readOnly: true }
       required: [id, status, total, createdAt]
-      examples:
-        - {
-            id: ord_01HZX,
-            status: PENDING,
-            total: { amount: 1250, currency: EUR },
-            note: null,
-            createdAt: "2026-03-01T09:30:00Z",
-          }
     OrderCreate:
       type: object
       properties:
         total: { $ref: "#/components/schemas/Money" }
         note: { type: string, maxLength: 500 }
         callbackUrl:
-          {
-            type: string,
-            description: Absolute HTTPS callback URI. Resolve and validate every destination and redirect against SSRF and private-network access before delivery.,
-            format: uri,
-            maxLength: 2048,
-            writeOnly: true,
-          }
+          type: string
+          description: >
+            Registered absolute HTTPS callback URI. Verify the destination and resolved addresses before connecting.
+            Do not follow redirects.
+          format: uri
+          maxLength: 2048
+          writeOnly: true
       required: [total]
       unevaluatedProperties: false
     OrderUpdate:
@@ -478,164 +530,32 @@ components: # (O)
         q: { type: string, minLength: 1, maxLength: 200 }
         limit: { type: integer, minimum: 1, maximum: 100, default: 20 }
         cursor: { type: string, maxLength: 512 }
+      required: [q]
       unevaluatedProperties: false
     OrderPage:
       type: object
       properties:
         items:
-          {
-            type: array,
-            items: { $ref: "#/components/schemas/Order" },
-            maxItems: 100,
-          }
+          type: array
+          items: { $ref: "#/components/schemas/Order" }
+          maxItems: 100
         nextCursor: { type: [string, "null"], maxLength: 512 }
-      required: [items]
+      required: [items, nextCursor]
     OrderEvent:
       type: object
-      description: A signed order lifecycle notification sent to a registered consumer.
+      description: An order lifecycle event. The delivery mechanism determines its authentication.
       properties:
         id: { type: string, maxLength: 128 }
         type: { type: string, enum: [order.updated, order.shipped] }
         createdAt: { type: string, format: date-time }
         data: { $ref: "#/components/schemas/Order" }
       required: [id, type, createdAt, data]
-    Pet: # polymorphism example with discriminator
-      description: A pet with a discriminator selecting its concrete schema.
-      oneOf:
-        - { $ref: "#/components/schemas/Cat" }
-        - { $ref: "#/components/schemas/Dog" }
-      discriminator:
-        propertyName: kind # (R)
-        mapping:
-          { cat: "#/components/schemas/Cat", dog: "#/components/schemas/Dog" }
-        defaultMapping: "#/components/schemas/Cat" # (O)(3.2)
-    Cat:
-      type: object
-      description: Cat variant of Pet.
-      properties: { kind: { const: cat } }
-      required: [kind]
-    Dog:
-      type: object
-      description: Dog variant of Pet.
-      properties: { kind: { const: dog } }
-      required: [kind]
-    # ---- SCHEMA KEYWORD CATALOG: illustrates every common keyword. Delete before delivery. ----
-    KeywordCatalog:
-      $comment: Illustrates the keywords available in a Schema Object; not part of the API.
-      title: Keyword catalog
-      description: Reference only.
-      type: object
-      deprecated: false
-      externalDocs: { url: "https://example.com/docs/schemas" }
-      properties:
-        text:
-          {
-            type: string,
-            minLength: 1,
-            maxLength: 100,
-            pattern: "^[a-z]+$",
-            default: abc,
-            examples: [abc],
-          }
-        flag: { type: boolean }
-        count:
-          {
-            type: integer,
-            format: int32,
-            minimum: 0,
-            maximum: 100,
-            multipleOf: 5,
-          }
-        ratio:
-          {
-            type: number,
-            format: double,
-            exclusiveMinimum: 0,
-            exclusiveMaximum: 1,
-          }
-        bigId:
-          {
-            type: string,
-            pattern: "^[0-9]{1,20}$",
-            description: 64-bit integer carried as a string.,
-          }
-        nullableText: { type: [string, "null"], maxLength: 100 }
-        fixed: { const: v1 }
-        choice: { enum: [A, B, C] }
-        when: { type: string, format: date-time }
-        day: { type: string, format: date }
-        span: { type: string, format: duration }
-        link: { type: string, format: uri, maxLength: 2048 }
-        email: { type: string, format: email, maxLength: 320 }
-        uid: { type: string, format: uuid }
-        blob:
-          {
-            type: string,
-            contentEncoding: base64,
-            contentMediaType: image/png,
-            maxLength: 1048576,
-          }
-        json:
-          {
-            type: string,
-            contentMediaType: application/json,
-            contentSchema: { type: object },
-          }
-        list:
-          {
-            type: array,
-            items: { type: string, maxLength: 50 },
-            minItems: 0,
-            maxItems: 20,
-            uniqueItems: true,
-          }
-        pair:
-          {
-            type: array,
-            prefixItems: [{ type: string, maxLength: 50 }, { type: integer }],
-            items: false,
-            minItems: 2,
-            maxItems: 2,
-          }
-        withSeven:
-          {
-            type: array,
-            items: { type: integer },
-            contains: { const: 7 },
-            minContains: 1,
-            maxContains: 2,
-            maxItems: 20,
-          }
-        dictionary:
-          {
-            type: object,
-            additionalProperties: { type: integer },
-            propertyNames: { pattern: "^[a-z]+$" },
-            minProperties: 0,
-            maxProperties: 50,
-          }
-        patterned:
-          {
-            type: object,
-            patternProperties: { "^x-": { type: string, maxLength: 100 } },
-            unevaluatedProperties: false,
-          }
-        secret: { type: string, writeOnly: true, maxLength: 128 }
-        stamp: { type: string, format: date-time, readOnly: true }
-        oldField: { type: string, deprecated: true, maxLength: 50 }
-      required: [text]
-      dependentRequired: { flag: [count] } # when flag is present, count is required
-      dependentSchemas: { ratio: { required: [count] } }
-      if: { properties: { choice: { const: A } }, required: [choice] }
-      then: { required: [fixed] }
-      else: { not: { required: [fixed] } }
-      not: { required: [oldField, secret] }
-      unevaluatedProperties: false
-    AllOfExample: # composition with closure at the composed schema boundary
+    # Use when the amount contract needs a tax flag and closure across both branches.
+    TaxedAmount:
       allOf:
         - type: object
           properties:
-            amount: { type: integer, minimum: 0 }
+            amount: { type: integer, minimum: 0, maximum: 999999999999 }
             currency: { type: string, pattern: "^[A-Z]{3}$" }
           required: [amount, currency]
         - type: object
@@ -643,10 +563,6 @@ components: # (O)
             taxIncluded: { type: boolean }
           required: [taxIncluded]
       unevaluatedProperties: false
-    AnyOfExample: # at least one alternative matches
-      anyOf:
-        - { type: string, maxLength: 100 }
-        - { type: integer, minimum: 0 }
     Problem:
       type: object
       description: Problem Details (RFC 9457).
@@ -664,66 +580,70 @@ components: # (O)
             type: object
             properties:
               pointer:
-                {
-                  type: string,
-                  description: JSON Pointer to the invalid value.,
-                }
+                type: string
+                description: JSON Pointer to the invalid value.
               code: { type: string }
               detail: { type: string }
             required: [code]
-    Tagged: # XML object example
-      type: object
-      xml: # (O) all XML Object fields
-        name: tagged
-        namespace: https://example.com/schema
-        prefix: ex
-        nodeType: element # (3.2) element | attribute | text | cdata | none; replaces attribute and wrapped
   parameters:
     WebhookId:
       name: webhook-id
       in: header
       required: true
-      description: Unique provider-generated delivery identifier.
+      description: Stable message ID shared by all attempts to deliver the same notification.
       schema: { type: string, maxLength: 128 }
     WebhookTimestamp:
       name: webhook-timestamp
       in: header
       required: true
-      description: Unix timestamp used by the signature verification window.
-      schema: { type: string, pattern: "^[0-9]{10}$" }
+      description: Unix time in seconds for this delivery attempt. The sender refreshes it and re-signs on retry.
+      schema: { type: string, pattern: "^[0-9]+$", maxLength: 16 }
     WebhookSignature:
       name: webhook-signature
       in: header
       required: true
-      description: Provider signature over the documented canonical payload and timestamp.
+      description: |
+        Standard Webhooks v1 signatures. Each entry is v1, followed by a comma and a Base64 signature.
+        Separate multiple entries with spaces. Verify a signature over webhook-id, webhook-timestamp,
+        and the raw body joined by periods. Use the provisioned key and a five-minute timestamp tolerance.
       schema: { type: string, maxLength: 1024 }
     OrderId:
-      {
-        name: orderId,
-        in: path,
-        required: true,
-        schema: { type: string, maxLength: 64 },
-      }
+      name: orderId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 64
     IfNoneMatch:
       name: If-None-Match
       in: header
       required: false
-      description: Entity-tag validator; use the returned ETag to request a 304 response when the representation is unchanged.
+      description: >
+        Send the ETag from the preceding response. An unchanged authorized representation returns 304.
       schema: { type: string, maxLength: 2048 }
     Limit:
-      {
-        name: limit,
-        in: query,
-        schema: { type: integer, minimum: 1, maximum: 100, default: 20 },
-      }
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
     Cursor:
-      { name: cursor, in: query, schema: { type: string, maxLength: 512 } }
+      name: cursor
+      in: query
+      description: Opaque nextCursor from the preceding page.
+      schema: { type: string, maxLength: 512 }
     IdempotencyKey:
       name: Idempotency-Key
       in: header
       required: true
-      description: Unique value per logical operation.
-      schema: { type: string, minLength: 16, maxLength: 128 }
+      description: >
+        Quoted Structured Field String per Idempotency-Key draft 09.
+        Generate a UUID per logical creation request.
+      schema:
+        type: string
+        pattern: ^"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"$
       example: '"8e03978e-40d5-43e8-bc93-6894a57f9324"'
   requestBodies:
     OrderCreate:
@@ -734,169 +654,185 @@ components: # (O)
           schema: { $ref: "#/components/schemas/OrderCreate" }
           examples:
             minimal:
-              {
-                summary: Minimal,
-                value: { total: { amount: 1250, currency: EUR } },
-              }
+              summary: Minimal
+              value:
+                total:
+                  amount: 1250
+                  currency: EUR
   headers:
+    PrivateRevalidation:
+      description: A private cache may store the response and must revalidate before reuse.
+      schema: { type: string, const: "private, no-cache" }
+      example: "private, no-cache"
     ETag:
-      {
-        description: Entity tag including its required quotation marks; may be weak when appropriate.,
-        schema: { type: string, maxLength: 256 },
-      }
+      description: Strong entity tag including quotation marks.
+      schema:
+        type: string
+        maxLength: 256
+      example: '"opaque-version"'
     RateLimit:
-      {
-        description: Remaining quota; syntax and semantics follow IETF Internet-Draft draft-ietf-httpapi-ratelimit-headers-11 (not an RFC).,
-        schema: { type: string, maxLength: 256 },
-      }
+      description: Available quota under IETF Internet-Draft draft-ietf-httpapi-ratelimit-headers-12.
+      example: '"basic";a=50;w=30'
+      schema:
+        type: string
+        maxLength: 256
     RateLimitPolicy:
-      {
-        description: Quota policies; syntax and semantics follow IETF Internet-Draft draft-ietf-httpapi-ratelimit-headers-11 (not an RFC).,
-        schema: { type: string, maxLength: 256 },
-      }
+      description: Quota policy under IETF Internet-Draft draft-ietf-httpapi-ratelimit-headers-12.
+      example: '"basic";q=100;w=60'
+      schema:
+        type: string
+        maxLength: 256
     RetryAfter:
-      {
-        description: HTTP-date or delay-seconds value indicating when the client may retry.,
-        schema: { type: string, maxLength: 64 },
-      }
+      description: HTTP-date or delay-seconds value indicating when the client may retry.
+      schema:
+        type: string
+        maxLength: 64
     Allow:
-      {
-        description: Comma-separated list of methods supported by the target resource.,
-        schema: { type: string, maxLength: 256 },
-        example: "GET, HEAD, OPTIONS, PUT",
-      }
-    RequestId: # all Header Object fields
-      description: Identifier of the request, for support.
-      required: false
-      deprecated: false
-      style: simple
-      explode: false
-      schema: { type: string, maxLength: 64 }
-      example: req_9f2c
+      description: Comma-separated list of methods supported by the target resource.
+      schema:
+        type: string
+        maxLength: 256
+      example: HEAD, OPTIONS, PUT
   responses:
-    BadRequest: { $ref: "#/components/responses/ProblemBase" }
+    DeliveryThrottled:
+      description: Receiver temporarily throttled delivery.
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+    BadRequest:
+      description: Invalid request.
+      summary: Invalid request
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://example.com/problems/bad-request
+            title: Invalid request
+            status: 400
     Unauthorized:
-      {
-        description: Missing or invalid credentials.,
-        headers: { WWW-Authenticate: { schema: { type: string } } },
-        content:
-          {
-            application/problem+json:
-              { schema: { $ref: "#/components/schemas/Problem" } },
-          },
-      }
+      description: Missing or invalid credentials.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          example: Bearer realm="orders"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://example.com/problems/unauthorized
+            title: Missing or invalid credentials
+            status: 401
     Forbidden:
-      {
-        description: Not permitted.,
-        content:
-          {
-            application/problem+json:
-              { schema: { $ref: "#/components/schemas/Problem" } },
-          },
-      }
+      description: Not permitted.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://example.com/problems/forbidden
+            title: Not permitted
+            status: 403
     NotFound:
-      {
-        description: Not found.,
-        content:
-          {
-            application/problem+json:
-              { schema: { $ref: "#/components/schemas/Problem" } },
-          },
-      }
+      description: Not found.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://example.com/problems/not-found
+            title: Not found
+            status: 404
     Conflict:
-      {
-        description: Conflict or in-flight duplicate.,
-        content:
-          {
-            application/problem+json:
-              { schema: { $ref: "#/components/schemas/Problem" } },
-          },
-      }
+      description: Conflict or in-flight duplicate.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://example.com/problems/conflict
+            title: Conflict or in-flight duplicate
+            status: 409
     PreconditionFailed:
-      {
-        description: Version mismatch.,
-        content:
-          {
-            application/problem+json:
-              { schema: { $ref: "#/components/schemas/Problem" } },
-          },
-      }
+      description: Version mismatch.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://example.com/problems/precondition-failed
+            title: Version mismatch
+            status: 412
+    UnsupportedMediaType:
+      description: Unsupported request media type.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example:
+            type: https://example.com/problems/unsupported-media-type
+            title: Unsupported request media type
+            status: 415
     PreconditionRequired:
-      {
-        description: If-Match required.,
-        content:
-          {
-            application/problem+json:
-              { schema: { $ref: "#/components/schemas/Problem" } },
-          },
-      }
+      description: If-Match required.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://example.com/problems/precondition-required
+            title: If-Match required
+            status: 428
     UnprocessableContent:
-      {
-        description: Semantic validation failure or key reuse with different payload.,
-        content:
-          {
-            application/problem+json:
-              { schema: { $ref: "#/components/schemas/Problem" } },
-          },
-      }
+      description: Semantic validation failure or key reuse with different payload.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://example.com/problems/unprocessable-content
+            title: Semantic validation failure or key reuse with different payload
+            status: 422
     TooManyRequests:
       description: Rate limited.
       headers:
-        Retry-After: { $ref: "#/components/headers/RetryAfter" }
-        RateLimit: { $ref: "#/components/headers/RateLimit" }
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+        RateLimit:
+          $ref: "#/components/headers/RateLimit"
       content:
-        {
-          application/problem+json:
-            { schema: { $ref: "#/components/schemas/Problem" } },
-        }
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: https://example.com/problems/too-many-requests
+            title: Rate limited
+            status: 429
     UnexpectedError:
-      {
-        description: Unexpected error.,
-        content:
-          {
-            application/problem+json:
-              { schema: { $ref: "#/components/schemas/Problem" } },
-          },
-      }
-    ProblemBase: {
-        description: Invalid request.,
-        summary: Invalid request,
-        content:
-          {
-            application/problem+json:
-              { schema: { $ref: "#/components/schemas/Problem" } },
-          },
-      } # summary is (3.2)
+      description: Unexpected error.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
   examples:
     PendingOrder:
-      summary: Pending order
-      description: A newly created order.
       value:
-        {
-          id: ord_01HZX,
-          status: PENDING,
-          total: { amount: 1250, currency: EUR },
-          createdAt: "2026-03-01T09:30:00Z",
-        }
-  links:
-    GetOrder:
-      {
-        operationId: getOrder,
-        parameters: { orderId: "$response.body#/id" },
-        description: Fetch the created order.,
-      }
-    GetOrderByRef:
-      operationRef: "#/paths/~1orders~1{orderId}/get" # alternative to operationId
-      parameters: { orderId: "$response.body#/id" }
-      requestBody: "$request.body#/note" # (O) value passed as the linked operation's body
-      server: { url: "https://api.example.com/v1" } # (O)
+        id: ord_01HZX
+        status: PENDING
+        total:
+          amount: 1250
+          currency: EUR
+        createdAt: "2026-03-01T09:30:00Z"
   callbacks:
-    OrderShipped: # reusable callback; referenced by the create-order operation
+    OrderShipped:
       "{$request.body#/callbackUrl}":
         post:
           tags: [Order Events]
           summary: Receive an order-shipped notification
-          description: Verify the signature, timestamp tolerance, and replay identifier before accepting the event.
+          description: |
+            The receiver verifies signed headers, deduplicates by webhook-id, and returns 204 on durable receipt.
+            The sender retries timeouts, 429 and 5xx with backoff for up to 24 hours, respecting Retry-After.
+            On other failures, the sender stops delivery and exposes the delivery status to the caller.
           operationId: receiveOrderShippedCallback
           parameters:
             - $ref: "#/components/parameters/WebhookId"
@@ -906,9 +842,12 @@ components: # (O)
             required: true
             content:
               application/json:
-                schema: { $ref: "#/components/schemas/OrderEvent" }
+                schema:
+                  $ref: "#/components/schemas/OrderEvent"
+                  properties:
+                    type: { const: order.shipped }
                 example:
-                  id: evt_01
+                  id: evt_02
                   type: order.shipped
                   createdAt: "2026-03-01T09:30:00Z"
                   data:
@@ -918,7 +857,12 @@ components: # (O)
                     createdAt: "2026-03-01T09:00:00Z"
           responses:
             "204": { description: Notification accepted. }
-          security: [] # Signed webhook headers are the authentication mechanism
+            "400": { description: Invalid notification. }
+            "403": { description: Signature or timestamp rejected. }
+            "429": { $ref: "#/components/responses/DeliveryThrottled" }
+            "5XX": { description: Receiver unavailable. }
+          # Clear the inherited Orders API OAuth requirement for the receiver.
+          security: []
   pathItems:
     OrderSummary:
       get:
@@ -934,56 +878,58 @@ components: # (O)
               application/json:
                 schema: { $ref: "#/components/schemas/Order" }
                 examples:
-                  external:
-                    {
-                      summary: Example stored outside the document,
-                      externalValue: "https://example.com/examples/order-summary.json",
-                    }
+                  pending: { $ref: "#/components/examples/PendingOrder" }
+          "401": { $ref: "#/components/responses/Unauthorized" }
+          "403": { $ref: "#/components/responses/Forbidden" }
           "404": { $ref: "#/components/responses/NotFound" }
-  mediaTypes: # (O)(3.2) reusable media type objects
-    OrderJson:
-      schema: { $ref: "#/components/schemas/Order" }
+  mediaTypes:
+    # Reference a selected alternative under the matching request content media type.
     MultipartOrderedParts:
-      # Use with multipart/mixed. Positional parts: JSON metadata, then a JPEG image.
+      # multipart/mixed with JSON metadata, one JPEG, then zero or more PNGs.
       schema:
         type: array
+        minItems: 2
         prefixItems:
           - type: object
             properties:
               caption: { type: string, maxLength: 200 }
             required: [caption]
             additionalProperties: false
-          - type: string
-        items:
-          type: string
+          - {}
+        items: {}
       prefixEncoding:
-        - {} # The first object defaults to application/json.
+        - { contentType: application/json }
         - contentType: image/jpeg
       itemEncoding:
-        contentType: image/png # Repeated items after the positional prefix.
+        contentType: image/png
     MultipartStreamingImages:
-      # Use with multipart/mixed when each part is processed as it arrives.
+      # multipart/mixed when each image can be processed as it arrives.
       itemSchema:
-        type: string
-        maxLength: 10485760
+        description: Raw JPEG image, at most 10 MiB. The service enforces the byte limit.
       itemEncoding:
         contentType: image/jpeg
     MultipartNested:
-      # Illustrates one level of nested multipart; implementations must support one level.
+      # multipart/form-data with two named multipart/mixed parts.
       schema:
         type: object
         properties:
           metadata:
             type: object
             properties:
-              document: { type: string }
+              document:
+                type: object
+                properties:
+                  title: { type: string, maxLength: 200 }
+                required: [title]
+                additionalProperties: false
               photos:
                 type: array
-                items: { type: string }
+                items: {}
             required: [document]
             additionalProperties: false
           related:
             type: array
+            minItems: 2
             prefixItems:
               - type: string
               - type: string
@@ -1005,44 +951,26 @@ components: # (O)
             - { contentType: text/plain }
   securitySchemes:
     ApiKeyAuth:
-      {
-        type: apiKey,
-        name: X-API-Key,
-        in: header,
-        description: Application API key.,
-      }
-    LegacyKey: {
-        type: apiKey,
-        name: X-Legacy-Key,
-        in: query,
-        deprecated: true,
-        description: Replaced by ApiKeyAuth.,
-      } # deprecated is (3.2)
-    BearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
-    MutualTLS: { type: mutualTLS, description: Client certificate. }
+      type: apiKey
+      name: X-API-Key
+      in: header
+      description: Application API key.
     OAuth2:
       type: oauth2
-      description: OAuth 2.0; use authorization code with PKCE for user clients.
+      description: OAuth 2.0. Use authorization code with PKCE for user clients.
       flows:
         authorizationCode:
           authorizationUrl: https://auth.example.com/authorize
           tokenUrl: https://auth.example.com/token
           refreshUrl: https://auth.example.com/token
           scopes:
-            {
-              "orders:read": Read orders,
-              "orders:write": Create and change orders,
-            }
+            orders:read: Read orders
+            orders:write: Create and change orders
         clientCredentials:
           tokenUrl: https://auth.example.com/token
           scopes: { "orders:read": Read orders }
-        deviceAuthorization: # (3.2)
+        deviceAuthorization:
           deviceAuthorizationUrl: https://auth.example.com/device
           tokenUrl: https://auth.example.com/token
           scopes: { "orders:read": Read orders }
-      oauth2MetadataUrl: https://auth.example.com/.well-known/oauth-authorization-server # (3.2)
-    OpenId:
-      {
-        type: openIdConnect,
-        openIdConnectUrl: "https://auth.example.com/.well-known/openid-configuration",
-      }
+      oauth2MetadataUrl: https://auth.example.com/.well-known/oauth-authorization-server

@@ -1,122 +1,29 @@
 # Payload Conventions
 
-## Scope
+## Meaning and Identity
 
-- Data-level conventions for any payload: HTTP bodies, GraphQL values, message data, and stream events.
-- Project conventions override these defaults; when the project has none, apply them and record the choice.
+Use the project's established vocabulary and representation for each surface. Keep meaning and units consistent across interactions, accounting for native protocol encodings. Document transformations at gateways when equivalent concepts have different names or shapes.
 
-## Naming
+- Name fields by business meaning. Prefer positive booleans for genuine two-state decisions and explicit modes for larger state spaces. Follow the interface's casing conventions and preserve standard header names.
+- Define identifier scope, lifetime, reuse and comparison rules. Preserve opaque values exactly, including leading zeros. Use strings for numeric-looking identifiers when round-tripping as a number would alter them. Apply [authorization](authentication-authorization.md#access-decisions) to all identifiers, including UUIDs.
+- For enums, distinguish closed choices from a growing catalog. Specify handling of unrecognized values separately on input and output. Preserve enum numbers in Protobuf and check enum names separately when going through ProtoJSON. See [Protobuf evolution and verification](../contracts/protobuf.md#evolution-and-verification).
 
-- One casing style per API surface for properties (`camelCase` or `snake_case`), applied everywhere including query parameters and headers where applicable.
-- One concept, one name; the same field means the same thing in every operation.
-- Names describe meaning, not storage (`customerId`, not `cust_fk`).
-- Booleans are positive (`enabled`, not `disabled`); when more than two states are plausible, use an enum.
-- Avoid abbreviations except universally understood ones (`id`, `url`).
-- Units are in the field name or the schema description (`timeoutSeconds`, `sizeBytes`).
+## Representation Choices
 
-| Good             | Bad        | Rule                 |
-| ---------------- | ---------- | -------------------- |
-| `customerId`     | `cust_fk`  | Meaning, not storage |
-| `enabled`        | `disabled` | Positive boolean     |
-| `timeoutSeconds` | `timeout`  | Unit in the name     |
+| Value                  | Define                                                                                                                                                                                                                                                                                    |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Instant                | [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339.html) timestamp with an offset, for example `2026-03-01T09:30:00Z`, or a native timestamp                                                                                                                                               |
+| Local date or schedule | Calendar date, local time, relevant IANA zone and policy for ambiguous or skipped times                                                                                                                                                                                                   |
+| Duration               | Explicit unit such as `timeoutSeconds`, an agreed duration string or a native duration                                                                                                                                                                                                    |
+| Money                  | Currency and integer minor units, or a decimal string with explicit scale and rounding. State whether negatives are allowed. For EUR, 1250 minor units represents 12.50.                                                                                                                  |
+| Large integer or ratio | Range, precision and scale. For exact JSON interchange with binary64 readers, use a lossless encoding such as a decimal string for integers outside the safe range from `-9007199254740991` to `9007199254740991`. See [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html#section-6). |
+| Text                   | Encoding, normalization, trimming, case sensitivity, size unit and meaningful limits. Distinguish code points from bytes.                                                                                                                                                                 |
+| Binary                 | Media type, decoded size and encoding such as [Base64](https://www.rfc-editor.org/rfc/rfc4648.html). For large values assess [file transfer](content-negotiation-and-file-transfer.md#uploads-and-integrity).                                                                             |
 
-## Identifiers
+## Presence and Structure
 
-- Opaque, stable, immutable strings; consumers never parse them.
-- Identifiers are unique within their resource type and never reused after deletion.
-- UUIDs: choose an appropriate version (for example v4 random or v7 time-ordered); use the canonical textual form. Do not expose UUID version as a security control.
-- Sequential integer keys exposed to consumers invite enumeration; if used, authorize every access by object.
-- Identifiers are JSON strings, even when numeric inside.
-- Cross-resource references use the identifier plus, when helpful, a link.
+Define whether each value is required, nullable or allowed to be empty. Record when defaults are applied and what omission means on reads, creates and updates. For example, in a [merge patch](../protocols/rest.md#writes-and-partial-updates) omitting `note` preserves it, `null` removes it and `""` sets an empty string. Check that serializers and gateways preserve these distinctions.
 
-## Time
-
-- Instants: RFC 3339 `date-time` in UTC with `Z` (`2026-03-01T09:30:00Z`).
-- Dates without time: `date` (`2026-03-01`); times without date: `time`.
-- Durations: ISO 8601 (`PT15M`) or an integer with the unit in the name; pick one per surface.
-- Time zones: IANA names (`Europe/Paris`) in a separate field when local time matters.
-- Name fields by meaning: `createdAt`, `expiresAt`, `startDate`.
-- Binary protocols use native timestamp types.
-
-| Concept       | Good                                  | Bad                                               |
-| ------------- | ------------------------------------- | ------------------------------------------------- |
-| Instant       | `"2026-03-01T09:30:00Z"`              | `"03/01/2026 9:30"`, `1772357400` (unit unstated) |
-| Date          | `"2026-03-01"`                        | `"1 March"`                                       |
-| Duration      | `"PT15M"` or `"timeoutSeconds": 900`  | `"15"`                                            |
-| Money         | `{"amount": 1250, "currency": "EUR"}` | `12.5`                                            |
-| Large integer | `"9007199254740993"`                  | `9007199254740993`                                |
-| Enum          | `"PAID"`                              | `2`                                               |
-| Identifier    | `"ord_01HZX"`                         | `42` (sequential, guessable)                      |
-
-## Numbers and Money
-
-- Money: integer amount in minor units plus ISO 4217 currency code, or a decimal string plus currency code; never binary floating point.
-- For JSON consumers that may parse numbers as IEEE 754 doubles, represent integers beyond 2⁵³ − 1 as strings to preserve precision. ProtoJSON maps 64-bit integers to strings for this reason.
-- Percentages, ratios, and rates: state the scale (0–1 or 0–100) in the description.
-- Quantities carry units; use SI units unless the domain dictates otherwise.
-- State meaningful numeric bounds and precision where required by the domain, security, or resource constraints; do not invent arbitrary limits.
-
-## Enums
-
-- Use enums for closed sets that change rarely; use a reference resource for sets that change often.
-- Values are stable strings in one casing style (`UPPER_SNAKE_CASE` or lowercase), not numeric codes.
-- Declare whether new values may be added; consumers handle unknown values safely.
-- Include an explicit "unknown" or "unspecified" value only where the format requires a zero value.
-
-## Null, Absent, Empty
-
-- Absent: not provided (request) or not applicable (response).
-- `null`: explicitly no value; in JSON Merge Patch it clears the field.
-- Empty string or array: a value that is empty.
-- Define the meaning of each for every optional field; do not use `null` and absent interchangeably.
-- Responses return the same fields on every call; omit only fields documented as conditional.
-- Do not use sentinel values (`-1`, `""`) for missing data.
-
-Example with JSON Merge Patch semantics:
-
-| Request body     | Effect                         |
-| ---------------- | ------------------------------ |
-| `{"note": null}` | Clears `note`                  |
-| `{}`             | Changes nothing                |
-| `{"note": ""}`   | Sets `note` to an empty string |
-
-## Text and Locale
-
-- UTF-8 everywhere; lengths are measured in characters (code points) in JSON Schema and bytes in some binary limits; state which.
-- Language tags: BCP 47 (`en-US`); country codes: ISO 3166-1 alpha-2; currency codes: ISO 4217.
-- Free text fields have maximum lengths and a trimming policy.
-- Decide where localization occurs. Prefer stable machine-readable codes and locale-neutral values; when the API returns localized text, document locale negotiation and `Content-Language`.
-
-## Structure
-
-- Prefer object envelopes for extensible JSON responses. A top-level scalar or array is not inherently invalid; use one only when it is the clearest stable representation and the project permits it.
-- Collections are wrapped in a named property (`items`) with sibling metadata (`nextCursor`).
-- Group related fields into nested objects (`address`, `money`) instead of prefixes.
-- Limit nesting depth and total size; state both.
-- For response payloads, document whether consumers must tolerate unknown fields; open response objects usually improve forward compatibility. For request payloads, reject or ignore unknown fields deliberately and consistently; closed write schemas are often safer against mass assignment.
-- No behavior-changing flags hidden in boolean fields; model modes explicitly.
-
-## Binary Data
-
-- Small binary values in JSON: base64 (RFC 4648) with `contentEncoding`.
-- Large or streamed binary: separate upload or download operation, not embedded in JSON.
-- Declare media type and maximum size for every binary field.
-
-## Anti-Patterns
-
-- Floating-point money; local time without zone; epoch numbers without unit.
-- Numeric enum codes as the public contract.
-- Mixed casing; synonyms for the same concept.
-- Nullable-by-default fields; `null` meaning three different things.
-- Bare-array responses.
-- Exposing internal enum names, table names, or error codes.
-
-## Checklist
-
-- [ ] One casing style; consistent names for repeated concepts.
-- [ ] Identifiers are opaque strings.
-- [ ] Time, duration, money, and large integers follow the rules.
-- [ ] Enum policy for unknown values is stated.
-- [ ] Null, absent, and empty are defined for optional fields.
-- [ ] Top-level payload shape is intentional; prefer object envelopes when extensibility or sibling metadata is needed, and use arrays/scalars only when they are a clear, stable fit for the project.
-- [ ] Sizes and nesting are bounded.
+- Choose an object envelope for sibling metadata, links or related values. An array or scalar can fit a stable single-purpose representation. Bound expansion, nesting and total size according to actual constraints.
+- Separate writable, derived and conditionally visible fields. Explain whether omitted response data was unselected, inaccessible or unavailable when consumers need the distinction.
+- State how unknown fields are handled in each direction and check [compatibility when adding fields](versioning-compatibility.md#classification). For JSON, use unique object member names and define how to handle duplicate names if encountered. Round-trip relevant cases through the actual encodings and gateways, including omitted values, explicit nulls, unknown enum values and large numbers.

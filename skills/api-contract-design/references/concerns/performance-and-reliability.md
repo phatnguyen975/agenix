@@ -1,73 +1,26 @@
 # Performance and Reliability
 
-## Scope
+## Interaction Cost
 
-- Contract-level decisions that determine latency, load, and failure behavior: caching, payload size, timeouts, resilience, and observability fields.
+Estimate calls, bytes, peak concurrency and work per consumer action. Use observed or expected volumes and payload sizes to identify fan-out, repeated lookups and likely bottlenecks. Label estimates and compare options against the consumer's latency, throughput and reliability needs.
 
-## Caching
+| Evidence                           | Consider                                                                                                      | Check                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| A list forces one request per item | Bounded expansion, projection or batch read                                                                   | Authorization, duplication and per-item errors |
+| Results outgrow a response         | [Pagination](collections.md#pagination), streaming or [export](long-running-bulk-operations.md#job-lifecycle) | Time to first result, consistency and restart  |
+| Repeated unchanged reads           | [Revalidation](caching-and-conditional-requests.md#revalidation)                                              | Freshness, shared isolation and invalidation   |
+| Transfer dominates latency         | [Compression or alternate representation](content-negotiation-and-file-transfer.md#representations)           | CPU, client support, size and disclosure risk  |
+| Work varies by query or subscriber | [Cost limits](rate-limiting-quotas.md#limit-policy) and bounded queues                                        | Fairness, backlog and slow-client behavior     |
 
-Caching policy, validators, and conditional request semantics are covered in `caching-and-conditional-requests.md`. Keep cacheability, freshness, authorization variation, and invalidation explicit for each operation; do not infer cacheability from a read-only method alone.
+## Deadlines and Failure Behavior
 
-## Payload Efficiency
-
-- Return only what consumers need: sparse fields, bounded expansion, pagination.
-- Avoid chatty designs: provide batch reads, composite resources, or expansion where consumers always need related data.
-- Avoid N+1 patterns in the contract design (list endpoints that force one call per item); GraphQL servers batch resolvers.
-- Compression: support `Accept-Encoding` with `Content-Encoding` (for example gzip); do not compress secrets mixed with attacker-controlled content over the same channel without evaluating compression-oracle risks.
-- Large results use streaming, pagination, or asynchronous export; state payload maximums.
-- Binary protocols and HTTP/2 reduce overhead; choose them by measured need.
-
-## Timeouts and Deadlines
-
-- Every call has a timeout or deadline on the client; every server enforces its own maximum processing time.
-- Deadlines propagate: downstream calls use the remaining time, not a fresh timeout (gRPC deadlines propagate this way).
-- Choose timeouts from the operation's service objective; state expected duration and the maximum in the contract.
-- Work exceeding the request budget becomes an asynchronous operation.
-- Fail fast when a dependency is known unavailable.
-
-## Resilience
-
-- Idempotent retries with backoff and jitter; bounded budgets; retry at one layer.
-- Bulkheads and circuit breakers around dependencies; define degraded behavior (stale data, partial results) and signal it in the response.
-- Graceful degradation is documented per operation: what the caller sees when a dependency fails.
-- Health signaling: liveness (process is running) and readiness (can serve traffic) separated; gRPC uses the standard Health Checking protocol; HTTP uses documented endpoints that expose no sensitive detail.
-- Graceful shutdown: stop accepting, drain in-flight work.
-- Backpressure: bounded queues; 429/503 or flow control instead of unbounded buffering.
-
-## Observability
-
-Trace propagation, request correlation, structured logs, metrics cardinality, audit events, and stream-specific telemetry are covered in `observability.md`. Preserve trace context across HTTP, RPC, messaging, and callback boundaries; do not put secrets or high-cardinality identifiers in metric labels.
+- Allocate the end-to-end budget to connection setup, queuing, processing, downstream calls, transfer and [retry delays](idempotency-retries-concurrency.md#retry-decisions). Use the remaining deadline for downstream work where the stack supports it. Move work that needs separate tracking to the [job lifecycle](long-running-bulk-operations.md#job-lifecycle).
+- Define client timeouts, service limits and cancellation behavior. Distinguish connection idle timeout, heartbeat interval and maximum stream lifetime. For a timed-out write, document the [recovery path](idempotency-retries-concurrency.md#retry-decisions) for effects that may already have committed.
+- Define what clients get under overload or dependency failure. If partial or stale data is acceptable, mark it and document which guarantees still hold. Bound buffering, define what can be rejected or dropped, and state how clients detect a gap and recover.
+- Where clients depend on readiness or shutdown signals, specify refusal of new work and treatment of in-flight calls. Keep internal resilience mechanisms in the service design.
 
 ## Service Objectives
 
-- State per operation or per API: availability target, latency percentiles (for example p50, p95, p99), and error budget basis.
-- Distinguish targets from guarantees; document what clients can rely on.
-- Publish maintenance and deprecation windows.
+Use agreed objectives and define measurement start and end, traffic conditions, window and qualifying outcomes. For latency, choose the relevant interval, such as a complete read response, time to first stream item or elapsed time from event publication to processing. For availability, define eligible interactions and which outcomes count as successful. Distinguish measured baselines, targets and binding commitments.
 
-| Operation      | Objective                                            |
-| -------------- | ---------------------------------------------------- |
-| `GET /orders`  | p95 latency under 300 ms; 99.9% monthly availability |
-| `POST /orders` | p99 latency under 2 s; 99.9% monthly availability    |
-
-## Contract Mapping
-
-- **OpenAPI:** response headers `Retry-After`; request timeout/deadline guidance in descriptions; define objective statements without implying they are protocol guarantees.
-- **Protobuf:** deadline and idempotency notes in RPC comments; health service definition when deployed.
-- **AsyncAPI:** channel descriptions for latency, retention, and consumer processing expectations.
-- Put consumer-visible timeouts, retry obligations, and reliability guarantees in the relevant operation, RPC, channel, or message documentation. Keep internal SLOs and implementation objectives in service-level documentation unless they create an explicit consumer commitment.
-
-## Anti-Patterns
-
-- No timeouts; unlimited retries; per-layer retries.
-- Caching responses that contain user-specific data in shared caches.
-- Large unbounded responses; N+1 call patterns.
-- Health endpoints that leak internals or always return OK.
-- Objectives stated as guarantees.
-- Dropping trace context at protocol boundaries.
-
-## Checklist
-
-- [ ] Payload maximums and pagination defined.
-- [ ] Timeout or deadline and expected duration stated per operation.
-- [ ] Degraded behavior documented.
-- [ ] Objectives stated with percentiles.
+Check typical load, expected peaks, slow dependencies, saturation and recovery. Identify the [signals](observability.md#measurement-and-audit) needed to verify each commitment. Record missing measurements or unresolved targets explicitly.

@@ -1,176 +1,45 @@
-# Schema Modeling (OpenAPI and AsyncAPI)
+# Schema Modeling
 
-## Scope
+## Dialect and References
 
-- How to express field types, constraints, and structure inside schemas of OpenAPI and AsyncAPI documents.
-- The project owns the physical file layout: contracts may be monolithic or modular. Do not prescribe splitting or merging files.
-- Keep one logical definition for each schema and resolve references according to the host format and project tooling. Inline definitions, local references, and external references are all valid when the project supports them.
-- Protobuf and GraphQL SDL have native type systems and use their own language-level composition or import mechanisms.
+Identify the host format and effective schema dialect before selecting keywords. [OpenAPI 3.2](openapi.md#document-and-references) uses an OAS dialect based on [JSON Schema 2020-12](https://json-schema.org/draft/2020-12) by default. Check any document-level `jsonSchemaDialect` or root Schema Object's `$schema` declaration. The [AsyncAPI 3.1 native schema](asyncapi.md#messages-and-encodings) extends draft-07, and other AsyncAPI payload schema formats follow the rules of their declared language.
 
-## Dialects
+| Decision                           | OpenAPI Default                                            | AsyncAPI Native                                                                             |
+| ---------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Local schema definitions           | `$defs`                                                    | `definitions`                                                                               |
+| Positional arrays                  | `prefixItems` and `items`                                  | Array-valued `items` and `additionalItems`                                                  |
+| Constraints beside a schema `$ref` | Evaluated with the reference                               | Draft-07 ignores sibling keywords. Put additional constraints in a separate `allOf` branch. |
+| Closing a composed object          | `unevaluatedProperties: false` at the composition boundary | Declare all allowed properties together before closing                                      |
+| Discriminator                      | Object containing `propertyName` and optional mapping      | String naming the discriminating property                                                   |
 
-| Host                | Dialect                                                                                                  | Notes                                                                                                |
-| ------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| OpenAPI 3.1 and 3.2 | OAS dialect: JSON Schema 2020-12 vocabularies plus the OAS base vocabulary                               | Adds `discriminator`, `xml`, `externalDocs`, `example`; `jsonSchemaDialect` can override the default |
-| AsyncAPI 3.x        | AsyncAPI Schema Object: JSON Schema draft-07 superset plus `discriminator`, `externalDocs`, `deprecated` | Other formats through the Multi Format Schema Object                                                 |
+Keep one definition for each shared meaning and constraint set. Resolve relative references against the correct base. When using JSON Pointer, escape `~` as `~0` and `/` as `~1` within each path segment. Check the assembled contract from its entry point, including any external schemas.
 
-- Keyword differences that matter:
+## Values and Presence
 
-| Topic                   | 2020-12 (OpenAPI)       | draft-07 (AsyncAPI)                                                       |
-| ----------------------- | ----------------------- | ------------------------------------------------------------------------- |
-| Reusable definitions    | `$defs`                 | `definitions`                                                             |
-| Tuple arrays            | `prefixItems` + `items` | array-form `items`                                                        |
-| Keywords next to `$ref` | Allowed                 | Do not rely on siblings; wrap in `allOf` when needed for interoperability |
-| `unevaluatedProperties` | Available               | Not available                                                             |
+- Choose types and constraints from [value semantics](../concerns/payload-conventions.md). Use `enum` for closed sets and `const` for fixed values. Declare bounds with `minimum`, `maximum`, exclusive limits or `multipleOf` where appropriate.
+- For text, declare meaningful length limits and use interoperable regular expressions. Anchor `pattern` when the whole value must match. Confirm whether `format` is asserted by the chosen validator and dialect. Test decoded content independently of annotations such as `contentEncoding`, `contentMediaType` and, where supported, `contentSchema`.
+- For arrays, constrain item type, count and any uniqueness requirement. For dictionaries, constrain key names, values and size. Bound depth and total encoded size separately when schema limits cannot express them.
+- `required` controls whether an object member must appear. `type: [string, "null"]` permits an explicit null for that member. Document which layer, if any, applies an annotated `default`. Test omission, null, empty values and defaults with the actual serializer or client.
+- Use distinct write and read models when writable or required fields differ. `readOnly` and `writeOnly` are annotations. Enforce field permissions separately. Choose whether to reject or safely ignore unknown inputs and assess the [effect of new outputs](../concerns/versioning-compatibility.md#classification).
 
-- Use only keywords the host dialect defines.
+## Composition and Examples
 
-## Types and Constraints
-
-| Need                     | Keywords                                                                                                                 |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| Type                     | `type`: `string`, `number`, `integer`, `boolean`, `array`, `object`, `null`                                              |
-| Fixed set                | `enum`, `const`                                                                                                          |
-| String size and shape    | `minLength`, `maxLength`, `pattern`, `format`                                                                            |
-| Numeric range            | `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum` (numbers in draft-06+), `multipleOf`                        |
-| Array                    | `items`, `minItems`, `maxItems`, `uniqueItems`                                                                           |
-| Object                   | `properties`, `required`, `additionalProperties`, `minProperties`, `maxProperties`, `patternProperties`, `propertyNames` |
-| Binary or encoded string | `contentMediaType`, `contentEncoding` (`format: binary` is not used in 3.1+)                                             |
-| Documentation            | `title`, `description`, `default`, `examples`, `deprecated`                                                              |
-| Access                   | `readOnly`, `writeOnly`                                                                                                  |
-
-- `format` is generally an annotation unless the selected validator is configured to assert it; do not rely on it as a security control. Add explicit bounds and application validation for security-sensitive values.
-- Common formats: `date-time`, `date`, `time`, `duration`, `email`, `uri`, `uuid`; OpenAPI also documents `int32`, `int64`, `float`, `double`.
-- Bound consumer-controlled strings, arrays, maps, and numeric inputs where domain, security, or resource limits require it. Encode meaningful finite limits in the schema when supported; do not invent arbitrary caps.
-- `integer` with `format: int64`: values above 2⁵³ − 1 lose precision in consumers that use IEEE 754 doubles; transmit such identifiers and counters as strings.
-- `pattern` is an unanchored regular expression; anchor it (`^...$`) and keep it ECMA-262-compatible.
+Use `allOf` when every branch must hold, `anyOf` for at least one match and `oneOf` for exactly one. Use `not` or conditional schemas for genuine exclusions or dependencies. A discriminator cannot make overlapping alternatives exclusive. For example, these two variants require distinct tags.
 
 ```yaml
-name: { type: string, minLength: 1, maxLength: 200 }
-tags:
-  {
-    type: array,
-    items: { type: string, maxLength: 50 },
-    maxItems: 20,
-    uniqueItems: true,
-  }
-price:
-  {
-    type: integer,
-    minimum: 0,
-    maximum: 999999999999,
-    description: Minor units.,
-  }
-code: { type: string, pattern: "^[A-Z]{3}$" }
+oneOf:
+  - type: object
+    required: [kind, url]
+    properties:
+      kind: { const: link }
+      url: { type: string, format: uri }
+  - type: object
+    required: [kind, text]
+    properties:
+      kind: { const: inline }
+      text: { type: string, minLength: 1 }
 ```
 
-## Objects and Properties
-
-- Give every consumer-facing property a type and a meaningful description; express applicable constraints in the schema.
-- `required` lists properties that must be present; it does not mean non-null.
-- Closed objects (`additionalProperties: false`, or `unevaluatedProperties: false` in 2020-12) for request bodies when unknown input must be rejected.
-- Response objects stay open so producers can add fields; consumers ignore unknown fields.
-- Dictionary-like data: `additionalProperties` with a value schema plus `maxProperties`.
-- Property names follow one casing style across the whole contract.
-
-```yaml
-OrderCreate: # request: closed, unknown input is rejected
-  type: object
-  properties: { total: { $ref: "#/components/schemas/Money" } }
-  required: [total]
-  unevaluatedProperties: false
-Order: # response: open, fields may be added later
-  type: object
-  properties:
-    { id: { type: string }, total: { $ref: "#/components/schemas/Money" } }
-  required: [id, total]
-```
-
-## Composition
-
-- `allOf`: combine a base and an extension; avoid inheritance deeper than two levels.
-- `oneOf`: exactly one alternative; define mutually exclusive validation constraints. In OpenAPI, an optional discriminator can guide branch selection but does not change the validation result. AsyncAPI's native Schema Object uses a string discriminator, not the OpenAPI object.
-- `anyOf`: at least one alternative; avoid for polymorphic payloads because matching is ambiguous.
-- `not`: exclusion rules; use sparingly.
-- `if`/`then`/`else`: conditional requirements when the host dialect supports them.
-- With `allOf` and closed objects, use `unevaluatedProperties: false` (2020-12); `additionalProperties: false` inside each branch rejects the other branch's fields.
-
-```yaml
-Pet:
-  oneOf:
-    - { $ref: "#/components/schemas/Cat" }
-    - { $ref: "#/components/schemas/Dog" }
-  discriminator:
-    propertyName: kind
-    mapping:
-      { cat: "#/components/schemas/Cat", dog: "#/components/schemas/Dog" }
-Cat:
-  type: object
-  properties: { kind: { const: cat } }
-  required: [kind]
-```
-
-## Nullability and Presence
-
-- Required and non-null: in `required`, no `null` in `type`.
-- Required and nullable: in `required`, `type: [string, "null"]`.
-- Optional: not in `required`.
-- Use type arrays for nullability in 3.1+ and AsyncAPI; the `nullable` keyword belongs to OpenAPI 3.0 only.
-- Define what absence, `null`, and empty mean for every optional field (see payload conventions).
-
-| Intent                | Schema                                                    |
-| --------------------- | --------------------------------------------------------- |
-| Required, never null  | `required: [name]` and `name: { type: string }`           |
-| Required, may be null | `required: [note]` and `note: { type: [string, "null"] }` |
-| Optional              | property not listed in `required`                         |
-
-## Read and Write Variants
-
-- `readOnly: true`: server-generated, never sent by clients (`id`, `createdAt`).
-- `writeOnly: true`: accepted from clients, never returned (`password`, secrets).
-- When create, update, and read shapes differ materially, use separate component schemas (`OrderCreate`, `OrderUpdate`, `Order`) instead of conditional keywords.
-- Server-managed and privileged fields (roles, ownership, tenant) are absent from write schemas to prevent mass assignment.
-
-```yaml
-User:
-  type: object
-  properties:
-    id: { type: string, readOnly: true }
-    email: { type: string, maxLength: 320 }
-    password: { type: string, minLength: 12, maxLength: 128, writeOnly: true }
-```
-
-## Reuse
-
-- Prefer a shared schema when the meaning and constraints are genuinely identical; similarly named fields with different meaning should remain separate.
-- Define each schema once in `components.schemas`; reference with `$ref`.
-- Extract shared value objects (`Money`, `Address`, `Problem`, `PageInfo`).
-- Name schemas `PascalCase` and by meaning, not by operation.
-- Reuse must not erase operation-specific rules: create, update, read, and event payloads often have different writable or required fields.
-- Use the project's existing component or reference layout. Do not duplicate a schema merely to avoid a supported reference, and do not force a separate schema file when the project keeps contracts together.
-
-## Examples
-
-- Provide `examples` per schema and per media type; examples validate against their schema.
-- Use realistic but fictional values; no real personal data or secrets.
-- Show edge shapes: empty arrays, optional fields omitted, nullable fields null.
-
-## Anti-Patterns
-
-- `type: object` with no properties for structured data.
-- Unbounded strings, arrays, and maps.
-- Optional meaning "may be null" and vice versa.
-- Enums mirroring internal numeric codes.
-- Overlapping `oneOf` branches, or relying on a discriminator to make overlapping branches valid.
-- `format` used as the only validation of important inputs.
-- `additionalProperties: true` on request schemas by default.
-
-## Checklist
-
-- [ ] Only keywords of the host dialect are used.
-- [ ] Every property has a type and meaningful description; applicable domain and resource bounds are explicit.
-- [ ] `required`, nullability, and optionality are consistent.
-- [ ] Request objects are closed or the openness is intentional.
-- [ ] Read-only and write-only fields are marked; privileged fields are absent from writes.
-- [ ] Shared schemas are defined once.
-- [ ] Examples validate.
+- Verify each branch with valid, missing and conflicting tags. Use `required` in an `if` schema when the condition should apply only if the tested property is present. A `properties` constraint alone can succeed when that property is absent.
+- Check `additionalProperties: false` against properties declared in that same schema. A closed base can reject an extension even if another branch defines its fields. See `TaxedAmount` in the [OpenAPI template](../../assets/openapi.yaml) for closure at the composed boundary.
+- Validate examples against the resolved schema in the appropriate request or response context. Include boundary values, unknown fields and instances that match zero or multiple `oneOf` branches. Check serialization and business constraints separately where the schema cannot express them.

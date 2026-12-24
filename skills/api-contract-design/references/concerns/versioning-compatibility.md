@@ -1,134 +1,38 @@
 # Versioning and Compatibility
 
-## Scope
+## Readers and Writers
 
-- Evolving contracts without breaking consumers; classification of changes; deprecation lifecycle.
+Identify the supported baseline by version or revision and list the participants that can upgrade independently. Compare the proposal with the resolved definitions and documented behavior before editing. Include affected operations, generated clients and retained messages. If the baseline or consumer policy is missing, identify which conclusions remain uncertain.
 
-## Compatibility Model
+| Direction                    | Question                                                                                                          |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Old client to new provider   | Are all supported requests still accepted with the same effects?                                                  |
+| New provider to old client   | Can existing clients interpret results, failures and additional data?                                             |
+| New client with old provider | During rollout or rollback, does the provider understand new requests and can the client interpret old responses? |
+| Old writer to new reader     | Can the new reader process retained records or old responses?                                                     |
+| New writer to old reader     | Can the old reader process new records, including unexpected values?                                              |
 
-- **Backward compatibility:** consumers written against the old contract keep working with the new provider.
-- **Forward compatibility:** old providers tolerate messages from new consumers (tolerant reader: ignore unknown fields).
-- **Hyrum's Law:** with enough users, every observable behavior is depended on, including field order, timing, and error text; treat observable changes as potentially breaking.
-- In message-based systems both directions matter, because producers and consumers deploy independently.
-- Every consumer-visible behavior is part of the contract.
+With Confluent Schema Registry terminology, backward checks a new reader against old data, forward checks an old reader against new data and full checks both. Confirm the subject, schema format, compatibility mode and versions covered. A check against the previous version can miss failures with older retained data. See [Schema Evolution and Compatibility](https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html).
 
-## Change Classification
+## Classification
 
-| Class    | Rule                                                 |
-| -------- | ---------------------------------------------------- |
-| Additive | Existing consumers keep working without changes      |
-| Breaking | Some correct existing consumer can fail or misbehave |
+A change breaks compatibility when a supported consumer can fail or lose a prior guarantee while still honoring the prior contract. Classify each change by direction and evidence, distinguishing compatible additions, other compatible changes, breaks and unresolved risks. Treat uncertainty as a potential break for rollout and approval and identify the evidence needed to resolve it.
 
-**Additive:**
+| Change                                                                 | Check                                                                                                                                                                                   |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New optional input                                                     | Check that omission preserves existing behavior and that old servers handle the new input without silently losing intent.                                                               |
+| Required input or narrower validation                                  | Replay previously valid omissions, ranges, encodings and combinations. Rejection of a supported request is breaking.                                                                    |
+| New output field, enum value, variant or event                         | Check closed schemas, generated deserializers, exhaustive switches, subscription filters and unknown-value policy. Check that the new reader still accepts older payloads or responses. |
+| Removed or renamed field, method, address or identifier                | Check callers, generated names, routing, historical payloads and replacements. A stable wire shape can still break source users.                                                        |
+| Different type, units, meaning, nullability, default or precision      | Check accepted inputs and promised outputs separately, including behavior on missing data.                                                                                              |
+| Changed status, error, scope, ordering, pagination, delivery or timing | Check automated recovery, access, traversal, duplicate effects and commitments to existing consumers.                                                                                   |
 
-- New optional request field, parameter, header.
-- New response field (when consumers ignore unknown fields).
-- New operation, endpoint, event type, channel, RPC, or type.
-- New enum value or union member on output when the contract states that consumers must tolerate unknown values.
-- Relaxing request validation.
-- Documentation-only changes.
+Check three kinds of impact where applicable. Verify the wire shape and encoding, the public types and symbols used by generated clients, and observable behavior such as defaults, errors and side effects. Resolve references and inherited rules before comparing, and supplement automated checks with representative calls or messages across supported versions. See the format guidance for [Protobuf](../contracts/protobuf.md#evolution-and-verification), [GraphQL](../contracts/graphql-sdl.md#validation-and-evolution), [OpenAPI](../contracts/openapi.md#operations-and-parameters) and [AsyncAPI](../contracts/asyncapi.md#channels-and-operations).
 
-**Breaking:**
+## Release and Retirement
 
-- Removing or renaming any operation, field, parameter, enum value, event type, channel, or RPC.
-- Making an optional request field or parameter required; adding a required field.
-- Changing a field's type, format, units, meaning, or default value.
-- Tightening request validation (shorter limits, new patterns).
-- Changing response guarantees (non-null to nullable; removing documented values; reducing precision).
-- Changing status codes, error codes, or error types consumers handle.
-- Changing authentication, scopes, or required permissions.
-- Changing pagination, ordering, or identifier formats.
-- Changing delivery or ordering guarantees; changing message keys.
-- Adding an enum value or union member, unless the contract states that consumers must tolerate unknown values.
-- Renaming an `operationId` or another identifier that generated code depends on.
-- Changing a protobuf field number or reusing a removed number or name.
-
-When classification is uncertain, treat the change as breaking. Breaking changes need explicit user approval, a migration path, and a deprecation period.
-
-| Change                                                               | Class    |
-| -------------------------------------------------------------------- | -------- |
-| Add optional request field `description`                             | Additive |
-| Add response field `owner`                                           | Additive |
-| Remove response field `status`                                       | Breaking |
-| Make optional request field `status` required                        | Breaking |
-| Reduce request `name` maxLength from 200 to 100                      | Breaking |
-| Add enum value `DELETED` with no tolerance statement in the contract | Breaking |
-| Rename `operationId` `listProjects` to `listAllProjects`             | Breaking |
-| Add operation `archiveProject`                                       | Additive |
-
-## Versioning Strategies
-
-| Strategy                          | Use                                                               |
-| --------------------------------- | ----------------------------------------------------------------- |
-| Major version in URI path (`/v2`) | HTTP APIs with uncontrolled consumers; visible and cache-friendly |
-| Version in media type or header   | When URIs must stay stable; requires client discipline            |
-| Version-less evolution            | GraphQL; additive changes plus deprecation                        |
-| Versioned package                 | gRPC (`package company.domain.v1`)                                |
-| Versioned message type or channel | Messaging, WebSocket subprotocol, webhooks                        |
-
-- Use one strategy per surface; only major versions appear in identifiers.
-- `info.version` follows semantic versioning: major for breaking, minor for additive, patch for corrections.
-- Prefer additive evolution; introduce a new major version only for unavoidable breaking changes.
-- Limit concurrently supported majors (typically two) and publish the support window.
-- Opt-in behavior changes use new fields or parameters, not silent changes.
-
-**Example:** `/v1/orders` becomes `/v2/orders` for a breaking change; `info.version` moves from `1.4.0` to `2.0.0`. An additive change keeps `/v1` and moves `info.version` from `1.4.0` to `1.5.0`.
-
-## Deprecation and Sunset
-
-- **Lifecycle:** announce, mark deprecated, monitor usage, set sunset date, remove.
-- **Contract markers:** `deprecated: true` (OpenAPI), `@deprecated(reason: ...)` (GraphQL), `[deprecated = true]` (Protobuf); where a format has no flag, state it in the description.
-- Name the replacement and the sunset date in the description.
-- HTTP runtime signals:
-  - `Deprecation: @<unix-timestamp>` (RFC 9745; the value is a date item, for example `@1688169599`).
-  - `Sunset: <HTTP-date>` (RFC 8594).
-  - `Link` headers with relation `deprecation` (RFC 9745) and `sunset` (RFC 8594) pointing to documentation.
-- Track usage per deprecated element; remove only after the sunset date, and extend when active consumers remain.
-- Provide a migration guide and run old and new versions in parallel during the sunset period.
-
-```http
-Deprecation: @1788220800
-Sunset: Tue, 01 Dec 2026 00:00:00 GMT
-Link: <https://example.com/docs/migrate-v2>; rel="deprecation"; type="text/html"
-```
-
-## Per-Format Rules
-
-- **OpenAPI:** compare documents; changes to `required`, types, enums, status codes, parameters, and security are the main breaking vectors; new optional response properties require checking whether consumers accept unknown fields.
-- **JSON payloads:** closed request schemas make new client fields rejected by old servers; response schemas stay open.
-- **Protobuf:**
-  - Never renumber or reuse fields; `reserved` removed numbers and names.
-  - Adding fields and enum values is compatible.
-  - Changing a type incompatibly, moving fields into or out of a `oneof`, and renaming a package, service, or RPC are breaking.
-  - `buf breaking` is a common automated check.
-- **GraphQL:** add freely; deprecate before removing; changing nullability, argument requirements, or types is breaking in the directions listed in the GraphQL SDL reference.
-- **AsyncAPI and messaging:** schema compatibility modes (backward, forward, full) per channel; breaking changes publish a new message type version or channel; keep old versions until all consumers migrate.
-- **Webhooks:** pin a payload version per subscription; additive changes are unannounced; breaking changes follow the migration window.
-
-## Update Procedure
-
-1. Read the current contract, project compatibility policy, relevant descriptions, and linked documentation.
-2. Apply the requested change.
-3. Diff old and new contracts; list every difference.
-4. Classify each difference (additive or breaking) using this reference.
-5. For each breaking difference: present options (additive alternative, new version, opt-in field), obtain approval, add migration and deprecation information.
-6. Record classification in the hand-off; update deprecation markers, affected element descriptions, and migration documentation where needed.
-
-## Anti-Patterns
-
-- Silent behavior changes under the same version.
-- Removing fields without deprecation.
-- New required request fields in a minor release.
-- Version numbers in every identifier (`v1.2.3` in URIs).
-- Supporting unlimited old versions indefinitely.
-- Reusing removed names or numbers for new meaning.
-- Deprecation without replacement, date, or usage tracking.
-
-## Checklist
-
-- [ ] Every change is classified; uncertain ones are treated as breaking.
-- [ ] Breaking changes have approval, migration path, and deprecation signals.
-- [ ] One versioning strategy per surface; only major versions in identifiers.
-- [ ] `info.version` change matches the change class.
-- [ ] Deprecated elements carry replacement and sunset date.
-- [ ] Format-specific rules (reserved fields, nullability, schema compatibility) applied.
+1. Prefer an additive alternative or explicit opt-in. If a break is needed, propose the replacement, migration steps, affected parties and approval required by the [workflow](../../SKILL.md#workflow). Keep the supported definition intact pending approval.
+2. Follow the surface's version policy. Options include an HTTP path or media type, a new RPC package, a distinct event schema or channel, a negotiated subprotocol or staged GraphQL deprecation. Apply semantic versioning only where adopted. Keep the format version independent.
+3. Plan deployment order, coexistence, consumer migration and rollback. For example, verify that deployed readers tolerate a new event variant before emitting it, and check that a rolled-back reader can process events already written. Check queued records and replay windows before retirement.
+4. Mark deprecated elements using the format's supported mechanism and document the replacement, support window and migration guidance. For HTTP, `Deprecation` signals when a resource became or becomes deprecated using a Structured Field Date such as `@1788220800`. `Sunset` expresses expected unavailability using an HTTP date. See [RFC 9745](https://www.rfc-editor.org/rfc/rfc9745.html) and [RFC 8594](https://www.rfc-editor.org/rfc/rfc8594.html).
+5. Confirm consumer readiness and retirement authority. Track actual usage where possible and escalate remaining consumers or missing evidence. Compare the delivered change and migration instructions with the approved plan.

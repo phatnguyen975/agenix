@@ -1,153 +1,40 @@
 # gRPC
 
-## Scope
+## Service and Method Design
 
-- Typed RPC over HTTP/2 described by Protobuf service definitions.
-- Covers service and method design, errors, deadlines, retries, streaming, and operational endpoints.
+Group related methods by capability and choose stable service and method names. Follow established conventions for package versions and resource methods such as `GetOrder` or `ListOrders`. Give each request and result the fields its role needs. For Protobuf definitions, follow [Services and Messages](../contracts/protobuf.md#services-and-messages).
 
-## Service Design
+| Shape            | Fit                                 | Define                                                          |
+| ---------------- | ----------------------------------- | --------------------------------------------------------------- |
+| Unary            | One request and one result          | Completion, refusal and ambiguous timeout                       |
+| Server streaming | Watch, feed or progressive download | Initial snapshot, order, gaps and final status                  |
+| Client streaming | Upload or aggregation               | Item identity, partial processing, half-close and final reply   |
+| Bidirectional    | Independent sequences on one call   | Correlation, per-direction order and termination by either side |
 
-- One service per cohesive capability; avoid one service holding unrelated methods.
-- Package carries the major version: `company.domain.v1`.
-- Service names are nouns ending in `Service`; method names are verbs in `PascalCase` (`GetOrder`, `CreateOrder`).
-- Resource-oriented services use standard methods (`Get`, `List`, `Create`, `Update`, `Delete`) before custom methods.
-- Keep the service surface small; each method has one clear purpose.
+## Status and Recovery
 
-| Good                                                                | Bad                                                                                                     |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `package company.orders.v1;`                                        | `package orders;` (no version)                                                                          |
-| `service OrderService`                                              | `service Orders`, `service OrderAPI`                                                                    |
-| `rpc CreateOrder(CreateOrderRequest) returns (CreateOrderResponse)` | `rpc createOrder(Order) returns (Order)` (generic model obscures the method-specific write/read shapes) |
+Select a [gRPC status](https://grpc.io/docs/guides/status-codes/) that tells the caller how to recover. Document relevant method outcomes and safe details. Use the [richer error model](https://grpc.io/docs/guides/error/) only when clients and intermediaries preserve it.
 
-## Method Shapes
+| Situation                               | Typical Code and Action                                                    |
+| --------------------------------------- | -------------------------------------------------------------------------- |
+| Invalid regardless of state             | `INVALID_ARGUMENT`, correct the request                                    |
+| Outside the current range               | `OUT_OF_RANGE`, check bounds or end traversal                              |
+| State must change before retry          | `FAILED_PRECONDITION`, resolve the condition                               |
+| Concurrent conflict                     | `ABORTED`, restart the larger operation with fresh state                   |
+| Missing resource or duplicate creation  | `NOT_FOUND` or `ALREADY_EXISTS`, reconcile identity                        |
+| Invalid identity or insufficient rights | `UNAUTHENTICATED` or `PERMISSION_DENIED`, check credentials or permissions |
+| Capacity or quota                       | `RESOURCE_EXHAUSTED`, inspect limits and any retry delay                   |
+| Transient unavailability                | `UNAVAILABLE`, retry only when safe                                        |
+| Cancelled or timed out                  | `CANCELLED` or `DEADLINE_EXCEEDED`, reconcile possible committed effects   |
 
-| Shape                   | Use                                                                       |
-| ----------------------- | ------------------------------------------------------------------------- |
-| Unary                   | Single request, single response; default                                  |
-| Server streaming        | One request, a sequence of responses (feeds, large result sets, progress) |
-| Client streaming        | A sequence of requests, one response (uploads, aggregation)               |
-| Bidirectional streaming | Independent request and response sequences on one call                    |
+- For rich errors, select appropriate `google.rpc.Status` details such as `ErrorInfo` for stable reason and domain, `BadRequest` for field violations, or `RetryInfo` and `QuotaFailure` for limits. Keep details bounded and check trailer support.
+- Set a realistic deadline and verify propagation of the remaining time to downstream calls. Define which work stops on cancellation and how clients reconcile effects that may already have committed. See [Deadlines](https://grpc.io/docs/guides/deadlines/) and [Cancellation](https://grpc.io/docs/guides/cancellation/).
+- Verify retryable codes, attempt limits, backoff and throttling. Receipt of response headers commits the RPC for gRPC retry purposes and ends automatic retry attempts. Define the business commit point separately and use [operation identity](../concerns/idempotency-retries-concurrency.md#duplicate-suppression) where needed. See the [gRPC retry guide](https://grpc.io/docs/guides/retry/).
 
-- Choose unary unless streaming has a concrete benefit.
-- Large payloads: stream chunks instead of one oversized message.
+## Streams and Deployment Boundaries
 
-## Messages
-
-- Prefer method-specific request and response messages named `<Method>Request` and `<Method>Response`. Reuse a type only when the directions have genuinely identical semantics and constraints, such as a symmetric bidirectional-stream frame. In Protobuf Edition 2026, keep service-specific messages local unless another `.proto` file must import them; export only reusable top-level message/enum types.
-- Use a method-specific empty message or `google.protobuf.Empty` for a genuinely empty side, according to project conventions and evolution needs; do not add empty placeholders without a semantic reason.
-- Reuse a message across methods only when its meaning, presence rules, constraints, and compatibility expectations are genuinely identical. Do not reuse merely because fields happen to match today. Do not use bare scalars as request or response.
-- Standard list requests: `page_size`, `page_token`; responses: `next_page_token`.
-- Partial updates: an explicit `google.protobuf.FieldMask` (`update_mask`) in the request.
-- Retry-safe creates: a client-generated `request_id` or idempotency key backed by defined server-side deduplication, scope, retention, and replay behavior.
-- Field constraints use Protovalidate annotations when the project uses them.
-- Use well-known types (`Timestamp`, `Duration`) for time values.
-
-## Errors
-
-- Canonical status codes: `OK`, `CANCELLED`, `UNKNOWN`, `INVALID_ARGUMENT`, `DEADLINE_EXCEEDED`, `NOT_FOUND`, `ALREADY_EXISTS`, `PERMISSION_DENIED`, `RESOURCE_EXHAUSTED`, `FAILED_PRECONDITION`, `ABORTED`, `OUT_OF_RANGE`, `UNIMPLEMENTED`, `INTERNAL`, `UNAVAILABLE`, `DATA_LOSS`, `UNAUTHENTICATED`.
-- Return the most specific code; `UNKNOWN` and `INTERNAL` mean server fault.
-- `INVALID_ARGUMENT` for arguments invalid regardless of system state; `FAILED_PRECONDITION` for state-dependent rejection; `OUT_OF_RANGE` for bounds that depend on current state.
-- `UNAUTHENTICATED` for missing or invalid credentials; `PERMISSION_DENIED` for authenticated callers without permission.
-- Structured details travel in `google.rpc.Status.details` (for example `ErrorInfo`, `BadRequest`, `RetryInfo`, `QuotaFailure`); machine-readable `reason` and `domain` in `ErrorInfo`.
-- Document each method's possible codes in comments.
-
-**Example:** status with structured details (text format).
-
-```
-code: FAILED_PRECONDITION
-message: "Insufficient stock for sku ABC-1"
-details {
-  [type.googleapis.com/google.rpc.ErrorInfo] {
-    reason: "INSUFFICIENT_STOCK"
-    domain: "inventory.example.com"
-    metadata { key: "sku" value: "ABC-1" }
-  }
-}
-```
-
-## Deadlines and Retries
-
-- Every client call sets a deadline; servers check and propagate the remaining deadline to downstream calls.
-- A missing deadline means unbounded waiting; never rely on defaults.
-- Retry only idempotent methods, or methods protected by a `request_id`/idempotency key with defined server-side deduplication and replay semantics.
-- `UNAVAILABLE` is retryable.
-- `DEADLINE_EXCEEDED` and `RESOURCE_EXHAUSTED` are retried only for idempotent methods, with backoff; for `RESOURCE_EXHAUSTED`, wait at least the server-provided retry delay.
-- Retry policy through service configuration: `maxAttempts`, `initialBackoff`, `maxBackoff`, `backoffMultiplier`, `retryableStatusCodes`; use retry throttling to prevent retry storms.
-- Exponential backoff with jitter; bounded attempts.
-
-**Example:** client service configuration (JSON) with a deadline and a retry policy.
-
-```json
-{
-  "methodConfig": [
-    {
-      "name": [
-        { "service": "company.orders.v1.OrderService", "method": "GetOrder" }
-      ],
-      "timeout": "2s",
-      "retryPolicy": {
-        "maxAttempts": 3,
-        "initialBackoff": "0.1s",
-        "maxBackoff": "1s",
-        "backoffMultiplier": 2,
-        "retryableStatusCodes": ["UNAVAILABLE"]
-      }
-    }
-  ]
-}
-```
-
-## Streaming
-
-- gRPC streaming has transport flow control, but applications must still bound queues and define slow-consumer behavior; do not buffer unboundedly on either side.
-- Define message ordering, completion, and cancellation semantics in comments.
-- Long-lived streams: define maximum duration, keepalive, and resume strategy (a cursor or last-processed identifier in the request).
-- Set maximum send and receive message sizes explicitly on clients, servers, gateways, and proxies. Defaults vary by implementation and version; never rely on a generic default.
-
-## Metadata and Security
-
-- Credentials travel in call metadata (`authorization`) over TLS; mutual TLS for service-to-service identity.
-- Per-method authorization; carry caller identity from credentials, never from request fields.
-- Define which metadata keys are part of the contract (trace context, tenant, locale).
-- Browsers cannot call native gRPC directly; if browser access is required, define gRPC-Web or a gateway as a distinct consumer-facing surface and document its endpoint, authentication, and compatibility behavior in the relevant API documentation.
-- Server reflection: enable by explicit policy per environment.
-
-## Operations
-
-- Implement `grpc.health.v1.Health` (`Check`, `Watch`) when the deployment platform uses the standard gRPC health protocol; document service names and serving-state semantics.
-- Return `UNIMPLEMENTED` for methods a server does not support.
-- Graceful shutdown: refuse new calls, drain in-flight calls within a deadline.
-
-## Evolution
-
-- Never renumber or reuse field numbers; `reserved` removed numbers and names.
-- Adding fields, methods, and services is additive; removing or changing types is breaking.
-- Breaking change: new package version (`v2`) served alongside `v1`.
-- Deprecate with `[deprecated = true]` and a comment naming the replacement.
-
-## Contract Mapping
-
-- `.proto` file: edition declaration, versioned package, services, request/response messages, enums, comments.
-- Protobuf does not define runtime authentication, rate limiting, deadlines, retry policy, or gateway exposure. Document consumer-facing behavior on the relevant service/RPC or in linked gRPC/API documentation, and enforce it in the service or gateway.
-- Use HTTP annotations (`google.api.http`) only when a compatible transcoding gateway is part of the supported surface; document the generated HTTP mapping alongside that surface.
-
-## Anti-Patterns
-
-- Reusing a generic message across methods when their semantics, presence rules, or constraints differ.
-- `google.protobuf.Empty` as response of a method that may later return data.
-- Calls without deadlines.
-- Retrying non-idempotent methods without a functioning deduplication mechanism.
-- Business errors encoded in successful responses.
-- Using `OK` with an error field instead of status codes.
-- Large messages instead of streaming.
-- Reflection and verbose error details exposed publicly.
-
-## Checklist
-
-- [ ] Package is versioned; services and methods follow naming rules.
-- [ ] Request/response types are method-specific where their semantics differ; any reuse has identical meaning, presence rules, constraints, and compatibility expectations.
-- [ ] Lists use `page_size` and `page_token`; updates use field masks.
-- [ ] Possible status codes are documented per method.
-- [ ] Deadline and retry guidance is recorded.
-- [ ] Streaming methods define ordering, completion, cancellation, and limits.
-- [ ] Health checking is specified for deployed services.
+- Specify ordering within each direction, maximum message sizes across all hops and the slow-peer policy. Define which messages may already have taken effect when a stream ends with a non-OK final status. For client streaming or bidirectional calls, specify what a client half-close means and when the server may still send results.
+- Keep keepalive policy separate from the call deadline and application progress. If a stream supports resume, define token scope, expiry, replay and duplicate handling. Walk a cancellation during processing and a disconnect after partial delivery.
+- Define caller identity, method and resource permissions, transport security and permitted metadata such as authorization, trace context and locale. Document consumer-visible policies in RPC comments or linked service documentation.
+- For browser clients, check gRPC-Web or gateway support for the selected call shape. For transcoding, compare HTTP bindings, field paths, JSON mapping, error translation and authorization with the native contract.
+- Document reflection access, graceful drain and [health checks](https://grpc.io/docs/guides/health-checking/) when consumers or routing depend on them. For the standard health service identify service names and applicable `Check` or `Watch` behavior.

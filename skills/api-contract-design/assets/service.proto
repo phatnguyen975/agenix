@@ -1,201 +1,150 @@
-// Protobuf contract template (gRPC). Baseline: Edition 2026; fallback Edition 2024, then proto3 only for legacy toolchains.
-//
-// HOW TO FILL
-//   1. Replace placeholder names (package, service, messages, options) with project values.
-//   2. Keep a versioned package (company.domain.v1). Give each unary RPC dedicated request/response
-//      messages; for streaming RPCs, use explicit directional envelopes or intentionally shared event types.
-//   3. Comment each public RPC and field where useful: behavior, constraints, idempotency, relevant status
-//      codes, and deadline expectations. Comments document behavior; they do not enforce runtime policy.
-//   4. Never reuse or renumber field numbers; reserve removed numbers and names.
-//   5. State field constraints with Protovalidate annotations when the project uses them; otherwise document
-//      them and ensure runtime validation exists.
-//   6. Export only top-level symbols intentionally imported by other .proto files. Edition 2026 STRICT
-//      visibility is a compile-time import rule, not runtime authorization.
-//   7. Delete the "COVERAGE" section at the end and all comments that start with "TEMPLATE" before delivery.
-//   8. For Edition 2024, change the declaration to `edition = "2024";` and remove Edition 2026-only feature
-//      settings while preserving Edition 2024 features the project uses. For proto3, use `syntax = "proto3";`,
-//      add `optional` where scalar presence is needed, quote names in `reserved`, and remove Edition-only
-//      constructs (features, `export`, `local`, `import option`).  Recheck presence, defaults, JSON mapping
-//      and import visibility before adopting the result.
-edition = "2026";            // use Edition 2024 or proto3 only when required by the project toolchain
+// Protobuf Edition 2026 (protoc 36.0+). Keep selected RPCs, their types and imports.
 
-package company.orders.v1;   // major version in the package
+edition = "2026";
 
-import "google/protobuf/timestamp.proto";
+package company.orders.v1;
+
 import "google/protobuf/duration.proto";
 import "google/protobuf/field_mask.proto";
-// import "google/protobuf/any.proto";            // TEMPLATE: google.protobuf.Any for unavoidable open-ended payloads
-// import "google/protobuf/struct.proto";         // TEMPLATE: google.protobuf.Struct for unavoidable free-form JSON
-// import "buf/validate/validate.proto";          // OPTIONAL: add only when the project uses Protovalidate.
-// import public "google/protobuf/empty.proto";   // TEMPLATE: re-exports imported symbols to files that import this one
-// import option "my/custom/options.proto";       // Edition 2024+: import custom options only, without symbols
+import "google/protobuf/timestamp.proto";
 
-// File-level options and features (set only when they differ from the edition defaults).
-option go_package = "example.com/gen/company/orders/v1;ordersv1";  // language options are project-specific
-option java_package = "com.company.orders.v1";
-// option features.field_presence = EXPLICIT;            // EXPLICIT | IMPLICIT | LEGACY_REQUIRED
-// option features.enum_type = OPEN;                     // OPEN | CLOSED
-// option features.repeated_field_encoding = PACKED;     // PACKED | EXPANDED
-// option features.utf8_validation = VERIFY;             // VERIFY | NONE
-// option features.message_encoding = LENGTH_PREFIXED;   // LENGTH_PREFIXED | DELIMITED
-// option features.json_format = ALLOW;                  // ALLOW | LEGACY_BEST_EFFORT
-// option features.enforce_naming_style = STYLE2026;     // STYLE2026 | STYLE2024 | STYLE_LEGACY
-// Edition 2026 defaults to STRICT symbol visibility; export public symbols explicitly. Override only when the project has a documented policy.
-
-// OrderService manages the order lifecycle.
+// Use TLS, bearer authorization metadata and a deadline on each call.
+// Reads require orders:read, writes orders:write and Chat orders:chat.
+// Missing or invalid credentials return UNAUTHENTICATED. Denied access returns PERMISSION_DENIED.
 service OrderService {
-  option deprecated = false;
-
-  // GetOrder returns one order; no side effects.
-  // Errors: NOT_FOUND, PERMISSION_DENIED, UNAUTHENTICATED, INVALID_ARGUMENT.
-  // Clients should set a deadline; the recommended unary default is 2 seconds.
+  // Unknown IDs return NOT_FOUND. Malformed IDs return INVALID_ARGUMENT.
+  // Example interactive deadline is two seconds.
   rpc GetOrder(GetOrderRequest) returns (GetOrderResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;   // NO_SIDE_EFFECTS | IDEMPOTENT | IDEMPOTENCY_UNKNOWN
+    option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // ListOrders returns a page of orders, newest first. No side effects.
-  // Errors: INVALID_ARGUMENT (invalid page_token), PERMISSION_DENIED, RESOURCE_EXHAUSTED.
-  // Clients should set a deadline; use the service's documented default when none is supplied.
+  // Live results sort by creation time descending, then ID ascending.
+  // Invalid or expired tokens return INVALID_ARGUMENT. Restart without the token.
   rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // CreateOrder creates an order.
-  // Replaying the same request_id and identical request within the retention window returns the original result.
-  // Errors: INVALID_ARGUMENT, ALREADY_EXISTS, FAILED_PRECONDITION, RESOURCE_EXHAUSTED, UNAVAILABLE.
-  // Clients set a deadline; use the documented asynchronous job flow when creation can exceed 5 seconds.
+  // Reuse the account-scoped request_id and payload for 24-hour replay across
+  // CreateOrder and ImportOrders. A changed payload returns ALREADY_EXISTS.
+  // Check the outcome before retrying after expiry.
   rpc CreateOrder(CreateOrderRequest) returns (CreateOrderResponse) {
     option idempotency_level = IDEMPOTENT;
   }
 
-  // UpdateOrder changes the fields named in update_mask, conditional on the supplied etag.
-  // Retry is not guaranteed: after a successful first attempt the same etag may be stale.
-  // Errors: NOT_FOUND, ABORTED (etag mismatch), INVALID_ARGUMENT, PERMISSION_DENIED.
-  // Clients must set a deadline and must not retry an ambiguous result without reconciliation.
+  // Apply the mask if etag matches the current version. A missing order returns
+  // NOT_FOUND, a stale etag returns ABORTED, and invalid input returns INVALID_ARGUMENT.
+  // If the outcome is uncertain, refetch before retrying.
   rpc UpdateOrder(UpdateOrderRequest) returns (UpdateOrderResponse) {
     option idempotency_level = IDEMPOTENCY_UNKNOWN;
-    // TEMPLATE: optional REST transcoding when a gateway is used (requires importing google/api/annotations.proto):
-    // option (google.api.http) = { patch: "/v1/orders/{order.id}" body: "order" };
   }
 
-  // WatchOrders streams order change events (server streaming); it has no side effects.
-  // Ordering: per order identifier. Resume with resume_token. Ends on cancellation or deadline expiry.
-  // Errors: INVALID_ARGUMENT, PERMISSION_DENIED, UNAUTHENTICATED, RESOURCE_EXHAUSTED.
-  // Clients set a deadline appropriate to the stream lifetime and reconnect with the last resume_token.
+  // Changes are ordered per order. Resume from the last processed token within one hour.
+  // An expired token returns OUT_OF_RANGE. Refresh state and start a new stream.
+  // Changes between the refresh and restart can be missed.
+  // Delivery ends on cancellation or deadline expiry.
   rpc WatchOrders(WatchOrdersRequest) returns (stream WatchOrdersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // ImportOrders accepts a stream of orders (client streaming) and returns a summary.
-  // A transport failure can leave partial work; use the documented import ID and reconciliation flow.
-  // Errors: INVALID_ARGUMENT, PERMISSION_DENIED, RESOURCE_EXHAUSTED, UNAVAILABLE.
-  // Clients set a bounded deadline or use a long-running job API for large imports.
+  // Half-close to get the summary. More than 10,000 items returns RESOURCE_EXHAUSTED.
+  // Commits survive disconnects. Retry each item with its original request_id and
+  // payload within 24 hours to replay its outcome in the new summary.
   rpc ImportOrders(stream ImportOrdersRequest) returns (ImportOrdersResponse);
 
-  // Chat exchanges messages on one call (bidirectional streaming).
-  // Ordering is preserved within each direction; clients handle cancellation and reconnect explicitly.
-  // Errors: INVALID_ARGUMENT, PERMISSION_DENIED, RESOURCE_EXHAUSTED, UNAVAILABLE.
-  // Clients set a deadline appropriate to the session and apply backpressure to outbound messages.
+  // Each direction preserves order. New sessions start without replay.
+  // More than 1,000 messages in either direction returns RESOURCE_EXHAUSTED.
+  // Oversized text returns INVALID_ARGUMENT. Pace writes with gRPC flow control.
   rpc Chat(stream ChatMessage) returns (stream ChatMessage);
 
-  // LegacyGetOrder is a read-only alias replaced by GetOrder.
-  // No side effects. Errors: NOT_FOUND, PERMISSION_DENIED, UNAUTHENTICATED.
-  // Clients should set the same deadline policy as GetOrder.
+  // Alias for GetOrder. Use GetOrder for new clients.
   rpc LegacyGetOrder(GetOrderRequest) returns (GetOrderResponse) {
     option deprecated = true;
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }
 
-// Order is a reusable response model; export it because other .proto files may import it.
+// Shared response model.
 export message Order {
-  // Output only. Stable opaque identifier.
+  // Stable, server-assigned opaque identifier.
   string id = 1;
-  // Current lifecycle state.
   OrderStatus status = 2;
-  // Total amount in minor units.
   Money total = 3;
-  // Optional free text; explicit presence distinguishes unset from empty.
+  // Explicit presence distinguishes unset from empty.
   string note = 4;
-  // Output only. Creation time.
   google.protobuf.Timestamp create_time = 5;
-  // Output only. Version validator for optimistic concurrency.
+  // Server-assigned version for conditional updates.
   string etag = 6;
-  // User-visible tags; maximum count is enforced by the service.
+  // At most 20 tags, each up to 64 bytes.
   repeated string tags = 7;
-  // Custom labels with documented key/value and total-size bounds.
+  // Up to 20 labels. Keys have a 64-byte limit and values a 256-byte limit.
   map<string, string> labels = 8;
   oneof fulfilment {
     string pickup_location_id = 9;
     Address shipping_address = 10;
   }
-  string legacy_reference = 11 [deprecated = true];   // Deprecated: use id.
-  reserved 12, 13;                                    // removed fields: numbers are never reused
-  reserved old_name, retired_field;                   // Edition syntax: unquoted names
+  // Use id for new clients.
+  string legacy_reference = 11 [deprecated = true];
+
+  reserved 12, 13;
+  reserved old_name, retired_field;
 }
 
-// OrderStatus is the lifecycle state of an order.
 export enum OrderStatus {
-  // Unspecified; never use as a persisted business state.
+  // Valid as a default. Persist an explicit business state.
   ORDER_STATUS_UNSPECIFIED = 0;
   // Awaiting payment.
   ORDER_STATUS_PENDING = 1;
-  // Payment confirmed.
   ORDER_STATUS_PAID = 2;
   // Dispatched to the customer.
   ORDER_STATUS_SHIPPED = 3;
-  // Cancelled; cannot be reopened.
+  // Terminal state.
   ORDER_STATUS_CANCELLED = 4;
   reserved 5;
 }
 
-// Money is an amount in minor units with an ISO 4217 currency code.
+// The service requires both fields.
 export message Money {
-  // Non-negative integer minor units, from 0 through 999999999999 inclusive; for EUR, 1250 means EUR 12.50.
+  // Minor units from 0 to 999999999999 inclusive. For EUR, 1250 means EUR 12.50.
   int64 amount = 1;
-  // Three-letter ISO 4217 code supported by the service (ISO 4217).
+  // Supported ISO 4217 alpha-3 code.
   string currency = 2;
 }
 
 export message Address {
-  // First address line; maximum length and normalization are service-enforced.
+  // At most 200 Unicode code points.
   string line1 = 1;
-  // City or locality.
   string city = 2;
   // ISO 3166-1 alpha-2 country code.
   string country_code = 3;
 }
 
 message GetOrderRequest {
-  // Required. Order identifier.
+  // Required order identifier.
   string order_id = 1;
 }
 message GetOrderResponse {
-  // Requested order.
   Order order = 1;
 }
 
 message ListOrdersRequest {
-  // Requested page size; 0 selects the service default of 20; valid explicit range is 1..100.
+  // Use 1..100. Omission or zero selects 20.
   int32 page_size = 1;
-  // Opaque token from a previous response.
+  // Use next_page_token. It binds the caller and filter and expires in one hour.
   string page_token = 2;
-  // Optional filter expression (documented grammar).
-  string filter = 3;
-  // Optional ordering, for example "create_time desc".
-  string order_by = 4;
+  // Omit for all states or pass a known business state.
+  OrderStatus status = 3;
 }
 message ListOrdersResponse {
-  // Orders in the requested sort order.
   repeated Order orders = 1;
   // Empty when there are no more pages.
   string next_page_token = 2;
 }
 
+// Order limits apply to tags and labels. Fulfilment is optional.
 message OrderCreate {
-  // Required by the service; use Protovalidate or runtime validation to enforce presence.
+  // Required.
   Money total = 1;
-  // Optional free text; explicit presence distinguishes unset from empty.
+  // At most 500 Unicode code points. Unset and empty are distinct.
   string note = 2;
   repeated string tags = 3;
   map<string, string> labels = 4;
@@ -205,8 +154,8 @@ message OrderCreate {
   }
 }
 
+// OrderCreate limits apply to supplied values.
 message OrderUpdate {
-  // Explicit presence plus update_mask determines whether the value is changed.
   Money total = 1;
   string note = 2;
   repeated string tags = 3;
@@ -218,63 +167,63 @@ message OrderUpdate {
 }
 
 message CreateOrderRequest {
-  // Required. Client-generated unique value; repeating it returns the original result.
+  // Required UUID. Use one per logical creation, including import retries.
   string request_id = 1;
-  // Writable order fields only; server-owned identifiers and state are excluded.
+  // Required.
   OrderCreate order = 2;
 }
 message CreateOrderResponse {
-  // Created order.
   Order order = 1;
 }
 
 message UpdateOrderRequest {
-  // Target resource identifier.
+  // Required.
   string order_id = 1;
-  // Mutable fields only; update_mask selects which values are applied.
+  // Required even when clearing fields.
   OrderUpdate order = 2;
-  // Paths are relative to OrderUpdate; an empty mask has no update effect.
+  // Required nonempty mask of top-level OrderUpdate fields. Replace selected values.
+  // An unset selected note or empty selected collection clears the stored value.
+  // Supply total and fulfilment values when selected. Select at most one
+  // fulfilment member to replace the active member.
+  // In ProtoJSON, a mask can be "note,pickupLocationId".
   google.protobuf.FieldMask update_mask = 3;
-  // Expected etag; mismatch returns ABORTED.
+  // Required etag from the latest read.
   string etag = 4;
 }
 message UpdateOrderResponse {
-  // Updated order.
   Order order = 1;
 }
 
 message WatchOrdersRequest {
-  // Resume after this token when reconnecting.
+  // Omit for new changes only. The token is scoped to the caller.
   string resume_token = 1;
-  // Requested heartbeat interval; 0 selects the documented 15-second default; negative values are invalid.
+  // Omission or zero selects 15 seconds. Use a nonnegative duration.
   google.protobuf.Duration heartbeat_interval = 2;
 }
 message WatchOrdersResponse {
   // Exactly one change notification or heartbeat.
   oneof event {
-    // Order created.
     Order created = 1;
-    // Order updated.
     Order updated = 2;
-    // Order deleted; carries its stable identifier.
     string deleted_order_id = 3;
-    // Stream heartbeat.
     Heartbeat heartbeat = 4;
   }
-  // Token to resume after this message.
+  // Checkpoint through this response. Heartbeats carry the latest checkpoint.
   string resume_token = 5;
 }
-// Empty heartbeat frame; its presence indicates that the stream is still active.
+// Liveness signal.
 message Heartbeat {}
 
 message ImportOrdersRequest {
-  // One new order to import; server-generated identifiers, state, and validators are excluded.
+  // Required.
   OrderCreate order = 1;
+  // Required per item. Same request_id rules as CreateOrder.
+  string request_id = 2;
 }
 message ImportOrdersResponse {
-  // Number of successfully imported orders.
+  // Successful items, including successful replays.
   int32 imported_count = 1;
-  // Per-item failures; the request stream is limited to 10,000 orders per call.
+  // One entry per rejected input item, in input order.
   repeated ImportFailure failures = 2;
 }
 message ImportFailure {
@@ -287,61 +236,6 @@ message ImportFailure {
 }
 
 message ChatMessage {
-  // Text content; the service enforces per-message byte and session limits.
+  // UTF-8 text, at most 4,096 bytes.
   string text = 1;
-}
-
-// ---------------------------------------------------------------------------
-// COVERAGE: constructs available in a definition. Delete this section before delivery.
-// ---------------------------------------------------------------------------
-
-// Symbol visibility (Editions): explicitly export symbols intended for cross-file imports; `local` keeps a symbol file-private. Edition 2026 defaults to STRICT.
-export message SharedMoney { int64 amount = 1; string currency = 2; }
-local message InternalHelper { string value = 1; }
-
-// Edition 2026: an enum value may specify its ProtoJSON string name with
-// [(pb.enumvalue.json).string = "pending"]. Import the toolchain-provided
-// option definition with `import option`; verify support in every JSON runtime.
-// This changes ProtoJSON output only, not the numeric Protobuf wire value.
-
-message FeatureShowcase {
-  // Edition 2026 applies PROTO_LIMITS2026 by default at message, oneof, and enum scope.
-  // Do not restate the default; override only for a documented compatibility need.
-  // Field-level feature overrides.
-  string implicit_text = 1 [features.field_presence = IMPLICIT];
-  repeated int32 expanded_numbers = 2 [features.repeated_field_encoding = EXPANDED];
-  string custom_json = 3 [json_name = "customJson"];
-  bytes payload = 4;
-  double ratio = 5;
-  bool flag = 6;
-  fixed64 big_counter = 7;
-  sint32 signed_delta = 8;
-  google.protobuf.Duration timeout = 9;
-  Nested nested = 10;
-  map<string, Nested> by_key = 11;
-  oneof choice {
-    string text_choice = 12;
-    int32 number_choice = 13;
-  }
-  // Nested message and enum.
-  message Nested { string name = 1; Mode mode = 2; }
-  enum Mode {
-    option allow_alias = true;
-    MODE_UNSPECIFIED = 0;
-    MODE_FAST = 1;
-    MODE_QUICK = 1;                                 // alias of MODE_FAST (requires allow_alias)
-  }
-  reserved 100 to 199;                              // ranges can be reserved
-  reserved legacy_a;                                // names are unquoted identifiers in editions
-  option deprecated = false;
-  // Message-level cross-field rule (Protovalidate with CEL).
-  // TEMPLATE (optional Protovalidate): express cross-field invariants with a CEL rule if the project includes that dependency.
-}
-
-message DateRange {
-  // Inclusive lower bound; required by the service-level validation rule.
-  google.protobuf.Timestamp start = 1;
-  // Inclusive upper bound; must be greater than or equal to start.
-  google.protobuf.Timestamp end = 2;
-  // The service must enforce start <= end; core Protobuf does not express this invariant.
 }

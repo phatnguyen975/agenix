@@ -1,138 +1,34 @@
 # Messaging
 
-## Scope
+## Participants and Channels
 
-- Asynchronous, brokered communication: queues, publish-subscribe topics, and logs, over protocols such as AMQP, MQTT, Kafka, and NATS.
-- Covers message design, delivery semantics, ordering, consumers, failure handling, and schema evolution. Broker-specific tuning is out of scope.
+Identify the application described by the contract and the publisher, recipients and owner of each message. Use a command for requested work, an event for a fact and a correlated reply for an outcome. A command can target one logical handler with competing workers, while an event can have independent subscribers.
 
-## Message Types
-
-| Type    | Meaning                                     | Naming                        |
-| ------- | ------------------------------------------- | ----------------------------- |
-| Event   | Fact that already happened                  | Past tense: `order.placed`    |
-| Command | Request that one consumer perform an action | Imperative: `payment.capture` |
-| Reply   | Response to a command or request            | Correlated to the request     |
-
-- Events are owned by the producer; they describe state, not instructions to consumers.
-- A command targets one logical consumer; an event may have zero to many.
-- Event payload strategy: notification (identifiers only, consumers fetch state) or state transfer (full state); choose per event and document it.
-
-## Channels and Naming
-
-- One channel per message type or per aggregate stream; do not mix unrelated types on one channel unless consumers filter by type.
-- Hierarchical, lowercase, dot- or slash-separated names that include domain and entity: `orders.order.placed`.
-- Declare channel kind: queue (competing consumers), topic (fan-out), or log (replayable stream).
-- Names are part of the contract; renaming is breaking.
-
-| Good                                 | Bad                  | Rule                                                         |
-| ------------------------------------ | -------------------- | ------------------------------------------------------------ |
-| `orders.order.placed`                | `OrderTopic1`        | Domain, entity, event; lowercase                             |
-| `payments.invoice.paid`              | `invoice-events-all` | One message type per channel unless consumers filter by type |
-| `shipping.label.requested` (command) | `shipping.label`     | Commands are imperative, events past tense                   |
-
-## Envelope
-
-- Choose one consistent envelope for related message types; do not impose CloudEvents when the project uses another established envelope or has no envelope requirement.
-- When adopting CloudEvents 1.0.2, include its required attributes: `id`, `source`, `specversion`, and `type`; optional attributes include `datacontenttype`, `dataschema`, `subject`, and `time`.
-- For CloudEvents, `source` and `id` identify an event, and `id` remains stable across redelivery.
-- `type` names the message type and carries version information when the project versions by type (for example, `com.example.order.placed.v1`).
-- Put routing and tracing metadata in headers or envelope attributes; keep business data in the payload.
-- Propagate trace context (`traceparent`, `tracestate`) in message headers when distributed tracing is used.
-- For payload-bearing messages, declare the effective content type and serialization (JSON, Avro, Protobuf); document intentional payloadless messages and their control semantics.
-
-**Example:** CloudEvents 1.0.2 structured JSON.
-
-```json
-{
-  "specversion": "1.0",
-  "id": "evt_01HZY",
-  "source": "/orders-service",
-  "type": "com.example.order.placed.v1",
-  "time": "2026-03-01T09:30:00Z",
-  "datacontenttype": "application/json",
-  "subject": "ord_01HZX",
-  "data": { "orderId": "ord_01HZX" }
-}
-```
+- Define the address, routing or partition key where applicable, and publish and subscribe permissions. State whether consumers share work or each receive a copy. For example, `payment.capture` requests work and `payment.captured` records a result.
+- Decide whether to carry state or a reference. A reference reduces exposure but needs an authorized lookup and may return newer state. For large objects specify access, size, integrity and lifetime through the replay window.
+- State the content type, encoding and schema for each payload. For payloadless control messages, define metadata and meaning. Keep routing, tracing and business identity distinct.
+- For [CloudEvents](https://github.com/cloudevents/spec/blob/v1.0.2/cloudevents/spec.md), set `specversion`, `source`, `id` and `type`. Preserve event identity (`source` plus `id`) across redelivery. Choose structured or binary mode and verify attribute placement against the transport binding.
 
 ## Delivery and Ordering
 
-- Delivery guarantees: at-most-once, at-least-once. Exactly-once effect is achieved by at-least-once delivery plus idempotent consumers, not by the transport alone.
-- Assume at-least-once delivery unless the selected broker and configuration explicitly guarantee otherwise; duplicates and redelivery are common.
-- Ordering exists only within an ordering scope (a partition, a queue, a session). Choose the ordering key (usually the aggregate identifier) so related messages share a scope.
-- No global ordering; do not rely on cross-key order.
-- State the delivery guarantee and ordering scope of every channel in the contract.
-- Retention and replay: log-based channels declare retention; queues declare time-to-live.
+Derive delivery guarantees from the broker, client configuration and processing boundary. Separate publisher confirmation, broker retention, consumer acknowledgement and durable business effects. For example, [Core NATS](https://docs.nats.io/learn/core-nats/) offers at-most-once delivery, so durable replay requires another arrangement.
 
-## Consumer Design
+| Transport | Decisions That Affect Consumers                                                                      |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| Kafka     | Key and partition ordering, consumer group, offset commit point, retention, compaction and replay    |
+| AMQP      | Protocol version, routing and queue semantics, settlement, redelivery and dead-letter behavior       |
+| MQTT      | Topic filters, negotiated QoS, retained messages, session expiry and reconnect behavior              |
+| NATS      | Core or JetStream, subjects, queue groups and any configured persistence, acknowledgement and replay |
 
-- When the delivery mode permits redelivery, replay, or duplicate delivery, make consumer effects duplicate-safe: record processed message IDs transactionally with the business effect, or use a naturally idempotent/version-checked operation. A broker delivery guarantee alone does not guarantee exactly-once business effects.
-- Acknowledge after the effect is durably applied.
-- Competing consumers share a queue or consumer group; fan-out consumers each get their own subscription.
-- Bound prefetch and concurrency to apply backpressure.
-- Messages that cannot be processed are not retried forever; see failure handling.
-- Request-reply: the request carries `replyTo` (destination) and `correlationId`; the reply echoes `correlationId`; define timeouts.
+- Specify the ordering scope and what can reorder delivery or effects, including retries, partition changes and parallel workers. Define how consumers detect gaps or stale versions. For replay, check retention time, size limits, deletion or compaction, access and the earliest recoverable position.
+- For duplicate-capable delivery, define [duplicate suppression](../concerns/idempotency-retries-concurrency.md#duplicate-suppression). Coordinate acknowledgement or offset commits with durable processing or handoff and specify recovery if a worker fails between those steps. For any exactly-once claim, name the operations and stores covered by the atomic boundary, including how external effects are handled. See Message Delivery Semantics in the [Kafka design guide](https://kafka.apache.org/41/design/design/).
+- For coupled database changes and publication, verify how the promised consistency survives a partial failure. A transactional outbox is one possible implementation. Keep storage mechanics in the owning design.
+- For request-reply, specify the authorized reply destination, correlation key, deadline and treatment of late, duplicate or missing replies. A timeout leaves the outcome uncertain unless the protocol provides stronger evidence.
 
-## Failure Handling
+## Failure and Evolution
 
-- **Transient failures:** retry with exponential backoff and jitter, bounded attempts.
-- **Poison messages:** after the retry limit, route to a dead-letter channel with failure reason and original headers; alert and provide a replay path.
-- Define the visibility of failure to producers (usually none; use reply events when a result is needed).
-- **Producer side:** use a transactional outbox or an equivalent atomic publication design when a database state change and message publication must agree.
-- **Large payloads:** store the payload externally and send a reference (claim-check) with size and integrity data.
+Bound prefetch, concurrency, message size and backlog. Distinguish temporary processing failures from invalid messages and define retry limits, quarantine or dead-letter behavior, redaction and authorized replay. Specify any failure signal visible to the producer after broker acceptance.
 
-**Example:** headers added when routing to a dead-letter channel (names are a project convention).
-
-```
-x-failure-reason: schema-validation-failed
-x-original-channel: orders.order.placed
-x-attempts: 5
-```
-
-## Schema Evolution
-
-- Every payload-bearing message type has an explicit schema; reference it from the contract and, when the selected envelope supports it, from the envelope (`dataschema` or schema identifier). Payloadless control messages must still have documented purpose and metadata.
-- Compatible changes: add optional fields with defaults, add new message types. Consumers ignore unknown fields.
-- Breaking changes: removing or renaming fields, changing types or meaning, changing required status. Publish a new message type version and run both until consumers migrate.
-- When a schema registry exists, set compatibility mode per channel (backward, forward, or full) and enforce it in CI.
-- Never reuse a field identifier or number in binary formats.
-
-## Security and Operations
-
-- Authenticate producers and consumers at the broker; authorize per channel (publish and subscribe permissions).
-- Encrypt in transit; encrypt sensitive fields end to end when brokers are not trusted.
-- Minimize personal and secret data in messages; messages persist and replicate.
-- Validate payloads against the schema on consumption; treat messages as untrusted input.
-- Declare size limits, rate limits, and quotas per producer.
-- Monitor lag, dead-letter volume, redelivery rate, and processing latency.
-
-## Contract Mapping
-
-- AsyncAPI elements:
-  - `servers`: broker host, protocol, security.
-  - `channels`: address, messages, bindings.
-  - `operations`: `send` for producing, `receive` for consuming.
-  - `messages`: headers, payload, `correlationId`, `contentType`.
-  - Protocol bindings: broker-specific settings.
-- Put delivery guarantee, ordering key, retention, dead-letter policy, and idempotency expectations on the relevant channel, operation, or message descriptions; keep broker-specific operational configuration in the platform documentation.
-
-## Anti-Patterns
-
-- Treating messaging as synchronous RPC.
-- Assuming exactly-once delivery or global ordering.
-- Non-idempotent consumers.
-- Unbounded retries; no dead-letter handling.
-- Events that carry commands ("please do X") or leak internal table structure.
-- Changing message formats in place.
-- Dual writes (database and broker) without an outbox or equivalent.
-- One catch-all topic for all types.
-
-## Checklist
-
-- [ ] Each message is classified as event, command, or reply.
-- [ ] Channel kind, delivery guarantee, ordering scope, and retention are stated.
-- [ ] Envelope attributes are defined where an envelope is used; payload-bearing messages have an effective content type and serialization.
-- [ ] Consumer duplicate-handling strategy matches the channel delivery and replay guarantees.
-- [ ] Retry, dead-letter, and replay behavior are defined.
-- [ ] Schema compatibility rule is stated per channel.
-- [ ] Producer and consumer permissions are defined.
+- When using AsyncAPI, check [direction and replies](../contracts/asyncapi.md#channels-and-operations) from the described application's perspective. Verify that the combination of address, key, envelope and payload identifies one allowed message.
+- Check [reader and writer compatibility](../concerns/versioning-compatibility.md#readers-and-writers) against deployed consumers and retained messages. Record any schema registry subject, compatibility mode and versions compared.
+- Walk offline consumption, redelivery after a crash, poison messages and replay after a schema change. Check how operators or consumers detect lag and recover without duplicating effects.

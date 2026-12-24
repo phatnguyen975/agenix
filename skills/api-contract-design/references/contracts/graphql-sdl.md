@@ -1,114 +1,24 @@
-# GraphQL SDL Contract
+# GraphQL SDL
 
-## Scope
+## Schema Assembly
 
-- Authoring rules for GraphQL schemas in SDL, specification edition September 2025 (fallback October 2021).
-- Design decisions (naming, nullability, pagination, errors) follow the GraphQL protocol reference.
+Follow the project's selected GraphQL edition and schema assembly process. For a new schema targeting September 2026, use the [bundled SDL template](../../assets/schema.graphql) and check its constructs against the [GraphQL type system](https://spec.graphql.org/September2026/#sec-Type-System). Confirm support across the schema assembler, validator and client tooling.
 
-## File Rules
+- Define a query root object and include distinct mutation and subscription root objects only for the supported operations. Use an explicit `schema` definition for a schema description or nonstandard root names. Check that conventional root names are not being used inadvertently as roots when relying on implicit assembly.
+- Use objects, interfaces and unions to express output shapes. Check that implementers satisfy interface fields and argument rules, including inherited interfaces. Each union must have at least one distinct object type as a member.
+- Wrap types deliberately. For example, `[Order!]` allows a null list and rejects null elements. Check [failure propagation](../protocols/graphql.md#nullability-and-failures) at each wrapper.
+- Use SDL description strings for consumer-facing semantics, bounds, units and permissions so they appear through introspection. For custom scalars, document accepted literals, variable values and serialized results. Use `@specifiedBy` where a stable specification defines that behavior and check the scalar in the configured runtime.
 
-- Use GraphQL description strings on public schema elements when their names are not self-descriptive or when consumers need semantics, constraints, units, or usage guidance. Schema descriptions are supported by both listed editions and are available through `__Schema.description`. Include an explicit `schema` definition when a schema-level description is needed, even when using conventional root type names. If no schema description is needed and root names are conventional, the definition may be omitted. Do not rely on `#` comments being exposed by introspection or documentation tooling.
-- Preserve the project layout. A schema may be maintained in one SDL document or composed from multiple documents by the project toolchain. Use `extend` only where the composition process supports it.
-- Order: directive definitions, scalars, enums, interfaces, input types, object types, unions, then `Query`, `Mutation`, `Subscription`.
+## Inputs and Directives
 
-## Type System Elements
+- Accept scalars, enums and input objects, with list and non-null wrappers as needed. A non-null argument or input field without a default is required. For `first: Int! = 20`, omission uses 20 and explicit null fails. A nullable argument can receive explicit null even with a default.
+- For `input OrderLookup @oneOf`, require exactly one supplied field with a non-null value. Declare all alternatives nullable with no defaults. Check literals and variables for missing, null or multiple alternatives. A variable supplied directly for a selected member in an input object literal must have a non-null type.
+- For custom directives, declare argument types, locations and repeatability. Document constraints such as length or permission in SDL and verify them in the runtime. Describe transport, authentication and query budgets in accompanying API documentation. See [Transport and Subscriptions](../protocols/graphql.md#transport-and-subscriptions) and [Access and Cost](../protocols/graphql.md#access-and-cost).
+- Deprecate supported elements with `@deprecated(reason: "...")` and identify a replacement when available. Make a required argument or input field optional before deprecating it and assess that change separately.
 
-| Element              | Syntax notes                                                                                    |
-| -------------------- | ----------------------------------------------------------------------------------------------- |
-| Scalar               | `scalar DateTime @specifiedBy(url: "...")`; built-ins `Int`, `Float`, `String`, `Boolean`, `ID` |
-| Object               | `type Order implements Node { ... }`; interfaces may implement interfaces                       |
-| Interface            | `interface Node { id: ID! }`                                                                    |
-| Union                | `union SearchResult = Order \| Customer`                                                        |
-| Enum                 | `enum OrderStatus { PENDING SHIPPED }`                                                          |
-| Input object         | `input CreateOrderInput { ... }`; fields cannot be object types                                 |
-| Directive definition | `directive @name(arg: Type) on LOCATION \| LOCATION`                                            |
-| Extension            | `extend type Query { ... }`                                                                     |
+## Validation and Evolution
 
-- Non-null `!` and list `[Type!]!` wrappers are explicit on every field and argument.
-- Arguments may have default values; document them.
-- Interfaces declare the fields all implementers share; implementers repeat them.
-- Root `Query` fields are the entry points; keep them few and resource-oriented.
-
-## Directives
-
-| Directive                     | Use                                                                                                                                                                                                                                                                       |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@deprecated(reason: String)` | Mark fields, enum values, arguments, and input fields as deprecated; always give a reason naming the replacement                                                                                                                                                          |
-| `@specifiedBy(url: String!)`  | Link a custom scalar to its specification                                                                                                                                                                                                                                 |
-| `@oneOf`                      | Input object where exactly one field must be provided with a non-null value. All member fields must be nullable and have no defaults in SDL. See [September 2025](https://spec.graphql.org/September2025/#sec-OneOf-Input-Objects). Remove for the October 2021 fallback. |
-| `@skip`, `@include`           | Execution directives for operations, not used in SDL                                                                                                                                                                                                                      |
-| Custom directives             | Allowed; define them explicitly, list locations, and document their consumer-visible semantics where applied; ensure runtime enforcement exists                                                                                                                           |
-
-```graphql
-type Order {
-  id: ID!
-  legacyCode: String @deprecated(reason: "Use id.")
-}
-scalar DateTime @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339")
-```
-
-## Descriptions
-
-- Describe public types, fields, arguments, enum values, and directives when their names are not self-descriptive or when additional semantics help consumers; use block strings (`"""..."""`) for longer descriptions.
-- Descriptions state meaning, units, bounds, nullability reasons, and authorization requirements when relevant.
-- Descriptions are Markdown-capable by convention; keep them plain and short.
-- September 2025 edition allows descriptions on executable documents (operations, fragments, variables); this is for operation files, not the schema.
-
-## Value Constraints
-
-- The language has no native min, max, or pattern constraint syntax.
-- Options, in order of preference:
-  1. Dedicated custom scalars (`EmailAddress`, `PositiveInt`) with `@specifiedBy`.
-  2. Input types shaped so invalid states cannot be expressed (`@oneOf`, enums).
-  3. Custom constraint directives defined by the project.
-  4. Description text for bounds the server enforces.
-- State every enforced bound in the description so consumers can rely on it.
-- Authentication, rate limits, query-cost limits, and subscription transport are not standardized by SDL. Describe transport and API-wide operational policies in accompanying API documentation; enforce them in the runtime. Document field-specific authorization intent where useful, but do not imply SDL descriptions or custom directives enforce it.
-
-```graphql
-"""
-A valid e-mail address (RFC 5322 addr-spec); the server rejects other values.
-"""
-scalar EmailAddress @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc5322")
-
-"""
-Exactly one field must be provided.
-"""
-input OrderLookup @oneOf {
-  id: ID
-  externalReference: String
-}
-```
-
-## Compatibility Rules
-
-- Nullability and list shape are part of the public contract. Evaluate output and input positions separately; resolver failures can cause null propagation up to the nearest nullable parent.
-- New enum values and union members are not unconditionally safe: clients with exhaustive switches may fail. Document the unknown-value policy and coordinate rollout.
-- Compatible: add types, fields, enum values (see caveat), optional arguments with defaults, optional input fields; deprecate.
-- Breaking:
-  - Remove or rename types, fields, arguments, or enum values.
-  - Change a type.
-  - Output field: non-null to nullable is breaking (the reverse is compatible).
-  - Argument or input field: nullable to non-null is breaking (the reverse is compatible).
-  - Add a required argument or required input field.
-  - Change a default value.
-- Adding enum values and union members can break strict clients; announce them.
-- Deprecate first; remove after usage ends.
-
-## Anti-Patterns
-
-- Missing descriptions.
-- Arguments or fields without a deliberate nullability.
-- `JSON` or `Any` scalars for structured data.
-- Removing fields without a deprecation period.
-- Enforced constraints that exist only in code.
-- Custom directives without definitions.
-
-## Checklist
-
-- [ ] SDL parses; every type referenced is defined.
-- [ ] Public elements have useful descriptions where needed; descriptions do not merely restate self-descriptive names.
-- [ ] Nullability explicit and justified.
-- [ ] `@deprecated` carries a reason and a replacement.
-- [ ] Constraints expressed by scalars, input shapes, or descriptions.
-- [ ] Public schema elements have useful descriptions; transport, security, and operational policies are documented in the appropriate accompanying documentation when they cannot be represented in SDL.
+1. Validate the assembled schema with its root fields, referenced types, directives and extensions. Validate representative executable documents against that schema and check runtime variable coercion separately. Verify custom scalars and directives with the project's runtime.
+2. Compare existing queries and generated types against the proposal. Removing a selected field or adding a required input breaks existing uses. Relaxing output non-nullability weakens a guarantee. Tightening it can propagate errors farther even when queries still validate.
+3. Check omission, defaults and explicit null independently on input changes. Review new enum values and possible types against exhaustive clients and inspect existing operations with fragments on the changed types. Use schema coordinates such as `Query.orders(first:)` to report impact.
+4. For subscriptions, validate the selected operation and check the [transport agreement](../protocols/graphql.md#transport-and-subscriptions) separately. Apply [migration rules](../concerns/versioning-compatibility.md#release-and-retirement) before withdrawing supported behavior.
