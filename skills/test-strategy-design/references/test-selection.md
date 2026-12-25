@@ -1,0 +1,49 @@
+# Test Selection
+
+## Check Scope
+
+Separate the scope of the check from its purpose and method. For example, performance can be measured on a component or an entire service, and either measurement can be automated.
+
+| Scope              | Choose It When                                                      | What to Observe                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit or component  | A rule, calculation, or transition can be evaluated in isolation.   | Public outputs, state, errors, or required interactions for relevant input classes.                                                             |
+| Integration        | Correctness depends on two or more parts working together.          | The exchange and its effect across the actual boundary, such as a committed write or a consumed message.                                        |
+| System             | The behavior depends on the assembled product or its configuration. | The outcome through a supported entry point under the relevant operating conditions.                                                            |
+| End-to-end journey | A critical outcome depends on the complete in-scope path.           | Follow the actual entry point through the required handoffs to the final outcome. Limit the claim to the path exercised with real participants. |
+
+Acceptance evaluates whether user, business, operational, or contractual needs are met. An end-to-end journey may demonstrate acceptance, but a narrower check can suffice for a specific criterion. See [ISTQB CTFL, Test Levels and Test Types](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf#page=28).
+
+Automate repeatable observations when the result can be evaluated reliably. Assign judgment, exploration, or required sign-off to a qualified person. In a combined check, identify which observations the automation supplies and what the person must still evaluate.
+
+## Interface Evidence
+
+Identify the participants, direction of exchange, applicable contract revision, and boundary under test. For a planned interface, distinguish what the definition establishes from claims that need an implementation.
+
+| Question                              | Check                                                                                                                                                                              | Evidence Limit                                                                                                                               |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Is the definition valid?              | Validate the contract document and resolve its references under the selected specification.                                                                                        | Covers the inspected definition and rules supported by the validator.                                                                        |
+| Does a message fit its schema?        | Check representative valid and invalid payloads against the applicable schema.                                                                                                     | Covers the supplied instances and enforced constraints.                                                                                      |
+| Can supported versions coexist?       | Compare what each supported sender can produce with what its receiver accepts, including replies where applicable. Exercise affected consumer expectations where semantics matter. | Structural compatibility alone leaves behavioral changes open.                                                                               |
+| Do both sides honor agreed examples?  | Check consumer expectations and verify the corresponding interactions against the provider.                                                                                        | Covers the verified interactions under the tested conditions, as in [Pact contract testing](https://docs.pact.io/#what-is-contract-testing). |
+| Does the implementation conform?      | Exercise the actual handler, endpoint, or message processor against expected success and failure behavior.                                                                         | Direct handler calls leave the deployed transport and intermediaries untested.                                                               |
+| Does the integration work in context? | Exercise the participating implementations and relevant transport, configuration, and side effects together.                                                                       | Evidence applies to the exercised versions, modes, and environment.                                                                          |
+
+For example, a simulated timeout can expose a client's retry behavior. Verifying that a retry creates only one record requires observing the actual persistence boundary.
+
+## Quality Concerns
+
+Select concerns from the risks and obligations in scope. When several outcomes are valid, check the shared guarantee and flag any distinction that needs a decision.
+
+For example, a rule that at most one reservation may succeed allows zero successes. Requiring exactly one success or a particular error response needs a separate basis. If the rule must hold throughout an operation, a final snapshot alone may miss an intermediate violation.
+
+| Concern                       | Design the Check Around                                                                                                                                                                                                                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Functional correctness        | Trace successful, rejected, and interrupted operations to the specified output, state transition, and invariants. Include forbidden side effects.                                                                                                                                                                   |
+| Data integrity                | Exercise constraints, conflicting writes, and transaction boundaries on a representative store. For migrations, compare preserved data and invariants before and after the transition and verify any required recovery path.                                                                                        |
+| Security and privacy          | Map authorized roles and resource ownership to allowed and denied outcomes. Check required protections for stored, displayed, and logged data with controlled identities and synthetic records.                                                                                                                     |
+| Performance and scalability   | Define workload mix, data volume, concurrency or arrival rate, duration, environment, and measurement window. Specify the metric, unit, aggregation, and any agreed [threshold](https://grafana.com/docs/k6/latest/using-k6/thresholds/) per load level. Account for errors and timeouts when interpreting latency. |
+| Reliability and resilience    | Model an authorized, isolated failure such as a timeout or interruption. Check retry limits, duplicate effects, degraded behavior, recovery time, and restored state where required.                                                                                                                                |
+| Accessibility and usability   | Identify tasks, supported inputs, assistive technologies, and applicable criteria. Plan [human evaluation](https://www.w3.org/WAI/test-evaluate/) for judgments such as logical focus order or task comprehension and automate suitable repeatable checks.                                                          |
+| Visual behavior               | Compare relevant states, viewports, and rendering conditions with a reviewed baseline. Define how differences are judged and verify implemented behavior separately from prototype replay.                                                                                                                          |
+| Compatibility and portability | Exercise supported runtime, platform, browser, or dependency combinations where behavior can diverge. Cover mixed versions during transitions when they must coexist.                                                                                                                                               |
+| Deployment and operations     | Check configuration, startup, readiness, upgrade, and rollback as applicable. Verify the externally visible service and data state after each required transition.                                                                                                                                                  |

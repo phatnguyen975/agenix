@@ -59,7 +59,7 @@ Execution and publication follow the maintainer's authorization for the selected
 | 9   | [spec-writing](skills/spec-writing/SKILL.md)                                         | Define feature behavior, states and verifiable acceptance scenarios.                     | Complete |
 | 10  | [api-contract-design](skills/api-contract-design/SKILL.md)                           | Define consumer-visible interactions and check compatibility across supported protocols. | Complete |
 | 11  | [data-impact-analysis](skills/data-impact-analysis/SKILL.md)                         | Trace persistence changes, affected consumers, migration risks and verification needs.   | Pending  |
-| 12  | [test-strategy-design](skills/test-strategy-design/SKILL.md)                         | Match risks with checks, environments, run conditions and evidence.                      | Pending  |
+| 12  | [test-strategy-design](skills/test-strategy-design/SKILL.md)                         | Match risks with checks, environments, run conditions and evidence.                      | Complete |
 | 13  | [work-breakdown-planning](skills/work-breakdown-planning/SKILL.md)                   | Define verifiable work, hard dependencies and execution order.                           | Complete |
 | 14  | [incremental-implementation](skills/incremental-implementation/SKILL.md)             | Execute verifiable increments and report partial work accurately.                        | Complete |
 | 15  | [tdd](skills/tdd/SKILL.md)                                                           | Design behavior-focused tests and verify behavior changes and refactors.                 | Complete |
@@ -71,6 +71,16 @@ Execution and publication follow the maintainer's authorization for the selected
 | 21  | [handoff](skills/handoff/SKILL.md)                                                   | Preserve decisions, evidence, incomplete work and the next safe action across sessions.  | Complete |
 
 ## Verification Receipts
+
+- **`test-strategy-design`** covers design, revision, and read-only assessment. The entry point changed from 993 to 912 whitespace-delimited words. Four references provide 12 selectively linked sections on risk, coverage, check selection, environments, execution, and evidence. The catalog and architecture caller reflect the revised scope and verification link.
+
+  Checked [ISTQB risk analysis](https://istqb.org/wp-content/uploads/2024/11/ISTQB_CTFL_Syllabus_v4.0.1.pdf#page=52), [Pact contract testing](https://docs.pact.io/#what-is-contract-testing), [W3C accessibility evaluation](https://www.w3.org/WAI/test-evaluate/), and [CommonMark hard line breaks](https://spec.commonmark.org/0.31.2/#hard-line-breaks). The isolated validator, UTF-8, YAML, Markdown structure, and routing checks passed. Checked the eight external reference targets. Git flagged only the three required two-space metadata breaks.
+
+  Independent walkthroughs covered checkout, a CLI revision, API assessment, inventory concurrency, and seat allocation. The follow-up review clarified provisional decisions, pass criteria, target coverage, and tool availability. Three additional walkthroughs covered a required check excluded from a passing suite, latency measurement without a threshold, and an expanded delivery retry requirement. Full and reduced template fixtures passed readback.
+
+  The six-section template uses a five-column matrix and records agreed coverage and residual risk under Scope and Risks. The workflow resolves material choices before final delivery. Independent walkthroughs covered a blocked revision, an explicitly requested draft, a read-only assessment, and a settled design awaiting implementation. Full, reduced, and two-environment fixtures passed readback, and the final isolated check covered 18 local links and five incoming links.
+
+  The final consistency pass aligned check classification, dependency modes, and deferred coverage across the workflow and template. The Coverage and Applicability guidance is consolidated into one paragraph. Rechecked the isolated skill, routing, links, and three template fixtures. Installed-host execution remains untested. The maintainer approved the skill and authorized the scoped commit and push to `origin/main`.
 
 - **`api-contract-design`** routes focused reviews and complete designs by interaction, format and concern. The seven interaction families remain available, with webhooks and callbacks under protocols. The entry point fell from 2,458 to 1,226 whitespace-delimited words and total Markdown from 31,729 to 15,661. Templates use [OpenAPI 3.2.1](https://spec.openapis.org/oas/v3.2.1.html), [AsyncAPI 3.1.0](https://www.asyncapi.com/docs/reference/specification/v3.1.0), [GraphQL September 2026](https://spec.graphql.org/September2026/) and [Protobuf Edition 2026](https://protobuf.dev/support/version-support/).
 

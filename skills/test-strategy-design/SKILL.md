@@ -1,6 +1,6 @@
 ---
 name: test-strategy-design
-description: Design or revise a risk-based test strategy for a product, service, library, or feature. Use when deciding what to verify, which test levels and tools to use, where and when checks should run, or what evidence is required before an implementation or release decision.
+description: Design, revise, or assess a risk-based test strategy. Use when deciding what to verify, where and when checks should run, or whether planned or existing checks provide the evidence a decision requires.
 metadata:
   author: phatnguyen975
   version: "1.0"
@@ -10,61 +10,69 @@ metadata:
 
 ## Purpose and Scope
 
-Turn requirements, quality risks, and owned interfaces into an actionable verification strategy for a new or existing system. For systems with multiple units, produce one strategy across the owned units and their integration boundaries. Leave test implementation, harness setup, and CI wiring to the implementation handoff.
+Plan verification for a product, service, library, or feature. Cover the units in scope and their interactions in one strategy. Detailed test cases, implementation, environment setup, CI configuration, test execution, and release approval are outside this task.
 
 ## Inputs
 
-- In-scope behavior, acceptance or quality requirements, and known risks.
-- Owned units, public interfaces, dependencies, and supported targets.
-- Selected stack or existing test tooling, operational constraints, and any required verification or delivery gates.
-
-Read only the relevant requirements, architecture, contracts, and existing checks. Ask about missing decisions that materially change coverage, tooling, or a required gate. Record a bounded assumption when it is sufficient to proceed.
-
-## Principles
-
-- Start with the failure and its consequence. Use the smallest observable boundary that can expose it. Add a broader check when the risk depends on integration, deployment, or a complete user journey.
-- Record what each check can prove. A schema check establishes conformance of the inspected artifact. Runtime conformance and real dependency behavior require exercising those boundaries.
-- Separate the reason to run a check from the environment that can run it and the decision that needs its result. Surface a blocker when required evidence cannot be collected by the decision point.
-- Reuse existing coverage and compatible tools. Add a suite or target when it covers a distinct risk or satisfies a requirement.
-- Derive pass criteria from the approved behavior. Flag unknown interface details, test controls, or external access as prerequisites when a check depends on them.
+- **Request.** Identify the scope, decision to support, constraints, and requested format or destination.
+- **Test basis.** Use applicable requirements, acceptance criteria, contracts, quality targets, and known failure modes.
+- **System context.** Identify owned units, public interfaces, dependencies, supported targets, and operational limits.
+- **Existing work.** Inspect relevant strategy revisions, checks, tooling, results, and policies when available.
 
 ## Workflow
 
-### 1. Identify Verification Priorities
+Base design and revision decisions on the governing requirements and available evidence. When a material choice remains unclear, ask the user, explain its impact, and recommend an option with its trade-offs. Continue independent work while waiting. Apply the answer across the strategy before resuming dependent work.
 
-Identify failures that would matter to users or consumers. Include critical journeys, cross-unit boundaries, compatibility, and measurable quality requirements where applicable. Tie each material risk to a requirement, contract, or concrete failure mode. Inspect existing coverage before adding a suite.
+### 1. Establish Scope and Existing Coverage
 
-### 2. Select Checks and Run Conditions
+Choose the task that matches the request and read linked sections only as needed. For a focused question, follow only the relevant steps and return the recommendation, rationale, and limits directly.
 
-Select the checks below that match the risks. For an interface check, identify the exercised boundary so that its result is interpreted at the correct level.
+- **Design.** Identify the outcomes and boundaries to cover, meaningful exclusions, and existing checks worth reusing.
+- **Revise.** Establish the baseline and [trace the impact of the change](references/risk-and-coverage.md#revisions-and-regression). Preserve unaffected decisions, IDs, and links.
+- **Assess.** Use steps 2–5 to evaluate the existing strategy or practices. [Report findings](#outputs) without changing the strategy or filling gaps with assumed coverage.
 
-| Check                    | Use When                                                                                                                                                                                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Unit or component        | A focused rule, calculation, state transition, or interaction can be exercised in isolation. Check observable outcomes at the unit's public boundary.                                                                                            |
-| Integration              | Correctness depends on interaction between units or on a real dependency such as a datastore, queue, or service. Control the data and isolate the dependency when its behavior matters.                                                          |
-| API or contract          | Consumers depend on an interface. Select schema/example validation, compatibility checks, or runtime conformance as needed. Identify the actual boundary exercised, such as an in-process handler, deployed endpoint, or message exchange.       |
-| End-to-end or acceptance | A critical outcome depends on the complete in-scope path. Use the real entry point, such as a browser, API, message, command, or public library interface. For multi-unit products, cover the handoffs that make the outcome possible.           |
-| Specialized or manual    | Add performance, accessibility, visual, resilience, or human checks for specific risks. For performance, define the workload, environment, metrics, and pass thresholds. For a human check, record the procedure, expected result, and verifier. |
+Distinguish planned coverage from checks that exist and results actually observed. Inspect assertions or manual procedures, configuration, and available evidence before crediting coverage. If a necessary baseline is missing, request it and limit conclusions to what can be assessed.
 
-Set **Run When** for each check. Specify the triggering change or event, when the result is needed, and which decision depends on it. Run fast feedback checks during development and at applicable automated gates. Schedule wider or expensive suites where the required environment is available and results can still inform the decision. Use local, review, post-merge, scheduled, or release execution as appropriate.
+### 2. Prioritize Risks and Define Coverage
 
-### 3. Choose Tooling, Targets, and Test Data
+Link each material failure to a requirement, contract, or scenario and identify who would be affected. Prioritize by impact and likelihood, using [risk assessment](references/risk-and-coverage.md#risk-assessment) when priorities compete or evidence is weak. Retain mandatory checks regardless of estimated risk. Use [coverage decisions](references/risk-and-coverage.md#coverage-decisions) to choose depth, resolve overlap, or explain residual risk.
 
-- Prefer tools already compatible with the selected stack and execution environment. Add a tool for a coverage or evidence need the current stack cannot meet. Record its role, the relevant version or compatibility constraint, and the intended test location. Mark unverified choices as pending.
-- Select the targets that matter to each check, such as runtime, browser, platform, or dependency version. Use representative targets where they provide sufficient evidence and justify broader coverage when a requirement or risk calls for it.
-- Specify required services, fixtures, setup/teardown behavior, and isolation. Identify which dependencies are real, substituted, or exercised in an approved sandbox. Limit claims to the boundary actually exercised. Treat prototype replay as evidence about design behavior and verify production behavior at its real boundary.
+### 3. Select Checks and Verification Boundaries
 
-### 4. Specify Evidence and Handoff
+Choose the smallest boundary that exposes the failure. Add broader checks when the outcome depends on a handoff, deployment, or complete journey. Derive observable pass criteria from agreed behavior or quality targets. For informational measurements, define what to collect and how to interpret it.
 
-Define a pass criterion and evidence for every required check. For observed results, identify the checked revision or artifact, target, and result. For a new or changed automated harness, specify how to prove discovery, an intentional assertion failure, and a passing result after restoration. Treat missing discovery, harness errors, and unavailable dependencies as distinct from a failed behavior assertion.
+Give each distinct check or suite a stable, unique ID and link it to the risks or requirements it covers. Specify the unit, boundary, scope, purpose, and method. For manual work, include the procedure, expected result, and responsible verifier.
 
-## Output
+- Use [check scope](references/test-selection.md#check-scope) to select test levels and distinguish acceptance from end-to-end coverage.
+- Match [interface evidence](references/test-selection.md#interface-evidence) to the interaction or compatibility claim.
+- Consult [quality concerns](references/test-selection.md#quality-concerns) for specialized checks or ambiguous outcomes.
 
-Read the [Test Strategy Template](assets/test-strategy-template.md) when drafting or revising the strategy. Keep the applicable sections and matrix columns in template order unless the caller supplies another format. Write to the requested or established location when available. Otherwise provide the strategy in the response.
+### 4. Select Tools, Targets, and Test Environments
 
-## Verification Checklist
+Map each check to its environment, supported targets, dependencies, and data needs. Prefer compatible tools already in use and record their roles, version constraints, and test locations. Distinguish tool selection from verified availability.
 
-- Every material risk has a check at an appropriate boundary or an explicit gap with a next action. Cross-unit risks are covered at the relevant handoffs.
-- Each required check has a trigger, execution point, feasible environment and target, and an observable pass criterion with evidence to capture.
-- Tooling, test data, and real or substituted dependencies match the intended coverage. Manual checks identify the procedure, expected result, and verifier.
-- The handoff identifies outstanding setup and how to prove harness readiness. Results already observed identify what was checked. Unrun checks are marked as planned.
+- [Compare tools](references/test-environments.md#tool-selection) when a choice is open or current tooling falls short.
+- [Select targets and dependencies](references/test-environments.md#targets-and-dependencies) when combinations, substitutions, or access limits affect coverage.
+- [Plan data and isolation](references/test-environments.md#data-and-isolation) for sensitive, shared, stateful, or timing-dependent checks.
+
+### 5. Define Execution, Evidence, and Handoff
+
+Classify each check as required, conditional, or informational. Specify its trigger, execution point, and evidence to retain. Identify the decision it informs and when the result is needed. Use [run conditions](references/execution-and-evidence.md#run-conditions) to clarify applicability or resolve scheduling conflicts.
+
+Label future runs as planned. Use [results and exceptions](references/execution-and-evidence.md#results-and-exceptions) to interpret prior results, retries, skips, or missing evidence. List outstanding setup by check ID and [define readiness](references/execution-and-evidence.md#readiness-evidence) for new or changed harnesses and manual procedures.
+
+## Outputs
+
+For a design or revision, use the caller's format, the project's established format, or the [Test Strategy Template](assets/test-strategy-template.md), in that order. Save or present the final strategy only after all material decisions are resolved and [Verification](#verification) passes. Until then, preserve the existing strategy and provide a clearly labeled draft only if requested.
+
+For an assessment, state the scope and sources reviewed. Prioritize findings by impact and tie each to a risk or requirement, supporting evidence, and a recommended action. Distinguish confirmed gaps from areas you could not assess.
+
+Save only to an authorized destination and keep assessments separate from the strategy. Verify the intended document before updating it and read it back after saving. If no destination is supplied or established, return the result in the response and flag any unresolved save request.
+
+## Verification
+
+- Check that the final strategy consistently reflects the agreed decisions and contains no provisional choices, unanswered questions, or placeholders.
+- Trace each obligation and material risk to appropriate checks or a documented, authorized exception. Identify redundant or unrelated checks.
+- Follow each required check from trigger through setup, target, and boundary to observable criteria, evidence, and decision. Confirm that planned setup and manual responsibilities are explicit.
+- Trace required outcomes and thresholds to their sources. Limit conclusions to the evidence for the relevant revision and environment.
+- Verify that IDs are unique, references resolve, and revisions preserve unaffected coverage. Check the requested scope and format.

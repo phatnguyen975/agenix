@@ -1,72 +1,74 @@
-# Test Strategy
+# Test Strategy Template
 
-<!-- Adapt to the approved scope. Remove authoring comments, placeholders, and inapplicable content. -->
+## Coverage and Applicability
+
+Combine related sections and omit inapplicable content or unknown optional metadata. If the caller requires a section that does not apply, explain why. Use the matrix in [Document Structure](#document-structure) or a compact list for a small strategy. Define shared conditions once, reference them by name or ID, and record exceptions with the affected check.
+
+## Document Structure
+
+Copy the outline inside the fence and replace the angle-bracket prompts with actual content. End each metadata line except the last with two spaces. Follow the project's review and revision conventions and apply [Verification](../SKILL.md#verification) before delivery.
+
+```markdown
+# Test Strategy: <Product, Service, Library, or Feature Name>
+
+> **Status:** <Review state of this revision, such as Draft or Approved>  
+> **Owner:** <Person or role accountable for maintaining this strategy>  
+> **Revision:** <Current document revision under the project convention>  
+> **Last Updated:** <Date this revision was last updated, YYYY-MM-DD>
 
 ## Scope and Risks
 
-<!--
-List owned units, public boundaries, and supported targets. Identify the material
-failure modes or requirements that drive verification. Give each risk a short ID
-or use its existing requirement reference.
--->
+<Describe the decision, owned units, public boundaries, handoffs, supported
+targets, and relevant exclusions. Link the governing requirements, contracts,
+quality targets, and existing strategy revision where applicable. Identify
+constraints and changes that affect coverage.>
 
-- **Scope:** <owned units, public boundaries, and in-scope targets>
-- **Risks:** <risk or requirement reference and failure impact>
-- **Gaps:** <deferred or uncovered risk, reason, and next action, if applicable>
+<Give each material risk a reference or use its requirement ID. Describe
+the failure, impact, basis for its priority, and existing coverage.
+Explain the selected coverage, residual risk, and reasons for agreed
+exclusions or deferrals. State when to reconsider deferred coverage.>
 
 ## Verification Matrix
 
-<!--
-Add one row per check or suite with a distinct purpose and a stable check ID.
-Name the boundary exercised and refer to the environment and target defined below.
-Run When states the trigger, timing, and any decision that depends on the result.
-For manual checks, include or reference the procedure, expected result, and verifier.
--->
+<Use one row per check or suite. Give variants separate IDs when they
+require independent decisions. Identify checks that need implementation.
+Keep planned runs separate from observed results.>
 
-| Check ID   | Risk or Requirement   | Unit and Boundary              | Check and Target                                           | Run When                                                   | Pass Criteria and Evidence              |
-| ---------- | --------------------- | ------------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------- |
-| <check ID> | <risk or requirement> | <unit and interface exercised> | <level or check type, environment, and applicable targets> | <trigger, execution point, and gated decision if required> | <expected result and record to capture> |
+| Check ID    | Risk or Requirement       | Verification Scope                                       | Run When                                          | Pass Criteria and Evidence                               |
+| ----------- | ------------------------- | -------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------- |
+| <Stable ID> | <Risk or requirement IDs> | <Check type, purpose, boundary, environment, and target> | <Trigger, execution point, and decision deadline> | <Expected outcome or measurement and evidence to retain> |
+
+<For manual or combined checks, give or link the procedure, expected
+result, and responsible verifier by check ID. Identify which judgments
+require human confirmation.>
 
 ## Tooling and Test Layout
 
-<!--
-List tooling needed for the selected checks. Give its role, compatibility constraint,
-and test location. Identify which tools and paths are verified or proposed.
--->
-
-| Tool or Harness   | Checks Supported        | Version or Compatibility                             | Test Location                   |
-| ----------------- | ----------------------- | ---------------------------------------------------- | ------------------------------- |
-| <tool or harness> | <check IDs and purpose> | <supported version, constraint, or pending decision> | <existing or proposed location> |
+<Relate tools and harnesses to check IDs. Explain each role, version or
+compatibility constraint, intended test location, and any material choice.
+Distinguish verified availability from required setup.>
 
 ## Environments and Test Data
 
-<!--
-Define the environments referenced in the matrix. Include applicable targets, real or
-substituted dependencies, and how data is seeded, isolated, reset, or cleaned up.
-Specify access constraints for an external sandbox or shared resource.
--->
-
-| Environment        | Targets and Dependencies                           | Data and Isolation                                        |
-| ------------------ | -------------------------------------------------- | --------------------------------------------------------- |
-| <environment name> | <applicable targets, services, and boundary modes> | <fixtures, setup, reset, cleanup, and access constraints> |
+<Define the environments and target combinations referenced by the checks.
+Justify representative selections and identify real and simulated
+dependencies. Describe access limits, fixtures, setup, isolation, reset,
+and cleanup as applicable.>
 
 ## Execution and Evidence
 
-<!--
-Record common rules for required jobs, retained evidence, and how failures, skips, or
-unavailable dependencies affect gates. Keep triggers and pass criteria in the matrix.
-Mark unexecuted checks as planned.
--->
+<Identify required, conditional, and informational checks by ID or shared
+rule. Specify when conditions apply and which decisions depend on results.
+Explain how missing, failed, skipped, or inconsistent results and
+authorized exceptions affect decisions.>
 
-<Shared execution and evidence rules>
+<Specify shared evidence and retention requirements. For prior results,
+link the source and identify the checks and targets actually exercised,
+candidate, execution context, outcome, and limits on reuse.>
 
 ## Implementation Handoff
 
-<!--
-List actionable setup work for tools, services, fixtures, and execution wiring.
-Identify what a clean environment must prove. For new or changed automated harnesses,
-include discovery, an intended assertion failure, and restoration to a passing result.
--->
-
-- <Setup action and check IDs it enables>
-- <Observable evidence that confirms readiness>
+<Identify outstanding setup and wiring by check ID. Describe the evidence
+that will demonstrate readiness for each new or changed harness or manual
+procedure. Identify dependencies and any required permissions.>
+```
