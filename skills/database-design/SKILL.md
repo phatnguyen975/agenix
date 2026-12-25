@@ -24,23 +24,25 @@ For physical decisions, confirm the store, database engine, and target version. 
 
 ### 1. Establish the Design Boundary
 
-Identify the data this design owns, who can change it, and which external facts it references or copies. For multiple stores, model the shared domain once and assign the authoritative store for each shared fact. For each invariant spanning stores, specify the enforcement owner, how facts map between stores, and which consistency and failure guarantees the coordination must provide. If the required guarantee has no supported coordination mechanism, keep it pending and revisit the ownership or write boundary.
+Model shared facts once, identifying their owners and authorized writers. Distinguish owned data from external facts the system references or copies. For rules spanning owners, specify who enforces them and what must hold even on failure.
 
-Clarify missing decisions that can change identity, cardinality, ownership, authority, retention, or correctness. If the target engine or version is missing, continue the supported logical design and keep dependent physical choices open. A missing workload estimate can remain unknown unless it determines a required design choice. Record each material unknown with its impact and distinguish provisional proposals from confirmed requirements.
+If evidence cannot settle a choice affecting identity, cardinality, ownership, retention, or correctness, pause dependent work and ask the user. Explain the impact and recommend an option when supported. Request missing workload estimates only when the design depends on them.
 
-### 2. Model the Facts and Operations
+### 2. Model the Domain and Access Patterns
 
-Derive entities, identity, relationships, and rules from the domain, then trace the operations that read or change them. Record the actor and scope, required result or effect, and any ordering, freshness, atomicity, or failure requirement that can influence storage. Walk through normal and conflicting operations to discover missing rules before mapping fields. See [Conceptual Modeling](references/conceptual-modeling.md).
+Use [Conceptual Modeling](references/conceptual-modeling.md) to define entities, their identities and lifecycles, relationship cardinalities, and business rules. For each key operation, record the actor, scope, data read or changed, expected outcome, and relevant requirements for ordering, freshness, consistency, atomicity, and failure handling. Walk through normal and conflicting operations to uncover missing rules before mapping fields.
 
-If the request is logical-only or no store has an established physical target, continue to [Verify and Deliver](#4-verify-and-deliver) with the supported model in domain terms. Enter the physical route only for stores and decisions with sufficient inputs. Keep any blocked physical guarantee provisional and carry its impact into verification.
+If only a logical model is requested, go directly to [Step 4](#4-verify-and-deliver). For physical design, confirm each store, its engine, and the target version before [Step 3](#3-design-and-reconcile-the-physical-model). If required details are missing, ask the user and pause only the work that depends on them.
 
 ### 3. Design and Reconcile the Physical Model
 
-Use the access patterns and invariants to choose an initial structure. Treat authorization, tenancy, deletion, retention, and the required atomic boundary as design inputs wherever they apply. For each store, follow its route below and load the references needed for the decisions in scope. Choose the smallest model and enforcement mechanism that satisfy those requirements.
+Map each owned fact to its authoritative store. For cross-store invariants, define the mappings, enforcement owner, and coordination protocol. Revisit ownership or write boundaries if the protocol cannot meet consistency or failure guarantees.
+
+Follow each store's workflow below and load only relevant references. Choose the simplest model that supports the access patterns and enforces the invariants, including applicable authorization, tenancy, deletion, retention, and atomicity requirements.
 
 Map each material operation to its read or write path and each rule to its authoritative enforcement. Check which writers participate, what concurrent changes can conflict, and what must happen on rejection, retry, or partial failure. Change the structure if the required identity, integrity, isolation, or lifecycle cannot be enforced reliably. Evaluate indexes and specialized storage against these paths and revisit earlier choices if they expose a material trade-off.
 
-When a non-idempotent effect must be deduplicated, record the request and outcome atomically with that effect and retain the record for the agreed replay window. For a committed change that must reach another system, choose a durable handoff recorded with the source write and define idempotent delivery. State what consumers observe during delay, failure, and recovery. [Transactional Outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html)
+For requests requiring deduplication, record the request identity and outcome atomically with the effect and retain them for the agreed replay window. When another system must receive a change, record a durable handoff atomically with the source write, as in a [transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html). Define how consumers prevent duplicate effects on redelivery and what they observe during delays, failures, and recovery.
 
 For a relational store, follow the [SQL Design Workflow](references/sql/design-workflow.md). It sequences table design, enforcement, access paths, and relational verification.
 
@@ -48,13 +50,13 @@ For a document store, follow the [Document Design Workflow](references/nosql/des
 
 ### 4. Verify and Deliver
 
-Use [Outputs](#outputs) to select the format and destination, then apply [Verification](#verification) to the assembled design. If a material blocker remains, deliver the supported design as provisional and state what is needed to finish. Before finalizing, correct inconsistencies and recheck any dependent rules, access paths, and guarantees.
+Select the format and destination under [Outputs](#outputs). Finalize only when all material decisions in scope are settled and [Verification](#verification) passes. Recheck affected rules, access paths, and guarantees after corrections.
 
 ## Outputs
 
 Use the caller's format, language, and destination. For a full physical design without a caller or project outline, adapt the [SQL template](assets/database-design-sql.md#document-structure) or the [Document template](assets/database-design-nosql.md#document-structure) for the store being documented. For a combined design, present shared context and rules once and group physical details by store, using stable identifiers across sections. For logical or focused work, present the applicable model or decision in the requested medium.
 
-Use English if no documentation language is established. When delivering a new design file, use the caller's destination, the project location, or `docs/database-design.md` relative to the project root, in that order. Check the destination before writing and confirm replacement is within scope if occupied. Summarize the result, verification, and remaining decisions in the handoff.
+Default to English when no documentation language is established. Save a requested file at the caller's destination, the project location, or `docs/database-design.md` under the project root, in that order. Confirm authority before replacing an existing file. Summarize the design and verification results.
 
 ## Verification
 

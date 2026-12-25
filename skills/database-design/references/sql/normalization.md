@@ -14,7 +14,7 @@ Use the relevant conditions below and check that joining the resulting relations
 | BCNF        | For every nontrivial functional dependency, the determinant is a superkey. A lossless BCNF decomposition may give up dependency preservation, so evaluate the enforceability trade-off.             |
 | 4NF         | For every nontrivial multivalued dependency, the determinant is a superkey. Represent independent facts such as languages and skills separately when their combinations cause redundant tuples.     |
 
-Apply normalization to prevent concrete insertion, update, and deletion anomalies. Third normal form is a practical baseline for ordinary relations with known dependencies, and stronger forms are useful where the actual dependencies justify them. When a lossless BCNF decomposition gives up local enforcement of an important dependency, compare it with a dependency-preserving 3NF design. State which facts support the assessment and which decisions depend on unconfirmed rules.
+Apply normalization to prevent insertion, update, and deletion anomalies. Start with third normal form for ordinary relations and consider stronger forms where dependencies justify them. If a lossless BCNF decomposition sacrifices local enforcement, compare a dependency-preserving 3NF design. Confirm the rules behind each material dependency.
 
 ## Evaluate Stored Derivations and Copies
 

@@ -2,13 +2,11 @@
 
 ## Coverage and Applicability
 
-Use this outline for a full physical design for a relational store. Cover the purpose and scope, target, model, tables and integrity rules, and material operations. Combine related sections and omit sections, fields, or rows that do not inform the design. If the caller requires an inapplicable section, state why it does not apply.
-
-Use confirmed project metadata and omit optional fields without a value. Keep material unknowns visible with their impact and next action. Define each material rule or decision once and use shared identifiers to refer to it across sections. Cite existing requirements and decisions where they own a fact.
+Use this template for the full physical design of a relational database. Map the logical model to tables and explain how the design enforces integrity rules and supports key operations on the target engine and version. Define each rule or decision once with its source and a stable identifier. Combine related sections and briefly explain why any required section does not apply.
 
 ## Document Structure
 
-Replace each angle-bracket prompt with project-grounded content and omit inapplicable sections or fields. End each metadata line except the last with two spaces. Use the [SQL Design Workflow](../references/sql/design-workflow.md) for relevant decisions and apply [Verification](../SKILL.md#verification) before delivery.
+Replace each angle-bracket prompt with project-grounded content and use confirmed metadata. Omit optional sections, rows, and fields that do not apply or lack confirmed values. End each metadata line except the last with two spaces. Use the [SQL Design Workflow](../references/sql/design-workflow.md) for relevant decisions and apply [Verification](../SKILL.md#verification) before delivery.
 
 ```markdown
 # Database Design: <System or Feature Name>
@@ -45,7 +43,7 @@ and include the facts readers need to understand the physical mapping.>
 | <Operation ID> | <Actor, action and read/write mode> | <Tables read or written and relevant join path> | <Filters, tenant scope, sort and pagination where applicable> | <Result shape and freshness, or the required atomic change> |
 
 <Include workload estimates, targets, or skew where they determine a choice.
-Use the documented source and show any material uncertainty.>
+Cite the source and distinguish estimates from measurements.>
 
 ## Tables
 
@@ -121,9 +119,9 @@ constraints, and trade-offs. For partitioning, capture key compatibility and
 pruning or lifecycle expectations. For a maintained projection, record the
 source, consumers, authorization, freshness, refresh and recovery.>
 
-## Verification and Open Decisions
+## Verification
 
-<Record the operations, guarantees and negative cases checked, with their
-evidence and result. Attribute executed checks to the tested environment.
-Describe material pending checks, decisions and their impact where applicable.>
+<Describe the operations, guarantees, and failure cases checked. Separate
+design analysis from executed checks and cite results, environments, and
+limitations. List planned checks with their expected outcomes.>
 ```

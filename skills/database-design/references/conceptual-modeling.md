@@ -39,7 +39,7 @@ Prioritize operations by business consequence and workload evidence. Where frequ
 
 Distinguish instants, calendar dates, and schedules defined in local wall-clock time. A recurring schedule may need an IANA timezone plus rules for skipped or repeated local times. For a period, identify the governing clock, inclusive and exclusive bounds, and whether gaps, overlap, or open-ended values are allowed.
 
-Record important transitions and the applicable disposition, such as deletion, soft deletion, archival, or anonymization. Distinguish when a fact must stop being visible from when it must be removed from primary storage and any retained copies. Trace effects on dependents, history, restoration, and reserved keys. Use confirmed policy for duration and holds, and keep unresolved obligations visible.
+Trace deletion, archival, anonymization, and other lifecycle transitions under confirmed retention and hold policies. Distinguish visibility deadlines from removal deadlines for primary storage and copies. Check effects on dependents, history, restoration, and reserved keys.
 
 ## Identify Access and Protection Requirements
 

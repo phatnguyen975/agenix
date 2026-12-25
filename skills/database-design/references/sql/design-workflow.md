@@ -1,6 +1,6 @@
 # SQL Design Workflow
 
-Use this route for the physical model of a selected relational store. Start with the [logical facts and operations](../../SKILL.md#2-model-the-facts-and-operations) and the confirmed engine, version, and applicable deployment constraints. Verify any engine-specific behavior against that target when adapting examples, which primarily use PostgreSQL. For focused work, use the sections needed for the decision and follow the links for dependencies it can affect.
+Use this route for the physical model of a selected relational store. Start with the [logical model and access patterns](../../SKILL.md#2-model-the-domain-and-access-patterns) and the confirmed engine, version, and applicable deployment constraints. Verify any engine-specific behavior against that target when adapting examples, which primarily use PostgreSQL. For focused work, use the sections needed for the decision and follow the links for dependencies it can affect.
 
 ## Map Facts to Relations
 

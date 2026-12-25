@@ -1,6 +1,6 @@
 # Document Design Workflow
 
-Use this route for a physical model on a selected document store. Start with [the logical facts, relationships, and operations](../../SKILL.md#2-model-the-facts-and-operations), then confirm the engine, version, topology, and any feature settings the design depends on. Verify engine-specific behavior against the actual target when adapting examples, which primarily use MongoDB. For a focused decision, follow only the applicable steps and links.
+Use this route for a physical model on a selected document store. Start with the [logical model and access patterns](../../SKILL.md#2-model-the-domain-and-access-patterns), then confirm the engine, version, topology, and any feature settings the design depends on. Verify engine-specific behavior against the actual target when adapting examples, which primarily use MongoDB. For a focused decision, follow only the applicable steps and links.
 
 ## Choose Document Boundaries
 
