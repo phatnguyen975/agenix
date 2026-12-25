@@ -2,9 +2,9 @@
 
 ## Coverage and Applicability
 
-Use this outline to document the requested scope, source boundaries, important decisions, rules, and verification for an initial or evolving codebase. Include details on ownership, contributor navigation, or transitions when they affect the design. Combine related sections and omit inapplicable sections and fields. Give a brief reason where the caller requires an inapplicable section.
+Describe the initial or target codebase structure within the requested scope. Document module boundaries, key decisions, structural rules, and how to verify them. Include ownership, contributor guidance, and transition steps where relevant.
 
-Use confirmed metadata when available and omit optional fields that lack a value. For a required field whose value is unknown, indicate that it is pending. Keep material revision, ownership, compatibility, or approval gaps visible. When revising a design, preserve identifiers and links that readers use, and keep unaffected decisions and coverage.
+Combine related sections and omit inapplicable ones unless required. Briefly explain why any required section does not apply. Confirm required metadata and omit optional fields without values. When revising a design, preserve referenced identifiers, links, unaffected decisions, and verification coverage.
 
 ## Document Structure
 
@@ -81,7 +81,7 @@ allowlist once and refer to it from related rules and views.>
 
 - **<Rule ID and name, such as DR-01>** — <State the scope, allowed or
   forbidden edges, any bounded exception, the governing authority or
-  proposed status, and the control or gap.>
+  proposed status, and the relevant enforcement record.>
 
 ## Shared Code and Contracts
 
@@ -108,27 +108,24 @@ proposed tests and established checks clearly.>
 
 ## Structural Enforcement
 
-<Repeat the control record for each significant check, review criterion,
-or enforcement gap. Refer to rule IDs where available.>
+<Record each significant check or review criterion. Where coverage is missing,
+describe the risk, any compensating measure, and the next action.>
 
 ### <Control ID, Such as EN-01> — <Control Title>
 
-- **Coverage:** <Rules, paths, edges, and material blind spots>
-- **Mechanism and Owner:** <Check or review criterion, run stage, and owner,
-  or explicit gap and next action>
-- **Status and Evidence:** <Implementation status and observed execution
-  result or reason it is unavailable>
+- **Coverage:** <Rules or rule IDs, paths, edges, and material blind spots>
+- **Mechanism and Owner:** <Check or review criterion, stage, and owner>
+- **Response:** <Action required on a violation and whether the result is
+  blocking or advisory, where applicable>
+- **Status and Evidence:** <State whether the control is active, planned, or
+  unavailable. Report the result separately with evidence or explain why
+  no result is available.>
 
 ## Transition and Recovery
 
 <For evolution, link target changes to the current evidence and affected
 consumers. Sequence verifiable steps with owners, prerequisites, path or
 dependency changes, acceptance criteria, and compatibility windows where
-applicable. State how to recover and when temporary paths or allowances
-can be removed.>
-
-## Risks and Open Decisions
-
-<Identify unresolved decisions, the affected scope, and evidence or
-authority needed. State what can proceed and what depends on resolution.>
+applicable. Describe transition risks, recovery, and when temporary
+paths or allowances can be removed.>
 ````

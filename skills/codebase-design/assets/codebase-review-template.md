@@ -2,9 +2,9 @@
 
 ## Coverage and Applicability
 
-Use this outline for an evidence-backed snapshot of the current codebase. Cover the examined revision and scope, relevant rules, findings, recommendations, and material limits. Combine related sections and omit inapplicable sections and fields. Explain any required section that does not apply.
+Use this template to assess codebase structure at a specific revision or in the working tree. Base findings on evidence and cite governing rules where applicable. Explain how the review's scope and limitations affect the conclusions.
 
-Record the assessment date and the code state it examines. Use confirmed metadata for the report, omit optional fields without values, and mark required unknown values as pending. Preserve finding IDs and linked headings when revising a report. Keep earlier conclusions attributable to their evidence.
+Combine related sections and omit inapplicable ones unless required. Briefly explain why any required section does not apply. Confirm required metadata and omit optional fields without values. When updating a report, preserve finding IDs, linked headings, and the evidence behind earlier conclusions.
 
 ## Document Structure
 
@@ -27,9 +27,8 @@ rules and any areas excluded, sampled, or inaccessible.>
 ## Current Structure
 
 <Describe the units, module ownership, interfaces, dependencies, tests, or
-controls that matter to the review. Link direct evidence and state important
-unknowns. Include a focused tree of observed paths when it helps locate
-the affected boundaries.>
+controls that matter to the review. Cite direct evidence and include a
+focused tree of observed paths when it clarifies the boundaries.>
 
 ```text
 <Observed root>/
@@ -55,9 +54,9 @@ If there are no findings, state the examined scope and its limits.>
 
 ## Recommendations
 
-<Link proposed actions to the findings they address. Explain expected benefit,
-material trade-offs, order or prerequisites, and the owner or decision needed
-when known. Match the detail to the requested assessment.>
+<Link each proposed action to the findings it addresses. Explain the expected
+benefit, trade-offs, prerequisites, and known ownership. When priorities
+matter, order actions by impact, urgency, effort, and dependencies.>
 
 ## Comparison with Previous Review
 

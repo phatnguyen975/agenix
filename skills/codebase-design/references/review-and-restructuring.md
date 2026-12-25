@@ -27,7 +27,7 @@ For example, an observed import from Checkout into Orders persistence is a viola
 
 Map which paths, owners, interfaces, imports, build targets, and releases will change. Tie each significant difference to its design decision, rule, or review finding. When replacing an accepted decision, link its replacement to the prior record so readers can tell which decision governs.
 
-Classify changes by consumption and compatibility. A local move may preserve behavior yet break a documented entry path, packaging rule, source consumer, or build dependency. Confirm supported consumers and affected obligations before adopting a material change. Compare the target with the requirements it must preserve and keep dependent choices provisional when support is unclear.
+Classify changes by consumption and compatibility. A local move may break an entry path, packaging rule, source consumer, or build dependency. Confirm supported consumers and check the target against their obligations before adopting a change.
 
 ## Plan the Transition
 

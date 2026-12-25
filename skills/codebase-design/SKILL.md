@@ -27,7 +27,7 @@ Start with the requested outcome, affected scope, and relevant constraints. Use 
 
 For existing code, gather the evidence the task needs from source, tests, manifests, imports and exports, applicable design records, and check results. Use the caller's evidence where available, and check what it covers before relying on it.
 
-When missing or conflicting evidence leaves a material choice unresolved, ask the accountable person and keep dependent choices provisional. Use stated, reversible assumptions for minor gaps and continue the supported work. Record what would resolve material uncertainties.
+If a material choice remains unclear, pause dependent work and ask the user. Recommend an option when justified and apply confirmed answers before finalizing the design. In reviews, report evidence limits.
 
 ## Workflow
 
@@ -43,7 +43,7 @@ For work covering the whole codebase, inventory the relevant units, shared packa
 
 In Design, start with the responsibility and expected changes. Establish the owning unit and module, public access, and permitted dependencies. Retain a viable existing structure when it meets the drivers.
 
-For a material open choice, compare plausible options using the same constraints, show the consequences for consumers and contributors, and identify feasibility checks. Obtain a decision from the accountable owner before adopting a material new commitment, and reuse applicable recorded approvals. Documenting a proposal, adopting it, and editing source each require the applicable authority.
+Compare viable options against the same constraints and explain consumer impact, contributor impact, and feasibility checks. Reuse applicable approvals and obtain the owner's decision before adopting a new commitment. Check authority for proposing, adopting, and implementing changes.
 
 In Review, assess observed boundaries against applicable rules and examine evidence of change friction or risk. Use [Assess the Current Structure](references/review-and-restructuring.md#assess-the-current-structure) and [Classify and Prioritize Findings](references/review-and-restructuring.md#classify-and-prioritize-findings) to distinguish established violations, evidenced risks, and improvement opportunities. Deliver findings and proposed recommendations at the requested depth.
 
@@ -78,7 +78,7 @@ Before replacing an occupied destination for a new document, confirm that replac
 ## Verification
 
 - In Design, [walk a representative change](references/code-organization-strategies.md#walk-through-a-representative-change) through ownership, placement, access, and tests. Check proposed edges against the intended rules and verify that any directory tree reflects the build and placement constraints. If the design proposes contributor instructions, trace the route from the entry point to the governing guidance.
-- In Review, verify that the examined scope supports the conclusions and that each material finding traces to evidence. Compare observed edges with governing rules using the stated dependency model. Label unresolved facts and inspection limits.
+- In Review, trace findings to evidence and compare observed edges with governing rules using the stated dependency model. Limit conclusions to the examined scope.
 - Check consequential design choices and proposed improvements against constraints, consumers, and decision authority. For a transition, check each affected compatibility interval, acceptance criterion, and applicable recovery step.
 - Trace the structural rules in scope to concrete mechanisms or gaps. [Verify coverage and results](references/structural-enforcement.md#verify-coverage-and-results) and report the checks that actually ran. For a new or changed checker, exercise a compliant case and a known violation when execution is available.
-- Read back any saved artifact. Check references, stable identifiers, path and status accuracy, and whether approved and provisional decisions are clear to a future maintainer.
+- Read back saved artifacts. Verify references, identifiers, paths, and status. Distinguish recommendations from approved commitments.

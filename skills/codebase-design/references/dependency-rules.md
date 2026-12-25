@@ -42,4 +42,4 @@ Use the project's actual release policy. For public packages that adopt SemVer, 
 
 Select evidence that reflects how consumers use the boundary. A library may need public-interface checks and downstream builds. A consumer-driven protocol contract needs verification by the relevant provider as well as the consumer-side assertions. Report the interactions and versions covered. [Pact Provider Verification](https://docs.pact.io/getting_started/how_pact_works#provider-verification)
 
-When support must overlap across releases, describe the coexistence and removal criteria in [Plan the Transition](review-and-restructuring.md#plan-the-transition). If relevant consumers cannot be inventoried, establish the supported set or leave consumer-impacting decisions provisional.
+Confirm the supported consumers before changing their contracts. For overlapping releases, describe coexistence and removal criteria in [Plan the Transition](review-and-restructuring.md#plan-the-transition).
