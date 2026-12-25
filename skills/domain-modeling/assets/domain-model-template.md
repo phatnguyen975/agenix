@@ -6,13 +6,13 @@ Cover the agreed scope, the concepts that matter, and the responsibilities, rule
 
 ## Document Structure
 
-Use [Coverage and Applicability](#coverage-and-applicability) to choose sections and replace the angle-bracket prompts with confirmed content. End each metadata line except the last with two spaces. When several contexts need their own language, rules, or behavior, group the relevant sections under each context. Define a rule once and refer to it from dependent scenarios and guarantees. Keep stable identifiers when other sections or documents use them as references.
+Use [Coverage and Applicability](#coverage-and-applicability) to select sections and replace angle-bracket prompts with confirmed content. End each metadata line except the last with two spaces. Group sections by context when language, rules, or behavior differ. Define each rule once and use stable identifiers to reference it from scenarios, guarantees, and other documents.
 
 ```markdown
 # Domain Model: <Domain Name>
 
 > **Status:** <Review state of this revision, such as Draft or Approved>  
-> **Owner:** <Person or role accountable for maintaining this PRD>  
+> **Owner:** <Person or role accountable for maintaining this domain model>  
 > **Revision:** <Current document revision under the project convention>  
 > **Last Updated:** <Date this revision was last updated, YYYY-MM-DD>
 

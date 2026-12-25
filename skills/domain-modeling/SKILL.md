@@ -10,7 +10,7 @@ metadata:
 
 ## Purpose and Scope
 
-Create or revise a model that describes the domain's concepts and relationships in its own language. Explain who owns decisions and how rules shape behavior and outcomes. Match the depth to the task, from clarifying a focused question to developing a broader model. Use Domain-Driven Design (DDD) patterns where they clarify the model.
+Model concepts and relationships in the domain's own language. Explain who owns decisions and how rules shape behavior and outcomes. Match the depth to the task, using Domain-Driven Design (DDD) patterns where they clarify the model. Define domain boundaries independently of database schemas, API contracts, code structure, and deployment topology.
 
 ## Inputs
 
@@ -22,9 +22,9 @@ Start with scope and evidence, then work through the modeling and verification s
 
 ### 1. Establish Scope and Evidence
 
-Identify the responsibilities in scope, relevant external parties, and who can confirm each material decision. Base intended behavior on accepted requirements and decisions. Use code and observations as evidence of current behavior. If sources disagree, establish which decision governs the scenario before relying on it.
+Identify the responsibilities in scope, relevant external parties, and who can confirm each material decision. Reuse and cite accepted requirements and decisions that establish intended behavior. Use code and observations as evidence of current behavior. If sources disagree, establish which decision governs the scenario before relying on it.
 
-Ask the responsible person when an uncertainty can change meaning, ownership, behavior, or a guarantee. Explain the affected scenario and the consequences of plausible answers. Reuse authoritative answers already on record and cite the source of material rules and decisions. Keep unconfirmed rules and obligations provisional, and choose representations that preserve confirmed decisions.
+If uncertainty affects meaning, ownership, behavior, or a guarantee, pause dependent work and ask the user for clarification. Explain the consequences for the scenario and recommend an option when justified. Continue independent work while awaiting confirmation from the decision owner.
 
 ### 2. Discover Concepts and Behavior
 
@@ -51,16 +51,16 @@ Determine where each rule and decision belongs. Use the following routes where a
 
 For a revision, trace the change through affected concepts, decisions, scenarios, boundaries, exchanges, and guarantees. Preserve unaffected material and keep referenced headings and identifiers stable where possible. Prepare the candidate using the format guidance in [Outputs](#outputs) and apply [Verification](#verification). Correct inconsistencies and rerun affected checks before finalizing.
 
-### 5. Save and Summarize
+### 5. Deliver the Result
 
-For a requested new or revised model, save the checked candidate at the destination selected under [Outputs](#outputs) using any caller-defined approval process. If a material decision is still open, request clarification before creating or replacing the final document. Report the outcome or blocker, the checked scope, and the relevant validation results separately from the model.
+If a material decision remains unresolved, return to [Step 1](#1-establish-scope-and-evidence) before finalizing. Deliver the verified result according to [Outputs](#outputs) and the caller's approval process. Report the checked scope and validation results separately from the model.
 
 ## Outputs
 
-Use the caller's format if specified. Otherwise, preserve the existing structure for a revision when it fits the change, or use the project format. If no format is established, use the [Domain Model Template](assets/domain-model-template.md#document-structure). Use English if no document language is established.
+For focused analysis alone, answer directly with sources and implications for the scenario, leaving project files unchanged. Use the caller's requested format and language. If no model format is specified, preserve a suitable existing structure for revisions or use the project format, falling back to the [Domain Model Template](assets/domain-model-template.md#document-structure). If no language is requested, use the project's documentation language or default to English.
 
-Use the caller's destination or revise the identified model in place. For a new model without an explicit destination, use the project location or `docs/domain-model.md` relative to the project root. Confirm that replacement is within scope if a creation or alternate revision destination already contains content.
+Save a requested model at the caller's destination or revise the identified model in place. For a new model, default to the project's designated location or `docs/domain-model.md` under the project root. Except for in-place revisions, confirm that replacing any existing content is authorized.
 
 ## Verification
 
-[Walk through the relevant scenarios](references/model-validation.md#walk-through-scenarios) and [check readiness](references/model-validation.md#check-readiness) before saving. Read back the saved document to confirm the intended changes and usable references.
+[Walk through the relevant scenarios](references/model-validation.md#walk-through-scenarios) and [check readiness](references/model-validation.md#check-readiness) before delivering an answer or saving a model. Read back any saved document to confirm the intended changes and usable references.
