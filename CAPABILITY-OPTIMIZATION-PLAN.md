@@ -58,7 +58,7 @@ Execution and publication follow the maintainer's authorization for the selected
 | 8   | [database-design](skills/database-design/SKILL.md)                                   | Derive data models, integrity rules and access patterns from requirements.               | Complete |
 | 9   | [spec-writing](skills/spec-writing/SKILL.md)                                         | Define feature behavior, states and verifiable acceptance scenarios.                     | Complete |
 | 10  | [api-contract-design](skills/api-contract-design/SKILL.md)                           | Define consumer-visible interactions and check compatibility across supported protocols. | Complete |
-| 11  | [data-impact-analysis](skills/data-impact-analysis/SKILL.md)                         | Trace persistence changes, affected consumers, migration risks and verification needs.   | Pending  |
+| 11  | [data-impact-analysis](skills/data-impact-analysis/SKILL.md)                         | Trace persistence changes, affected consumers, migration risks and verification needs.   | Complete |
 | 12  | [test-strategy-design](skills/test-strategy-design/SKILL.md)                         | Match risks with checks, environments, run conditions and evidence.                      | Complete |
 | 13  | [work-breakdown-planning](skills/work-breakdown-planning/SKILL.md)                   | Define verifiable work, hard dependencies and execution order.                           | Complete |
 | 14  | [incremental-implementation](skills/incremental-implementation/SKILL.md)             | Execute verifiable increments and report partial work accurately.                        | Complete |
@@ -71,6 +71,16 @@ Execution and publication follow the maintainer's authorization for the selected
 | 21  | [handoff](skills/handoff/SKILL.md)                                                   | Preserve decisions, evidence, incomplete work and the next safe action across sessions.  | Complete |
 
 ## Verification Receipts
+
+- **`data-impact-analysis`** covers new analyses, revisions, and read-only reviews. The entrypoint went from 929 to 889 words and total Markdown from 4,103 to 3,830. Five local references cover 15 selectively linked sections. The skill and template remain compatible with the [specification caller](skills/agx-spec/references/data.md#analyze-and-verify-impact) and [review caller](skills/agx-review/references/assess.md#assess-the-contract-and-select-coverage).
+
+  Checked all 17 external targets, including [Flyway ordering](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/versioned-migrations), [PostgreSQL defaults](https://www.postgresql.org/docs/current/ddl-alter.html), [MongoDB expiry](https://www.mongodb.com/docs/manual/core/index-ttl/), and [DynamoDB key conditions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Query.KeyConditionExpressions.html). The isolated skill-creator validator, UTF-8, YAML, Markdown structure, routing, 24 local links, and five inbound links passed. Git flagged only the three intentional two-space metadata breaks.
+
+  Independent walkthroughs covered legacy writers, offline expiry, secondary indexes, derived state, and unsupported deployment claims. A retention revision paused for clarification and requested only the missing answer after a partial reply. Full, reduced, and custom-format report fixtures passed readback.
+
+  Final walkthroughs checked time-based range reads, backfill during writes and deletions, and evidence from an isolated branch replay. Synthetic checks covered refresh boundaries and 60 orderings of a copy, retry, and three writes. In 34 orderings, copying stale values produced matching counts with incorrect data.
+
+  Installed-host execution and live migrations were outside verification. The maintainer approved the final skill and authorized committing and pushing the scoped changes to `origin/main`.
 
 - **`test-strategy-design`** covers design, revision, and read-only assessment. The entry point changed from 993 to 912 whitespace-delimited words. Four references provide 12 selectively linked sections on risk, coverage, check selection, environments, execution, and evidence. The catalog and architecture caller reflect the revised scope and verification link.
 

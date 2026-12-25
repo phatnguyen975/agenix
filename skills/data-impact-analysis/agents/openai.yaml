@@ -1,4 +1,4 @@
 interface:
   display_name: "Data Impact Analysis"
-  short_description: "Assess persistence impacts and migration risks"
-  default_prompt: "Use $data-impact-analysis to assess this change against the current persistence baseline and identify model changes, dependencies, and verification needs."
+  short_description: "Assess how changes affect stored data and its consumers"
+  default_prompt: "Use $data-impact-analysis to identify affected data and consumers, assess compatibility and migration needs, and explain what to verify."

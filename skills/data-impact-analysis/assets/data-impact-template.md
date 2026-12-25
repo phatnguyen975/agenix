@@ -1,46 +1,73 @@
-# Data Impact
+# Data Impact Template
 
-<!-- Use this template for a full standalone report. Follow the caller's
-     format when supplied. Replace placeholders and remove authoring comments.
-     Link requirements and evidence where used. Add detail only where it
-     changes a decision or verification obligation. -->
+## Coverage and Applicability
+
+Every full report covers the scope, baseline, impact of each material requirement, and verification. Include other sections only when they affect the analysis. Combine related sections and omit optional metadata without a confirmed value. If the caller requires an inapplicable section, explain why.
+
+## Document Structure
+
+Copy the outline inside the fence and replace the angle-bracket prompts with supported content. End each metadata line except the last with two spaces. Distinguish the report's review status from the status of each change. Apply [Verification](../SKILL.md#verification) before delivery.
+
+```markdown
+# Data Impact: <Feature or Change Name>
+
+> **Status:** <Review state of this revision, such as Draft or Approved>  
+> **Owner:** <Person or role accountable for maintaining this analysis>  
+> **Revision:** <Current document revision under the project convention>  
+> **Last Updated:** <Date this revision was last updated, YYYY-MM-DD>
 
 ## Scope and Baseline
 
-- **Change and Scope:** <Feature or change, relevant requirements, owned stores and affected consumers>
-- **Baseline:** <Revision, snapshot, or approved design reference and the evidence that describes affected structures>
-- **Limits:** <Unexamined consumers, uncertain evidence, or material discrepancies, when applicable>
+<Describe the change, affected stores, owners, and agreed exclusions.
+Identify the baseline revision, snapshot, or approved design. Cite relevant
+definitions, history, and decisions and state the limits of the evidence.>
 
 ## Data Impact
 
-<!-- Combine actions that share data, enforcement, and failure semantics.
-     Link exact structures and existing keys where applicable. Include new read
-     or write behavior even if no structural change is needed. -->
+<Map each requirement to the operations, data, and consumers it affects.
+Reuse requirement IDs and link to changes by stable ID or heading.
+Use the table or a short list and explain material access patterns, constraints,
+failure behavior, privacy, and retention where they affect the conclusion.>
 
-| Requirement / Source       | Operation and Data                                                      | Disposition                                                                     |
-| -------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| <Stable ID or source link> | <Read, write, derive, or retain; affected structure and access pattern> | <Supported as-is, proposed change linked below, or unresolved with consequence> |
+| Requirement and Source | Operation and Data                                        | Consumers                                        | Conclusion                                              |
+| ---------------------- | --------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------- |
+| <ID or source link>    | <Read, write, derivation, or retention and affected path> | <Affected readers, writers, or downstream users> | <Why the baseline suffices or which change is required> |
 
-<!-- Describe relevant constraints, lifecycle, tenancy, retention, consistency,
-     or failure behavior when a table cell is insufficient. Use a transition
-     table or diagram when it materially improves understanding. -->
+## State and Transitions
 
-## Model Changes and Rollout
+<Explain how states are stored or derived and how legacy values are handled.
+Describe triggers, guards, outcomes, and any writes or side effects.
+Cover enforcement, invalid transitions, and competing updates.>
 
-<!-- Use this section for structural changes, existing-data conversion, or a
-     change that needs coordinated rollout. Otherwise omit it.
-     Repeat the following record only for material changes. Group changes that
-     must roll out together. -->
+## Proposed Changes
 
-### <Change ID or title>
+<Describe each material change or group of changes that must roll out together.
+Compare current and proposed behavior, explain the chosen approach and
+material trade-offs, and cite the decisions that support it.>
 
-- **Before and After:** <Exact affected object and proposed shape or semantics, with reason>
-- **Consumers and Compatibility:** <Affected readers and writers, existing data, and compatibility of supported versions>
-- **Owner and Prerequisites:** <Owning change, dependencies, and evidence needed before reliance>
-- **Rollout and Recovery:** <Applicable stages, backfill or existing-data treatment, cutover, safe recovery, and irreversible point>
-- **Decision and Integration:** <Proposed, approved, or blocked. Link the decision or evidence needed. Cite integration evidence separately when available>
+## Consumers and Compatibility
 
-## Verification and Open Decisions
+<Assess compatibility with existing data and supported readers and writers
+at each stage where behavior differs. Identify affected versions, required
+coordination, and any compatibility checks that must pass before rollout.>
 
-- **Checks and Evidence:** <Required checks and expected results. Separately link actual executed evidence and implementation artifacts when available>
-- **Open Decisions:** <Decision, consequence, and evidence or answer needed, when applicable>
+## Dependencies and Order
+
+<Identify overlapping changes, the owner of each shared prerequisite, and
+the required order. Cite integration evidence where available and specify
+the conditions for dependent work to proceed.>
+
+## Migration, Rollout, and Recovery
+
+<State whether migration is needed and why. Describe the rollout sequence,
+any data conversion or backfill, and how to handle concurrent writes.
+Specify when to proceed or stop, how to recover, and where reversal becomes
+unsafe. Link existing migration artifacts when available.>
+
+## Verification
+
+<For each material risk, describe the starting conditions, action, expected
+result, and evidence needed. Include clean initialization and representative
+upgrades for migrations. Separate observed results and their scope from
+planned checks.>
+```

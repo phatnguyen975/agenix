@@ -1,25 +1,30 @@
-# Baseline and Reconciliation
+# Baseline Evidence and Reconciliation
 
-## Evidence by Role
+## Baseline Evidence
 
-| Question                                                   | Evidence                                                                                                                                                                                      |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What is the structure at the selected repository revision? | Toolchain-owned schema declarations, versioned migrations, or a verified schema snapshot produced from that history.                                                                          |
-| Why does the shared model behave this way?                 | Approved design decisions, business invariants, data ownership, and lifecycle rules.                                                                                                          |
-| What is proposed, and what has integrated?                 | The feature analysis records intent. Verify integration from the selected repository revision and actual migration artifacts. Use version history to trace provenance when links are missing. |
-| Which migration has applied in a specific environment?     | Environment-specific migration status or authorized observation, with its scope and provenance.                                                                                               |
+Match each claim to evidence for the relevant revision, environment, and scope. A feature branch or working copy can describe the proposed change. Verify integration separately against the target revision.
 
-Pin the compared revision or snapshot. If executable schema does not yet exist, use the approved design and label it as a design baseline. If both schema declarations and migrations exist, identify which defines intent and how the project confirms they agree. Inspect affected structures and relevant history. Use a trusted replay or snapshot result when structure cannot be determined reliably from inspection. Trace stale or inconsistent evidence to the affected decision rather than resolving material disagreements by preference.
+| Question                                  | Evidence to Inspect                                                                                                         |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| What rules and ownership apply?           | Approved requirements, designs, and decisions with their assumptions and scope.                                             |
+| What structure has been integrated?       | The toolchain's maintained schema and migration history at the pinned revision, or a verified snapshot derived from it.     |
+| What is deployed or applied?              | Environment-specific release and migration records or authorized observations, with the target and observation time.        |
+| What values or structures actually exist? | Observations scoped to the relevant environment and population. State sampling limits and avoid exposing sensitive records. |
+
+When sources disagree, compare their revisions, scope, and the toolchain's rules for deriving the schema. If inspection is inconclusive, request a verified snapshot or the result of replaying the pinned history on an isolated store. Compare the disputed definitions directly before relying on them. A successful replay establishes what the history produces, while a claim about a deployed store requires evidence from that environment.
 
 ## Parallel Changes
 
-- Compare known pending changes and the latest available integration baseline for the affected objects. Check competing creation, renamed or removed objects, incompatible keys or constraints, backfill assumptions, and intermediate application/schema compatibility.
-- Assign shared prerequisites to a single owning change. Record dependent changes, intended order or dependency, and what proves the prerequisite integrated. A proposal or branch-local result is insufficient evidence of integration.
-- If a later baseline changes the assumptions, compare the proposed result again and revise the affected analysis. Use the toolchain's ordering, dependency, and history rules. A clean text merge is insufficient evidence that migrations compose.
-- Keep a reference to the actual migration path or revision when it exists. Early analysis describes planned outcomes instead. For shared design changes, identify the governing decision and owner for scoped amendment.
+Compare affected objects, operations, and rules across the baseline, proposed change, and overlapping work. Look for competing definitions, renames, removals, conflicting constraints, or backfills that assume different starting values. A clean merge alone cannot establish that the combined migrations work in the required order.
 
-## Verification Handoff
+- Confirm one owning change for each shared prerequisite. Record dependent changes, the required order, and the integrated definition or migration that would satisfy each dependency.
+- Determine ordering from the project's toolchain. For example, [Flyway versioned migrations](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/versioned-migrations) use version order, while [Django migrations](https://docs.djangoproject.com/en/5.2/topics/migrations/#dependencies) declare dependencies.
+- Identify changes that can proceed independently within the examined scope. When the target advances, recheck affected assumptions, order, and evidence against the new revision.
 
-Define what implementation should verify on the selected integration candidate: relevant migration history, ordering and dependencies, the resulting schema, and supported versions. Use an empty disposable store to establish clean initialization where applicable. Use a representative prior state with data to test upgrades, constraints, backfills, or recovery. An empty-store replay alone cannot prove existing-data compatibility.
+## Migration Verification
 
-**References:** [Flyway versioned migrations](https://documentation.red-gate.com/flyway/flyway-concepts/migrations/versioned-migrations) and [Django migration dependencies](https://docs.djangoproject.com/en/5.2/topics/migrations/#dependencies) illustrate different ordering models. Verify the actual toolchain's rules.
+Specify what implementation must demonstrate for the combined changes against the target revision. Cite actual migration paths or revisions when available. For planned work, describe the required outcome without inventing artifact names or results.
+
+- **Clean initialization.** Define the expected structures, constraints, and required reference data after the supported initialization sequence on an empty disposable store.
+- **Upgrade.** Specify representative prior states with data, including legacy and boundary values. Require separate evidence for migration order, preserved identities and relationships, transformed values, and behavior through supported read and write paths. Successful initialization alone cannot establish upgrade safety.
+- **Failure and recovery.** Identify interruption points, the expected state after failure, and how to verify safe retry or recovery.
