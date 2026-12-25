@@ -1,4 +1,4 @@
 interface:
   display_name: "TDD"
   short_description: "Test-first changes and behavior-focused test design"
-  default_prompt: "Use $tdd to drive this change with tests and report the verification results and any gaps."
+  default_prompt: "Use $tdd to drive this change with tests and report verification results and coverage limits."

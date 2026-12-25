@@ -16,7 +16,7 @@ Group cases that share setup, action, and assertion shape. Keep concrete inputs 
 
 ## When a Test Passes Before Implementation
 
-Confirm the intended case ran and its assertion would detect a relevant defect. Strengthen a weak assertion and rerun the case, or record why a redundant case can be omitted. For a reported bug, check the reproduction conditions and keep any unresolved gap visible. When a passing case verifies behavior the implementation already supports, record it as existing-behavior coverage and continue with applicable checks and review for that case.
+Confirm the intended case ran and its assertions would detect a relevant defect. Check the inputs, initial state, and environment against any reported reproduction steps, then correct mismatches or weak assertions and rerun the case. Record what the test confirms about existing behavior and any limits on reproducing the bug. Before treating a case as redundant, identify the retained test that covers the same behavior and risk.
 
 ## Control Test Data and Execution
 

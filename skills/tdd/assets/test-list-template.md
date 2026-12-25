@@ -2,9 +2,7 @@
 
 ## Coverage and Applicability
 
-Use this template to record test cases, coverage, and decisions for a change. For implementation, include the baseline, execution evidence, and final verification results.
-
-Combine sections or omit inapplicable sections and fields. Keep missing information that affects an applicable case visible as an open decision, a coverage gap, or a verification limitation. Use the project's record format when one already exists.
+Use the project's test list format when available. Otherwise, use this template to record test cases, planned coverage, and the decisions that affect them. For implementation, also include the baseline, execution evidence, and final verification results. Combine related sections and omit inapplicable sections and fields.
 
 ## Document Structure
 
@@ -26,18 +24,18 @@ decisions, or evidence of existing behavior.>
 
 ## Verification Plan and Baseline
 
-<Identify the observable interfaces and applicable checks. Record the
-focused test command and selector, related regression checks, and required
-final checks with their targets and prerequisites. For execution, include
-the baseline state, commands, results, skips, and pre-existing failures.>
+<Identify the observable interfaces, focused tests, related regression checks,
+and required final checks with their targets and prerequisites. For execution,
+specify the focused command or procedure and any applicable selector. When
+recording the baseline, include the tested state, commands or procedures,
+results, skips, and pre-existing failures.>
 
 ## Test Cases
 
 <List cases in execution order. Use the initial state, input or action, and
 observable outcome to distinguish cases. Indicate cases that cover existing
 behavior, reproduce a reported defect, or belong to a parameterized test
-where that affects execution or interpretation. Mark an unresolved outcome
-as needs-confirmation and link the relevant decision.>
+where that affects execution or interpretation.>
 
 | Case ID     | Scenario                                            | Expected Outcome                                        | Source                                                                                   | Test Scope                          | Status                                           |
 | ----------- | --------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------ |
@@ -45,19 +43,12 @@ as needs-confirmation and link the relevant decision.>
 
 ## Coverage
 
-<Map each applicable behavior or criterion to its cases when the connection
-would otherwise be unclear. Keep missing coverage visible and point to the
-decision or gap below.>
+<Map behaviors to cases when the connection needs explanation. For missing
+coverage, identify the impact and any approved exclusion or required action.>
 
-| Behavior or Criterion                    | Cases or Gap                             |
+| Behavior or Criterion                    | Coverage                                 |
 | ---------------------------------------- | ---------------------------------------- |
 | <Behavior or stable criterion reference> | <Case IDs or reason coverage is missing> |
-
-## Decisions and Gaps
-
-<Record material unanswered questions, decisions that changed the list,
-and checks that are unavailable or omitted. Link affected case IDs, explain
-the impact, and give the decision source or the action still needed.>
 
 ## Test Doubles
 
@@ -67,21 +58,21 @@ Describe any limitation that affects how the test result can be used.>
 
 ## Execution Evidence
 
-<Record observations as they occur. Include the command, any selector,
-exit status, relevant output, and tested state. For a behavior-preserving
-refactor, record the passing checks before and after the changes. Keep
-partial evidence and identify the source of existing-behavior coverage.
-Group case IDs when they share the same observation.>
+<Record each observation with the tested state, command or procedure,
+relevant output, and any applicable selector and exit status. Group case IDs
+that share an observation. For behavior-preserving refactors, record passing
+checks before and after the change. Retain partial evidence and cite the
+source of existing-behavior coverage.>
 
-| Case IDs | Observation                                                         | Command and Selector              | Result and Tested State                                     |
-| -------- | ------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------- |
-| <IDs>    | <Cycle stage, existing-behavior coverage, or before/after refactor> | <Command and applicable selector> | <Observed result or current blocker, with the tested state> |
+| Case IDs | Observation                                                         | Command or Procedure                            | Result and Tested State                                     |
+| -------- | ------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------- |
+| <IDs>    | <Cycle stage, existing-behavior coverage, or before/after refactor> | <Steps or command with any applicable selector> | <Observed result or current blocker, with the tested state> |
 
 ## Test Sensitivity
 
 <Record the realistic mistake, the test and assertion that would expose it,
 and the difference from the expected result. Distinguish a reasoned
-prediction from a tool result and identify any unresolved gap.>
+prediction from a tool result and describe any detection limits.>
 
 ## Final Verification
 

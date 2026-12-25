@@ -13,13 +13,13 @@ Identify the inputs, rules, and states that can change the outcome. Start with t
 | Common defects could affect the behavior                      | [Error Guessing](#error-guessing)                     | Specific failure conditions suggested by evidence or experience |
 | A guarantee applies across a domain of inputs                 | [Property-Based Testing](#property-based-testing)     | The guarantee across generated or systematically varied inputs  |
 
-Derive each expected outcome from the behavior source. Mark an applicable case whose outcome is unspecified as `needs-confirmation` and identify the decision needed. Keep candidates that cover distinct behavior, meaningful risks, or required coverage. For a risk-based subset, state the criterion and identify material omissions.
+Derive outcomes from the behavior source. Keep cases that cover distinct behavior, meaningful risks, or required coverage. For a risk-based subset, state the selection criterion and material omissions.
 
 ## Equivalence Partitioning
 
 Partition inputs, outputs, or other relevant values into groups expected to receive the same treatment. For each characteristic, use nonempty, disjoint groups that cover the defined domain. One representative exercises a partition but cannot establish that all its members behave identically.
 
-Identify valid and invalid partitions from the behavior source, and record any uncertainty about how a partition should be handled. To cover every partition, select at least one representative per partition. Keep invalid conditions separate when one rejection would mask another.
+Derive valid and invalid partitions from the behavior source. [Confirm missing or ambiguous outcomes](../SKILL.md#2-build-and-maintain-the-test-list) with the user before using them in a test. For full partition coverage, exercise at least one representative per partition. Separate invalid conditions when one rejection would mask another.
 
 When several inputs vary, Each Choice coverage exercises every partition of each input at least once using feasible combinations. Check for partitions that no selected case exercises. Use [Decision Table Testing](#decision-table-testing) for combinations that can change the outcome.
 
@@ -34,11 +34,11 @@ For an integer quantity accepted from 1 through 12, use 0 and 1 at the lower bou
 
 ## Decision Table Testing
 
-List the conditions and actions from the behavior source and use one column per combination. Remove combinations that cannot occur under the domain rules. Keep feasible combinations with unresolved actions visible until their outcomes are established.
+Derive conditions and expected actions from the behavior source. Use one row per condition or action and one column per decision rule. Each rule pairs a combination of condition values with its expected actions. Exclude only combinations that cannot occur under the domain rules.
 
-Merge columns only when the differing conditions are irrelevant to the specified outcome. Choose concrete values for the resulting rules, including boundaries and combinations that could expose a defect hidden by the merge. When sampling, record which rules were selected and why. Report the rules exercised out of all feasible rules in the full or minimized table and state which table you used.
+Merge columns only when the differing conditions cannot affect any expected action. Choose concrete cases for each selected rule, including boundary values and variations that could expose defects hidden by a merge. Identify the full or minimized table used for coverage. Divide the number of distinct rules targeted (planned coverage) or exercised (actual coverage) by the total number of feasible rules in that table.
 
-For example, suppose shipping is free when the buyer is a member or the order total is at least 100. A valid coupon gives a discount at totals of 100 or more regardless of membership, so the high-total coupon rule can cover both membership values. Test both values if a defect could wrongly tie discounts to membership. Check the closest representable total below 100 when the amount precision is known.
+Suppose shipping is free if the buyer is a member or the subtotal is at least 100. A discount requires both a valid coupon and a subtotal of at least 100. Group by membership below 100 and by coupon validity at or above 100. This reduces eight combinations to four rules while preserving both outcomes.
 
 ## State Transition Testing
 
@@ -49,7 +49,7 @@ Model states, events, guards, resulting states, and applicable effects. Choose a
 - **All transitions.** Exercise valid transitions and attempt the invalid transitions in the model. Isolate invalid attempts when one failure could hide another.
 - **Ordered sequences.** Exercise successive transitions together when the order or history changes the outcome.
 
-For an order that can move from Created to Paid to Shipped, the path can visit all three states and exercise both valid transitions. An attempt to ship from Created separately checks the guard. Assert the documented rejection and retained state when that is the contract. Treat a missing state/event rule as an open question when the source leaves its handling unspecified.
+A path from Created to Paid to Shipped covers all three states and both valid transitions. A separate attempt to ship from Created checks the guard. Assert rejection and unchanged state only when the contract requires both.
 
 ## Error Guessing
 

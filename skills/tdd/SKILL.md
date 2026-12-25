@@ -34,7 +34,7 @@ For implementation, run applicable baseline checks before editing and record the
 
 Identify the behaviors introduced, corrected, or at risk. Reuse supplied cases after checking them against the behavior source. Use [Test Design Techniques](references/test-design-techniques.md#choose-a-technique) to derive missing cases for boundaries, combinations of rules, state transitions, or dependency failures.
 
-Give each case a stable ID, concrete scenario, test scope, and expected outcome with its source. Mark an unresolved expected outcome as `needs-confirmation`, state the focused question, and pause the dependent case while continuing independent authorized work.
+Give each case a stable ID, concrete scenario, scope, expected outcome, and source. If the outcome is missing or ambiguous, ask the user immediately and recommend an option when justified. Continue independent work, but wait for confirmation before implementing the case or finalizing the list.
 
 Identify the existing behavior that must be preserved and the checks that will protect it. Add or reorder cases as evidence emerges, preserving IDs and required coverage. Obtain a decision before changing agreed behavior, expanding scope, or omitting required checks. On resume, check that recorded evidence still applies to the current candidate.
 
@@ -58,12 +58,12 @@ For either path, record observations as they occur with the case ID, tested stat
 
 Maintain one working test list for cases, decisions, and evidence. Reuse the caller's record or prepare the [Test List Template](assets/test-list-template.md#document-structure) when a default format is useful. For a small change the record can stay in the conversation. Create a separate file at an authorized destination when the task calls for one.
 
-- **Test design.** Deliver ordered cases with expected outcomes, sources, appropriate scope, and unresolved questions or coverage gaps. Present decisions first when review is needed and make the full affected cases available. On revision, identify material changes and their effect on coverage.
+- **Test design.** Deliver ordered cases with sourced outcomes and scope. Link decisions to the cases they affect. Explain how revisions change coverage.
 - **Implementation.** Deliver the changed code or artifact, tests, and the actual verification results. Summarize the outcome, final commands and results, relevant baseline failures, approved exclusions, and outstanding checks. Point to per-case evidence in the test list.
 
 ## Verification
 
-For design-only work, verify the case sources, scenarios, scope, and coverage, and identify any open decisions. Report what was designed and any checks still needed to establish executable evidence. For implementation, also apply the checks below.
+Verify each case against its source and confirm the list covers the agreed scope. For design alone, distinguish planned checks from execution evidence. For implementation, also apply the checks below.
 
 - Confirm every required behavior has a meaningful check, or record the gap, its impact, and its disposition. Keep unmet required checks visible, including checks that run only in CI.
 - Check the record against the actual runs. Confirm meaningful Red and Green for newly driven behavior, passing before-and-after evidence for refactoring, and truthful provenance for already-supported behavior or tests added after implementation.
