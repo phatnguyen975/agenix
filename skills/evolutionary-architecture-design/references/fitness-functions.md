@@ -13,9 +13,7 @@ Use a [fitness function](https://www.thoughtworks.com/content/dam/thoughtworks/d
 | Response        | Who responds and whether failure blocks progression, alerts, or starts investigation                     |
 | Result          | Latest known outcome, evidence, scope, and limitations when available                                    |
 
-Use agreed criteria for requirements and label criteria still awaiting confirmation as proposed. If an early warning has a different threshold, state its own response.
-
-A service-level indicator measures service behavior and a service-level objective sets its target. The mechanism that evaluates the indicator against the target can serve as a fitness function. [Google SRE on Service Level Objectives](https://sre.google/sre-book/service-level-objectives/)
+Use agreed criteria and cite their sources. For example, a fitness function can compare a service-level indicator, such as the percentage of successful requests, against the target defined by a [service-level objective](https://sre.google/sre-book/service-level-objectives/). If an early warning uses a separate threshold, specify that threshold and the response it triggers.
 
 ## Select the Method and Placement
 

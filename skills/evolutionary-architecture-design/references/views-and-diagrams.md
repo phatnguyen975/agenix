@@ -29,7 +29,7 @@ C4 is notation-independent. Use [Mermaid flowchart syntax](https://mermaid.js.or
 
 Give each diagram a title with its type and scope. Identify the architecture state in the diagram, title, or accompanying text, including when a group of diagrams shares that state. Include a legend that explains the shapes, group boundaries, arrow types, color or line-style coding, and unfamiliar abbreviations.
 
-Name each modeled element, give its type, and describe its responsibility. Use a directed line for each relevant relationship and label it to match the direction. Context views express relationships at the business level. Container and component views identify known or proposed technologies of their primary elements and protocols for cross-container interactions, with material undecided details labeled as such.
+Name each element, type, and responsibility. Label relationships in the direction shown. Context views show business relationships. Container and component views identify relevant technologies and protocols for cross-container interactions, distinguishing proposals from existing choices.
 
 The examples below show one fictional proposed Product Catalog. Reuse the notation as needed and replace the example architecture with project facts or explicitly proposed choices.
 

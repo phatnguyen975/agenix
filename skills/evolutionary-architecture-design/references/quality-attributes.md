@@ -15,7 +15,7 @@ Use the six scenario elements in section 2.1 of the [SEI report](https://www.sei
 | Response         | The required observable outcome                                |
 | Response Measure | The criterion that determines whether the response is adequate |
 
-Give the requirement's source separately from the source of the stimulus. Define units, covered population, exclusions, and observation window where they affect interpretation. Distinguish the measured baseline from the desired target. If the target is unconfirmed, identify the decision or evidence needed to set it and limit conclusions to the evidence available.
+Distinguish the requirement source from the stimulus source and the measured baseline from the target. Confirm decision-critical targets, including units, population, exclusions, and observation window as applicable.
 
 **Illustrative Scenarios**
 

@@ -13,7 +13,7 @@ A driver earns architectural attention when it changes a significant decision ab
 | Constraint           | Binding limit, its scope and source, and what would establish feasibility                                    |
 | Stakeholder Concern  | Distinct concern with architectural implications, such as delivery ownership or an unresolved responsibility |
 
-Reuse the source of each driver and any existing identifier. Resolve overlaps by referencing the owning requirement. Mark a technology preference as open unless the project's evidence establishes a mandate. Ask who can resolve conflicting priorities when the answer affects the architecture.
+Link each driver to its source and reuse existing identifiers. Treat a technology preference as binding only when supported by a mandate. Confirm conflicting priorities with the accountable stakeholder.
 
 Prioritize by stakeholder impact, difficulty or uncertainty, timing, and dependencies between drivers. Treat a binding constraint as a feasibility condition. If binding obligations conflict, describe the conflict and seek resolution from their owners. An exception is available only where the obligation permits it and an authorized owner documents it.
 
@@ -29,16 +29,16 @@ For example, compare one deployable application with an independently released w
 
 ## Evaluate Architecture-Level Technologies
 
-Identify mandated technologies, current choices to reassess, and open decisions. Trace mandates to constraints and check feasibility. For a current technology, check that its documented and observed behavior still supports the affected drivers. For an open choice, include the incumbent when plausible and compare candidates under the same workload, contracts, and failure conditions.
+Trace technology mandates to constraints and check feasibility. Compare documented and observed behavior against the affected drivers. Include the incumbent when viable and assess alternatives under the same workload, contracts, and failure conditions.
 
 Verify support status, compatibility, guarantees, and relevant limits against authoritative documentation for the version or tier under consideration. Evaluate licensing, operational effort, team capabilities, cost, and exit path as relevant. A product feature or vendor benchmark may establish a capability or a hypothesis. Establish suitability under the project's conditions with representative evidence when the decision depends on it.
 
 ## Time Decisions and Manage Uncertainty
 
-| Situation                                              | Action                                                                                           |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| The next decision or commitment depends on this choice | Decide with the evidence available or name the blocker and keep the dependent choice provisional |
-| A major uncertainty can be resolved before commitment  | Define an experiment, measurement, or stakeholder decision and explain what it will unlock       |
-| A viable interim design buys time or better evidence   | Defer with an owner, a revisit trigger, and a latest safe decision point                         |
+| Situation                                              | Action                                                                                     |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| The next decision or commitment depends on this choice | Resolve it with evidence or stakeholder confirmation before proceeding                     |
+| A major uncertainty can be resolved before commitment  | Define an experiment, measurement, or stakeholder decision and explain what it will unlock |
+| A viable interim design buys time or better evidence   | Defer with an owner, a revisit trigger, and a latest safe decision point                   |
 
 Judge reversibility by consumer coordination, contracts, migrated data, recovery, and exit cost. A deferred choice needs an interim design that satisfies current obligations and an observable trigger, such as a workload change or contract deadline. State what the owner should reassess when the trigger fires, and link a fitness function if a check evaluates the trigger. Use the [ADR Guide](adr-guide.md#decide-what-deserves-a-record) if reassessment leads to a significant decision.

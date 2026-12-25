@@ -2,9 +2,7 @@
 
 ## Coverage and Applicability
 
-Use for a system or subsystem design that needs a durable architecture description. Cover the purpose and boundary, architectural drivers, important structure, design rationale, and verification approach within the agreed scope. Keep other sections only when they explain a material requirement, decision, dependency, or risk. Merge related sections when it improves readability and link to records that already own the details.
-
-For topics that apply, identify consequential gaps and their next action. Use the actual state of the design revision and the people or roles established by the project. Omit metadata fields that the project's conventions do not use. Leave material ownership or approval gaps explicit.
+Use this template to document the architecture of a system or subsystem when no other format is specified. Define its purpose and boundaries, explain how architectural drivers shape the structure and key decisions, and describe how to verify the design against those drivers. Combine related sections and include additional detail only when it clarifies a requirement, trade-off, dependency, or risk. Use confirmed revision details and project roles, and omit optional metadata without a value.
 
 ## Document Structure
 
@@ -47,15 +45,13 @@ needs its own description.>
 - **Environment:** <Relevant conditions or workload>
 - **Artifact:** <System, interface, or element affected>
 - **Response:** <Required observable behavior>
-- **Response Measure:** <Agreed criterion under these conditions, or how it will be confirmed>
+- **Response Measure:** <Agreed criterion under these conditions>
 
 ## Solution Strategy and Trade-Offs
 
-<Summarize how the proposed or accepted direction addresses the key drivers,
-including the material trade-offs, consequences, and limits of the evidence.
-Link to ADRs that own detailed comparisons and rationale. If the direction
-remains open, state the blocker and what is needed to decide. Identify relevant
-technology mandates, retained choices, and open or proposed decisions.>
+<Explain how the chosen direction addresses the drivers and technology
+constraints. Summarize trade-offs and evidence limits. Link to ADRs for
+detailed comparisons and rationale.>
 
 ## Structure and Data Ownership
 
@@ -86,31 +82,31 @@ exceptions or failures are handled.>
 <Describe foreseeable changes and how the design accommodates them. For an
 existing system with a transition, show the observed baseline, the transition
 steps, and the target, including affected contracts, data authority,
-compatibility, cutover evidence, recovery, and retirement. For each deferred
-decision, record the safe interim approach, revisit condition, latest safe
-decision point, owner, and next action.>
+compatibility, cutover evidence, recovery, and retirement. For an agreed
+deferral, identify the interim design, owner, trigger, and latest safe
+time to reassess.>
 
 ## Verification and Fitness Functions
 
 <Trace applicable drivers to design responses and the appropriate evidence or
 verification plan. State what was inspected, analyzed, or executed and under
-what conditions. Identify material gaps and next validation. Use a fitness
+what conditions. Specify any further checks needed. Use a fitness
 function entry for each justified recurring check.>
 
 ### <Fitness Function Identifier and Name>
 
 - **Property:** <Architectural property and affected driver or decision>
 - **Method and Data:** <Evidence source, scope, environment, and sample as applicable>
-- **Criterion:** <Objective condition or proposed criterion awaiting confirmation>
+- **Criterion:** <Observable pass condition and its source>
 - **Execution:** <Owner, trigger or cadence, and actual execution state>
 - **Response:** <Action and responsible role if the criterion fails>
 - **Result:** <Latest supported outcome and evidence, or whether the check remains unrun or unknown>
 
-## Risks and Open Decisions
+## Risks and Mitigations
 
-<Describe material residual risks, assumptions, technical or transition debt,
-and unresolved decisions. Include impact, accountable owner or decision
-needed, and mitigation or revisit conditions. Link any authorized exception.>
+<Describe residual risks and technical or transition debt. Identify
+the impact, owner, mitigation, and conditions for reassessment.
+Link any authorized exception.>
 
 ## Related Records and Terms
 

@@ -31,9 +31,9 @@ leaves only one option.>
 
 ## Decision
 
-<State the proposed or accepted choice and why it fits the drivers. For an
-unresolved proposal, state the choice still open and the evidence or authority
-needed to resolve it.>
+<State the choice and explain how the architectural drivers shaped it.
+Cite the basis for the current status. When the status changes, explain
+why and preserve the original rationale.>
 
 ## Consequences
 

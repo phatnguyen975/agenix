@@ -21,7 +21,7 @@ Keep the work at architecture level. Detailed API and database schemas, tactical
 
 Use the requested scope, relevant behavior and quality expectations, constraints, existing decisions, and the project's output conventions. For Evolve, inspect relevant architecture records, source, configuration, deployment evidence, or measurements. Check which revision and environment the evidence describes. Record discrepancies or missing evidence when they affect the decision.
 
-Identify unresolved priorities, targets, constraints, or trade-offs that can change the outcome. Ask the accountable stakeholder when a dependent decision needs resolution and continue work that can proceed independently. Keep dependent choices provisional and label any informed, reversible assumptions used for minor gaps.
+When evidence leaves a material choice unclear, pause dependent work and ask the user. Explain the trade-offs and recommend an option when justified. Apply confirmed answers before finalizing the design or ADR.
 
 ## Workflow
 
@@ -29,25 +29,23 @@ Apply the steps needed for the requested outcome. Open the linked guidance only 
 
 ### 1. Frame the Design
 
-Identify the system boundary, affected people and external systems, owned responsibilities, and the specific decision or outcome. Select the functions, quality scenarios, constraints, and stakeholder concerns that can change the design. Prioritize these **architectural drivers** by impact, uncertainty, and timing, and reuse their source identifiers where available.
+State the intended outcome or decision, define the system boundary and responsibilities, and identify affected stakeholders and external systems. For Evolve, compare observed behavior with the accepted design and cite evidence for material differences. Identify affected decisions and guarantees, noting any limits of the evidence. For requested changes, distinguish the baseline, any transition, and the target.
 
-For Evolve, establish the observed baseline as far as the evidence allows and identify affected guarantees and prior decisions. If actual behavior diverges from an accepted design, record both and their sources. Keep current, transition, and target states identifiable. Trace consequential claims to their evidence and mark what remains assumed or unknown.
-
-Use [Driver Prioritization](references/design-iteration.md#identify-and-prioritize-drivers) when drivers compete for attention. Use [Quality Scenarios](references/quality-attributes.md#write-a-quality-scenario) when quality expectations need observable criteria.
+Identify which functions, quality requirements, constraints, and stakeholder concerns shape the design. Link these **architectural drivers** to their sources and reuse existing identifiers. Express quality requirements as [observable scenarios](references/quality-attributes.md#write-a-quality-scenario). Treat binding constraints as feasibility conditions and [prioritize drivers](references/design-iteration.md#identify-and-prioritize-drivers) by impact, uncertainty, timing, and dependencies.
 
 ### 2. Compare and Refine the Design
 
-For a material open choice, compare plausible candidates and assess retaining the current design on the same terms when one exists. Describe each candidate's relevant responsibilities, interfaces, dependencies, data authority, and release or operating boundaries. Compare candidates against the same drivers and record whether each binding constraint is met, violated, or unverified. Set aside candidates with known violations and keep feasibility provisional where a binding constraint remains unverified.
+For assessments, evaluate the current design against the relevant drivers. When choosing a direction, [compare options](references/design-iteration.md#compare-and-refine-candidates) against the same drivers. Include the current design when retaining it is viable.
 
-Walk the important success, failure, or change scenarios through the remaining candidates. Explain trade-offs and residual risks using the evidence available. When a high-impact claim needs measurement or an experiment, specify the check and keep the affected conclusion provisional.
+Use [architecture styles](references/architecture-styles.md) to explore dependencies, interactions, and deployment. For each option, define [responsibilities and boundaries](references/partitioning-and-granularity.md), including interfaces, data authority, operations, and releases. Assess [quality tactics](references/quality-attributes.md#select-tactics-and-assess-side-effects) against the relevant scenarios and [evaluate technology choices](references/design-iteration.md#evaluate-architecture-level-technologies) under representative conditions.
 
-Recommend a feasible direction supported by the priority drivers and evidence. When none is established, explain the blocking constraint, trade-off, or evidence gap. After a refinement, recheck the drivers it affects.
+Mark each binding constraint as met, violated, or unverified for each option. Exclude options with known violations and identify the evidence needed to resolve any uncertainty about feasibility. If an experiment is necessary, specify what to measure and the acceptance criterion.
 
-Read [Candidate Evaluation](references/design-iteration.md#compare-and-refine-candidates) for difficult comparisons and [Technology Choices](references/design-iteration.md#evaluate-architecture-level-technologies) for significant technology decisions. Use [Architecture Styles](references/architecture-styles.md) when choosing an internal dependency pattern, deployment topology, or interaction model. Use [Partitioning and Granularity](references/partitioning-and-granularity.md) when responsibilities, data, or release boundaries are open, and [Quality Tactics](references/quality-attributes.md#select-tactics-and-assess-side-effects) when choosing how to satisfy a quality scenario.
+Trace success, failure, and change scenarios for each remaining option and explain the trade-offs and residual risks. Recommend the feasible option that best addresses the priority drivers. If no option is demonstrably feasible, explain the blocker and seek the evidence or decision needed to proceed. Recheck affected drivers after refinement.
 
 ### 3. Plan for Change and Define Safeguards
 
-Identify credible changes and the boundaries that make them easier to deliver. Decide what must be settled now and what can wait safely. For a deferred decision, record the viable interim approach, owner, revisit trigger, and latest safe decision point. Use [Decision Timing](references/design-iteration.md#time-decisions-and-manage-uncertainty) when postponement or reversal has material cost.
+Identify credible changes and the boundaries that make them easier to deliver. For an agreed deferral, use [Decision Timing](references/design-iteration.md#time-decisions-and-manage-uncertainty) to document a safe interim design and when to revisit it.
 
 When an existing system must transition, use [Incremental Change Patterns](references/incremental-change-patterns.md) to sequence verifiable steps. Cover affected consumers and data, compatibility during coexistence, cutover evidence, recovery, and retirement of temporary paths. Revisit the proposed direction if no viable transition can preserve the required guarantees.
 
@@ -63,15 +61,15 @@ Record significant new or changed decisions with the [ADR Guide](references/adr-
 
 ## Outputs
 
-Use the requested format and destination for each artifact, followed by project conventions. For an artifact without a more specific location, put a full design at `system-design.md` in the project documentation directory and ADRs in its `decisions/` subdirectory. Use `docs/` if the documentation directory is unspecified. Follow the requested or project documentation language, with English as the fallback.
+For focused requests, return the decision, scoped amendment, or findings with supporting evidence, residual risks, and relevant checks. For assessment alone, report findings without creating or editing artifacts.
 
-Use the [System Design Template](assets/system-design-template.md) and [ADR Template](assets/adr-template.md) when their formats fit the task and no specific format governs. Use only the sections needed to explain the architecture and address material gaps. Preserve unrelated content when updating an existing design. If the destination holds an unrelated artifact, choose another authorized path or confirm a new destination before writing.
+Follow the caller's instructions for format, language, and destination, then project conventions. If no format is specified, use the [System Design Template](assets/system-design-template.md) or [ADR Template](assets/adr-template.md) as appropriate. Default to English if no documentation language is specified.
 
-For a focused decision, assessment, or amendment, return the findings, decision, or scoped update the caller needs. State the supporting evidence, unresolved decisions or risks, and next validation. For an assessment-only request, report the findings without editing artifacts.
+When no destination is specified, place `system-design.md` in the project documentation directory and ADRs in its `decisions/` subdirectory. Use `docs/` if that directory is unspecified. Preserve unrelated content during revisions. If a destination holds an unrelated artifact, use another authorized path or confirm one before writing.
 
 ## Verification
 
-- Trace each relevant driver to a design response, evidence, and any remaining gap. Ensure a proposal, a design rationale, and a demonstrated result are identifiable as such. Keep unresolved hard constraints visible.
+- Trace drivers to design responses and evidence. Verify that material choices are settled for the requested scope and distinguish a proposal from an authorized decision.
 - Check responsibilities, interfaces, data authority, failure behavior, and applicable views against one another and against significant ADRs. Verify artifact links and render Mermaid diagrams where a compatible renderer is available.
 - Check that planned fitness functions are distinguishable from operating checks and their outcomes. For migration, verify each affected compatibility interval, cutover criterion, recovery boundary, and retirement condition.
-- State what you inspected, reasoned through, or actually ran, with environment or scope limits where relevant. Record the evidence or authorization still needed for any dependent decision.
+- State what you inspected, reasoned through, or ran and the limits of that evidence.

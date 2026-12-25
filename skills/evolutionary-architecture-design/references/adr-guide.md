@@ -8,7 +8,7 @@ Record a new or materially changed decision when it significantly affects system
 
 ## Write the Record
 
-Give the ADR a stable identity and state its question, drivers, constraints, proposed or accepted outcome, rationale, and material consequences. Compare the options against the same drivers. If a constraint leaves one feasible option, identify the constraint and the resulting trade-off. Keep an open question visible until evidence supports a choice.
+Give the ADR a stable identity and describe the problem, drivers, constraints, choice, rationale, and consequences. Compare options against the same drivers. If only one is feasible, explain the binding constraint and trade-off.
 
 Include confirmation when it helps a reader verify the decision or recognize when to revisit it. Link any applicable experiment, review, migration criterion, or fitness function. Link the affected architecture and evidence without duplicating them. Identify decision-makers only from project evidence.
 
@@ -16,7 +16,7 @@ Include confirmation when it helps a reader verify the decision or recognize whe
 
 | Status     | Use When                                                                   |
 | ---------- | -------------------------------------------------------------------------- |
-| Proposed   | The record is a candidate or draft pending a decision                      |
+| Proposed   | A specific choice is recommended but has not been authorized               |
 | Accepted   | The accountable owner or documented governance has authorized the decision |
 | Rejected   | The proposal was considered and declined                                   |
 | Deprecated | An accepted decision has ceased to apply without a replacement             |
