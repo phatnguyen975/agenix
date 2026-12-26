@@ -1,4 +1,4 @@
 interface:
   display_name: "Systematic Debugging"
-  short_description: "Reproduce a failure and verify its root cause"
-  default_prompt: "Use $systematic-debugging to reproduce this failure, investigate its cause, and verify the fix."
+  short_description: "Investigate failures and verify fixes or mitigations"
+  default_prompt: "Use $systematic-debugging to investigate this failure, explain what the evidence shows, and verify any authorized fix or mitigation."

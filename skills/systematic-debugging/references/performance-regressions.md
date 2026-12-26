@@ -1,45 +1,20 @@
 # Performance Regressions
 
-## Define Before Measuring
+## Define the Comparison
 
-- **Metric:** latency percentile, throughput, memory, CPU, startup time, size.
-- **Workload:** fixed input and size.
-- **Environment:** hardware, background load, tool and dependency versions.
-- **Budget or baseline:** the known-good value and an acceptable margin.
+Define the affected operation, metric, units, and direction of improvement. Set the decision rule using an agreed threshold or a known-good baseline with a meaningful tolerance. A threshold violation establishes a missed target. To attribute a regression to a change, compare equivalent runs with and without it.
 
-## Measure
+Match workload, data distribution and size, concurrency, hardware, resource limits, build mode, runtime, dependencies, and background load. Specify the measurement window and what setup it includes. Preserve cold-start conditions for startup measurements and allow representative warm-up for steady-state measurements.
 
-- For steady-state metrics, warm up and discard initial runs. For startup/cold-start metrics, define and measure cold-start conditions instead of discarding the behavior being measured.
-- Repeat enough runs (ten or more is typical) to report the median and spread (minimum and maximum, or percentiles); use a larger sample when variance or the decision threshold requires it.
-- Keep conditions identical before and after, and isolate the machine from other load.
-- The feedback loop returns red when the metric exceeds the budget by more than the measured noise.
+## Measure and Locate the Cost
 
-## Locate
+1. Repeat the workload on the affected version and a known-good version when available. Interleave comparable runs to reduce drift and reset state when carryover matters. Record sample counts, failures, the chosen statistic, and spread. Report percentiles only when the sample supports them.
+2. Compare the difference with ordinary variation and the decision rule. When noise or unmatched conditions obscure the effect, improve the experiment or report uncertainty. Keep failed and timed-out operations visible so faster failures cannot look like an improvement.
+3. Profile representative executions and compare where time or resources went. Investigate changes in work per request, allocations, I/O, lock contention, retries, query counts, or scheduling. Check whether instrumentation changes the result.
+4. Test the suspected mechanism with a controlled change. A profile identifies where cost accumulates, which can be downstream from the defect causing extra work.
 
-- Profile (CPU, memory and allocation, I/O, locks and contention) instead of guessing.
-- Differential profile: profile the known-good and the current version and compare.
-- Bisect history with the benchmark as the feedback loop and the threshold as the verdict ([Isolation](isolation.md)).
+## Verify the Improvement
 
-## Hypothesis Classes
+Repeat the original benchmark after cleanup, apply the decision rule, and confirm equivalent functional results. Report the before and after measurements, conditions, uncertainty, and material trade-offs in other metrics. The [Google Benchmark guide](https://google.github.io/benchmark/user_guide.html) illustrates repeated measurements and aggregate statistics.
 
-- Algorithmic complexity growth.
-- Repeated work: missing or invalidated cache, N+1 queries, redundant I/O.
-- Allocation and garbage-collection pressure.
-- Lock contention or serialization.
-- Configuration: pool sizes, timeouts, debug flags.
-- Dependency version change.
-- Data growth.
-
-## Fix and Guard
-
-- Change only the measured hotspot, then measure again with the same method and report before and after with the spread.
-- Guard level 3: a benchmark with a threshold set above the measured noise.
-- A deterministic alternative: assert an operation count (queries, allocations, calls) that stays bounded.
-
-## Avoid
-
-- Optimizing without a profile.
-- Micro-optimizing outside the hotspot.
-- Changing several things at once.
-- Comparing measurements taken under different conditions.
-- Trusting a single run.
+Choose a regression check that reliably detects the measured problem. When timing is too variable for a stable check, a deterministic bound on work, such as a maximum query count, can detect the same inefficiency. Verify the effect on the original metric separately.

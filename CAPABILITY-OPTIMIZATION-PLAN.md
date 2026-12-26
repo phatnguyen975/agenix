@@ -63,7 +63,7 @@ Execution and publication follow the maintainer's authorization for the selected
 | 13  | [work-breakdown-planning](skills/work-breakdown-planning/SKILL.md)                   | Define verifiable work, hard dependencies and execution order.                           | Complete |
 | 14  | [incremental-implementation](skills/incremental-implementation/SKILL.md)             | Execute verifiable increments and report partial work accurately.                        | Complete |
 | 15  | [tdd](skills/tdd/SKILL.md)                                                           | Design behavior-focused tests and verify behavior changes and refactors.                 | Complete |
-| 16  | [systematic-debugging](skills/systematic-debugging/SKILL.md)                         | Isolate the cause of a failure and verify the authorized fix.                            | Pending  |
+| 16  | [systematic-debugging](skills/systematic-debugging/SKILL.md)                         | Isolate the cause of a failure and verify the authorized fix.                            | Complete |
 | 17  | [code-simplification](skills/code-simplification/SKILL.md)                           | Improve readability while preserving observable behavior.                                | Complete |
 | 18  | [codegraph-intelligence](skills/codegraph-intelligence/SKILL.md)                     | Declare tool and index prerequisites and verify graph findings against source.           | Complete |
 | 19  | [code-review](skills/code-review/SKILL.md)                                           | Review a bounded change and tie findings to evidence, impact and scope.                  | Complete |
@@ -71,6 +71,14 @@ Execution and publication follow the maintainer's authorization for the selected
 | 21  | [handoff](skills/handoff/SKILL.md)                                                   | Preserve decisions, evidence, incomplete work and the next safe action across sessions.  | Complete |
 
 ## Verification Receipts
+
+- **`systematic-debugging`** covers diagnosis, authorized fixes, and mitigation in seven steps, with eight references and one full report template. The entrypoint went from 3,491 to 1,376 words and total Markdown from 9,351 to 5,171. Checked the [workflow binding](docs/agenix-plan.md#shared-capability-routes), [troubleshooting method](https://sre.google/sre-book/effective-troubleshooting/), [Git bisection](https://git-scm.com/docs/git-bisect#_bisect_run), [Python subprocess behavior](https://docs.python.org/3.11/library/subprocess.html#subprocess.Popen.communicate), and [Windows job objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects).
+
+  The final documentation review covered all 11 non-script files. The isolated validator, UTF-8, YAML, Markdown, 52 paragraphs, 37 local links, two incoming links, and five external sources passed review. Walkthroughs covered faulty tests, inconclusive evidence, mitigation, and order dependence. Four sample reports passed readback, including a pending decision and mixed outcomes.
+
+  Earlier checks passed 36 local unit and CLI tests on Windows with Python 3.14 and Linux with Python 3.11, including timeouts and child cleanup. Ruff checks, formatting, and basedpyright passed, with alternate OS branches flagged as unreachable in platform-specific checks. Local tests were removed after verification and the documentation review excluded scripts. Native macOS and installed-host execution remain unverified.
+
+  Git flagged only the three intentional metadata hard breaks in the template. The maintainer approved the skill and authorized publication.
 
 - **`data-impact-analysis`** covers new analyses, revisions, and read-only reviews. The entrypoint went from 929 to 889 words and total Markdown from 4,103 to 3,830. Five local references cover 15 selectively linked sections. The skill and template remain compatible with the [specification caller](skills/agx-spec/references/data.md#analyze-and-verify-impact) and [review caller](skills/agx-review/references/assess.md#assess-the-contract-and-select-coverage).
 

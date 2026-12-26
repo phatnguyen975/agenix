@@ -1,346 +1,242 @@
 #!/usr/bin/env python3
-"""Run a command repeatedly and report its pass/fail rate.
+"""Measure command outcomes under repeated execution.
 
-Measure and compare reproduction rates (before and after a fix) and raise the reproduction
-rate of intermittent failures.
+Supply a trusted command after --. Each invocation gets REPEAT_RUN_INDEX
+(zero-based). Exit 0 means all passed, 1 means a nonzero exit or timeout,
+and 2 means an invalid or incomplete experiment. An interrupt exits 130.
 
-Usage:
-  python repeat-run.py --runs N [--parallel K] [--timeout SECONDS] [--cwd DIR]
-                       [--stop-on-fail] [--show-failures M] [--tail-lines L]
-                       [--json] -- COMMAND [ARGS...]
-
-A run passes when the command exits with code 0. Each run receives the environment variable
-REPEAT_RUN_INDEX (0-based) so a command can derive unique temporary paths or ports. Output
-excerpts are printed as captured and are not redacted; redact them before sharing.
-
-Exit codes: 0 every executed run passed; 1 at least one run failed or timed out; 2 usage error
-or the command could not be started.
+Failure rate counts nonzero exits and timeouts. Use a probe that distinguishes
+the target symptom from unrelated failures before inferring a reproduction rate.
+Arguments and output excerpts are not redacted. Captured output uses temporary
+disk space. Use --show-failures 0 to discard it.
 """
 
 import argparse
-import concurrent.futures
+import io
 import json
+import locale
 import math
 import os
-import signal
 import statistics
 import subprocess
 import sys
-import threading
 import time
+from bisect import insort
+from collections import Counter
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from dataclasses import dataclass, field
+from tempfile import TemporaryFile
+from threading import Event
+
+from _process import run_probe
 
 
-def _kill_tree(proc):
-    """Kill the command tree; return whether tree-wide termination succeeded."""
-    if os.name == "nt":
-        try:
-            result = subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                capture_output=True,
-                check=False,
-            )
-        except OSError:
-            try:
-                proc.kill()
-            except OSError:
-                pass
-            return False
-
-        if result.returncode != 0:
-            try:
-                proc.kill()
-            except OSError:
-                pass
-            return False
-        return True
-
-    try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except OSError:
-        try:
-            proc.kill()
-        except OSError:
-            pass
-        return False
-    return True
+@dataclass
+class Options:
+    runs: int = 0
+    parallel: int = 1
+    timeout: float | None = None
+    cwd: str | None = None
+    stop_on_fail: bool = False
+    show_failures: int = 3
+    tail_lines: int = 15
+    json: bool = False
+    command: list[str] = field(default_factory=list)
 
 
-def run_once(index, argv, cwd, timeout, stop_event, stop_on_fail=False):
-    result = _run_once(index, argv, cwd, timeout, stop_event)
-    if result and stop_on_fail and result["status"] != "passed":
-        stop_event.set()
-    return result
-
-
-def _run_once(index, argv, cwd, timeout, stop_event):
-    if stop_event.is_set():
-        return None
-    env = dict(os.environ, REPEAT_RUN_INDEX=str(index))
-    started = time.monotonic()
-    try:
-        if os.name != "nt":
-            proc = subprocess.Popen(
-                argv,
-                cwd=cwd,
-                env=env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                errors="replace",
-                start_new_session=True,
-            )
-        else:
-            proc = subprocess.Popen(
-                argv,
-                cwd=cwd,
-                env=env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                errors="replace",
-                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
-            )
-    except OSError as exc:
-        return {
-            "index": index,
-            "status": "error",
-            "exit_code": None,
-            "seconds": 0.0,
-            "output": str(exc),
-        }
-
-    try:
-        output, _ = proc.communicate(timeout=timeout)
-        return {
-            "index": index,
-            "status": "passed" if proc.returncode == 0 else "failed",
-            "exit_code": proc.returncode,
-            "seconds": time.monotonic() - started,
-            "output": output or "",
-        }
-    except subprocess.TimeoutExpired as exc:
-        tree_killed = _kill_tree(proc)
-        if os.name == "nt" and not tree_killed:
-            try:
-                proc.wait(timeout=1.0)
-            except subprocess.TimeoutExpired:
-                try:
-                    proc.kill()
-                except OSError:
-                    pass
-                try:
-                    proc.wait(timeout=1.0)
-                except subprocess.TimeoutExpired:
-                    pass
-
-            output = exc.output or ""
-            if isinstance(output, bytes):
-                output = output.decode(errors="replace")
-        else:
-            output, _ = proc.communicate()
-
-        return {
-            "index": index,
-            "status": "timeout",
-            "exit_code": None,
-            "seconds": time.monotonic() - started,
-            "output": output or "",
-        }
-
-
-def shorten(line, limit=300):
-    if len(line) <= limit:
-        return line
-    half = (limit - 5) // 2
-    return line[:half] + " ... " + line[-half:]
-
-
-def tail(text, lines):
-    kept = text.splitlines()[-lines:] if lines > 0 else []
-    return "\n".join(shorten(line) for line in kept)
-
-
-def main():
+def parse_args() -> Options:
     parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
     )
-    parser.add_argument("--runs", type=int, required=True, help="number of runs")
-    parser.add_argument(
-        "--parallel",
-        type=int,
-        default=1,
-        help="concurrent runs (default 1); shared resources can change the rate",
+    _ = parser.add_argument("--runs", type=int, required=True)
+    _ = parser.add_argument("--parallel", type=int, help="concurrent runs (default 1)")
+    _ = parser.add_argument("--timeout", type=float, help="positive seconds per run")
+    _ = parser.add_argument("--cwd", help="working directory for each run")
+    _ = parser.add_argument(
+        "--stop-on-fail", action="store_true", help="finish in-flight runs, then stop"
     )
-    parser.add_argument(
-        "--timeout",
-        type=float,
-        default=None,
-        help="per-run timeout in seconds; a timed-out run counts as failed",
+    _ = parser.add_argument(
+        "--show-failures", type=int, help="maximum failure samples (default 3)"
     )
-    parser.add_argument("--cwd", default=None, help="working directory for each run")
-    parser.add_argument(
-        "--stop-on-fail",
-        action="store_true",
-        help="stop scheduling new runs after the first failure",
-    )
-    parser.add_argument(
-        "--show-failures",
-        type=int,
-        default=3,
-        help="number of failing runs whose output tail is shown (default 3)",
-    )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--tail-lines",
         type=int,
-        default=15,
-        help="lines of output kept per shown failure (default 15)",
+        help="last lines from the final 64 KiB per sample (default 15)",
     )
-    parser.add_argument("--json", action="store_true", help="print the summary as JSON")
-    parser.add_argument(
-        "command", nargs=argparse.REMAINDER, help="command to run, after a literal --"
-    )
-    args = parser.parse_args()
-
-    argv = args.command[1:] if args.command[:1] == ["--"] else args.command
-    if not argv:
-        parser.error("a command is required after --")
+    _ = parser.add_argument("--json", action="store_true")
+    _ = parser.add_argument("command", nargs=argparse.REMAINDER)
+    args = parser.parse_args(namespace=Options())
+    if args.command[:1] == ["--"]:
+        args.command = args.command[1:]
+    if not args.command or not args.command[0]:
+        parser.error("supply a command after --")
     if args.runs < 1 or args.parallel < 1:
-        parser.error("--runs and --parallel must be at least 1")
+        parser.error("--runs and --parallel must be positive")
+    if args.show_failures < 0 or args.tail_lines < 0:
+        parser.error("--show-failures and --tail-lines cannot be negative")
     if args.timeout is not None and (
-        not math.isfinite(args.timeout) or args.timeout < 0
+        not math.isfinite(args.timeout) or args.timeout <= 0
     ):
-        parser.error("--timeout must be a finite, non-negative number")
+        parser.error("--timeout must be finite and positive")
+    return args
 
-    stop_event = threading.Event()
-    results = []
-    start_error = None
-    with concurrent.futures.ThreadPoolExecutor(max_workers=args.parallel) as pool:
-        if args.stop_on_fail:
-            next_index = 0
-            while next_index < args.runs:
-                batch_end = min(next_index + args.parallel, args.runs)
-                futures = [
-                    pool.submit(
-                        run_once,
-                        index,
-                        argv,
-                        args.cwd,
-                        args.timeout,
-                        stop_event,
-                        True,
-                    )
-                    for index in range(next_index, batch_end)
-                ]
-                next_index = batch_end
-                batch_failed = False
 
-                for future in concurrent.futures.as_completed(futures):
+@dataclass
+class Result:
+    index: int
+    code: int | None
+    seconds: float
+    output: str
+
+
+def tail(fd: int, lines: int) -> str:
+    window = 64 * 1024
+    offset = max(0, os.lseek(fd, 0, os.SEEK_END) - window)
+    _ = os.lseek(fd, offset, os.SEEK_SET)
+    raw = os.read(fd, window)
+    # A partial UTF-8 character at the cut must not force a locale fallback.
+    if offset:
+        for _ in range(3):
+            if not raw or not 0x80 <= raw[0] <= 0xBF:
+                break
+            raw = raw[1:]
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw.decode(locale.getpreferredencoding(False), errors="replace")
+    last = text.splitlines()[-lines:]
+    return "\n".join(
+        line if len(line) <= 300 else line[:147] + " ... " + line[-148:]
+        for line in last
+    )
+
+
+def execute(index: int, args: Options, cancel: Event, sample: bool) -> Result:
+    start = time.monotonic()
+    # Keep the same output device across trials even after filling the sample.
+    capture = args.show_failures > 0 and args.tail_lines > 0
+    with TemporaryFile() if capture else open(os.devnull, "wb") as output:
+        code = run_probe(
+            args.command,
+            args.cwd,
+            args.timeout,
+            env=dict(os.environ, REPEAT_RUN_INDEX=str(index)),
+            stdout=output.fileno(),
+            cancel=cancel,
+        )
+        excerpt = (
+            tail(output.fileno(), args.tail_lines)
+            if capture and sample and code != 0
+            else ""
+        )
+        return Result(index, code, time.monotonic() - start, excerpt)
+
+
+def run(args: Options) -> list[Result]:
+    """Bound queued work and retain only the earliest requested failure samples."""
+    cancel = Event()
+    results: list[Result] = []
+    samples: list[Result] = []
+    limit = min(args.parallel, args.runs)
+    with ThreadPoolExecutor(max_workers=limit) as pool:
+        try:
+            pending: set[Future[Result]] = set()
+            index = 0
+            stopped = False
+            while pending or (index < args.runs and not stopped):
+                while not stopped and index < args.runs and len(pending) < limit:
+                    sample = len(samples) < args.show_failures
+                    pending.add(pool.submit(execute, index, args, cancel, sample))
+                    index += 1
+                done, pending = wait(pending, timeout=0.25, return_when=FIRST_COMPLETED)
+                for future in done:
                     result = future.result()
-                    if result is None:
-                        continue
-                    if result["status"] == "error":
-                        if start_error is None:
-                            start_error = result
-                        stop_event.set()
-                        continue
                     results.append(result)
-                    if result["status"] != "passed":
-                        batch_failed = True
+                    if result.code != 0:
+                        stopped = args.stop_on_fail
+                        # Completion order can differ from run order.
+                        insort(samples, result, key=lambda r: r.index)
+                        if len(samples) > args.show_failures:
+                            samples.pop().output = ""
+        finally:
+            cancel.set()
+    return sorted(results, key=lambda r: r.index)
 
-                if start_error is not None or batch_failed:
-                    break
-        else:
-            futures = [
-                pool.submit(
-                    run_once, i, argv, args.cwd, args.timeout, stop_event, False
-                )
-                for i in range(args.runs)
-            ]
-            for future in concurrent.futures.as_completed(futures):
-                result = future.result()
-                if result is None:
-                    continue
-                if result["status"] == "error":
-                    start_error = result
-                    stop_event.set()
-                    break
-                results.append(result)
 
-    if start_error is not None:
-        print(
-            "error: could not start the command: " + start_error["output"],
-            file=sys.stderr,
-        )
-        return 2
-
-    results.sort(key=lambda r: r["index"])
-    executed = len(results)
-    passed = sum(r["status"] == "passed" for r in results)
-    timed_out = sum(r["status"] == "timeout" for r in results)
-    failed = executed - passed - timed_out
-    codes = {}
-    for r in results:
-        key = "timeout" if r["exit_code"] is None else str(r["exit_code"])
-        codes[key] = codes.get(key, 0) + 1
-    seconds = [r["seconds"] for r in results]
-    bad = [r for r in results if r["status"] != "passed"]
-    summary = {
-        "command": argv,
-        "runs_requested": args.runs,
-        "runs_executed": executed,
-        "parallel": args.parallel,
-        "passed": passed,
-        "failed": failed,
-        "timed_out": timed_out,
-        "failure_rate": round((failed + timed_out) / executed, 4) if executed else None,
-        "exit_codes": codes,
-        "seconds": {
-            "min": round(min(seconds), 3),
-            "median": round(statistics.median(seconds), 3),
-            "max": round(max(seconds), 3),
-        }
-        if seconds
-        else None,
-        "failures": [
-            {
-                "run": r["index"],
-                "status": r["status"],
-                "exit_code": r["exit_code"],
-                "output_tail": tail(r["output"], args.tail_lines),
-            }
-            for r in bad[: max(args.show_failures, 0)]
-        ],
+def report(args: Options, results: list[Result]) -> int:
+    total = len(results)
+    codes = Counter("timeout" if r.code is None else str(r.code) for r in results)
+    passed, timed_out = codes["0"], codes["timeout"]
+    failed = total - passed - timed_out
+    durations = [r.seconds for r in results]
+    seconds = {
+        "min": round(min(durations), 3),
+        "median": round(statistics.median(durations), 3),
+        "max": round(max(durations), 3),
     }
-
+    failures = [r for r in results if r.code != 0][: args.show_failures]
     if args.json:
-        print(json.dumps(summary, indent=2))
+        print(
+            json.dumps(
+                {
+                    "command": args.command,
+                    "runs_requested": args.runs,
+                    "runs_executed": total,
+                    "parallel": args.parallel,
+                    "passed": passed,
+                    "failed": failed,
+                    "timed_out": timed_out,
+                    "failure_rate": (total - passed) / total,
+                    "exit_codes": codes,
+                    "seconds": seconds,
+                    "failures": [
+                        {
+                            "run": r.index,
+                            "status": "timeout" if r.code is None else "failed",
+                            "exit_code": r.code,
+                            "output_tail": r.output,
+                        }
+                        for r in failures
+                    ],
+                },
+                indent=2,
+            )
+        )
     else:
-        pct = lambda n: f"{100.0 * n / executed:.1f}%"
         print(
-            f"runs requested: {args.runs}, executed: {executed}, parallel: {args.parallel}"
+            f"runs requested: {args.runs}, executed: {total}, parallel: {args.parallel}"
         )
-        print(
-            f"passed: {passed} ({pct(passed)}), failed: {failed} ({pct(failed)}), "
-            f"timed out: {timed_out}"
-        )
+        print(f"passed: {passed}, failed: {failed}, timed out: {timed_out}")
+        print(f"failure rate (including timeouts): {(total - passed) / total:.2%}")
         print("exit codes: " + ", ".join(f"{k} x{v}" for k, v in sorted(codes.items())))
-        s = summary["seconds"]
-        print(f"seconds per run: min {s['min']}, median {s['median']}, max {s['max']}")
-        if args.parallel > 1:
+        print("seconds per run: " + ", ".join(f"{k} {v}" for k, v in seconds.items()))
+        for r in failures:
             print(
-                "note: runs executed concurrently; shared resources can change the rate"
+                f"--- run {r.index} (exit: {r.code if r.code is not None else 'timeout'}) ---"
             )
-        for item in summary["failures"]:
-            print(
-                f"--- run {item['run']} ({item['status']}, exit code {item['exit_code']}) ---"
-            )
-            print(item["output_tail"])
-    return 0 if failed + timed_out == 0 else 1
+            if r.output:
+                print(r.output)
+    return int(passed != total)
+
+
+def main() -> int:
+    args = parse_args()
+    try:
+        results = run(args)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f"error: could not start or complete experiment: {exc}", file=sys.stderr)
+        return 2
+    return report(args, results)
 
 
 if __name__ == "__main__":
     try:
+        if isinstance(sys.stdout, io.TextIOWrapper):
+            sys.stdout.reconfigure(errors="backslashreplace")
         sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
     except BrokenPipeError:
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        sys.exit(1)
+        sys.exit(2)

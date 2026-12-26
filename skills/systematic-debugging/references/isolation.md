@@ -1,48 +1,25 @@
-# Isolation (Phase 2)
+# Isolation
 
-**Goal:** the smallest failing scenario and a narrowed location. Each technique answers one question: where, how small, since when.
+## Locate the Divergence
 
-## Localize (where)
+Map the relevant sequence of operations across components, processes, or build stages. Compare a working and failing execution at matching boundaries, including inputs, configuration, prior state, outputs, and side effects. Check the middle of a long linear path first when a correct intermediate result genuinely excludes the earlier steps.
 
-1. List the layers or components the failing path crosses (for example client → API → service → data store, or build → test → package → deploy).
-2. Observe at every boundary in one run: what enters, what leaves, which configuration and environment values arrive, and the relevant state.
-3. The faulty component is the first boundary where actual output differs from expected output.
-4. When boundaries are many, binary-search the pipeline: check the middle stage first, then the half that contains the divergence.
-5. **Tools:** debugger, existing logs, tracing, network inspection, temporary tagged logs.
+An unexpected output narrows the search to a boundary and its upstream influences. Check whether its inputs already violated the contract or another writer changed shared state. In asynchronous paths, correlate events by operation and causal order before interpreting log timestamps.
 
-## Reduce (how Small)
+## Reduce the Scenario
 
-Delta-debugging approach:
+Use [delta debugging](https://www.st.cs.uni-saarland.de/papers/tse2002/) to simplify a large input or setup while preserving the target symptom. Keep the original example for final verification and restore the same starting state before each trial.
 
-1. List what can be removed: input data, request fields, configuration entries, callers, steps, dependencies, test setup.
-2. Remove half (or one item) at a time and run the feedback loop.
-3. Keep the removal if the feedback loop stays red; undo it if the feedback loop turns green.
-4. Stop when no tested single-element removal preserves the exact symptom. This is minimal under those reductions, not proof of the globally smallest failing input. Keep invalid/setup failures distinct from the target symptom.
-5. Record the result as the minimal reproduction; Phase 4 turns it into the regression guard.
+1. Divide removable inputs, steps, or configuration differences into groups. Maintain required dependencies, ordering, and input validity.
+2. Remove a group and rerun the probe. Keep the reduction only if the target symptom persists. Restore the group if the symptom disappears or the result is inconclusive.
+3. Try smaller groups or individual elements when large removals fail. Recheck interactions after a successful reduction. State the reductions tried and any remaining uncertainty about minimality.
 
-Keep a copy of the full scenario; Phases 5 and 7 rerun it.
+## Search History or Versions
 
-## Bisect (since When)
+Use bisection when a reliable probe passes at one endpoint, fails at the other, and a single transition is plausible. For intermittent failures, [establish a repeatable verdict](nondeterministic-failures.md#compare-results) before automating the search. With reversions or multiple transitions, verify adjacent states and limit the conclusion to the transition observed.
 
-| Dimension                            | Method                                                                                                                                                 |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| History                              | Version-control bisection with the feedback loop as the test (for example `git bisect run COMMAND`; other version-control systems offer an equivalent) |
-| Input                                | Halve the input until the smallest failing slice remains                                                                                               |
-| Configuration or dependency versions | Halve the differences between the working and failing states                                                                                           |
-| Test order                           | See [Nondeterministic Failures](nondeterministic-failures.md)                                                                                          |
+Run [Git bisection](https://git-scm.com/docs/git-bisect#_bisect_run) in an authorized isolated checkout with no active bisection. Record the starting revision and review code and commands before executing historical revisions. Start with `git bisect start <bad> <good>` and run `git bisect run <probe> [args...]`. End your session with `git bisect reset` even after interruption, then verify restoration.
 
-History bisection details:
-
-- Verify first that the feedback loop passes on the known-good revision and fails on the known-bad one.
-- Exit code 0 marks a revision good, 125 skips an untestable revision, other codes from 1 to 127 mark it bad, and codes above 127 abort. A missing command that returns 127 is treated as a bad revision, not as a setup error; verify that the runner starts successfully before invoking the bisect, or every tested revision may be mislabeled bad.
-- Skip revisions that do not build.
-- A flaky feedback loop gives wrong verdicts: pin its reproduction rate first ([Nondeterministic Failures](nondeterministic-failures.md)).
-- Cache builds and narrow the test target when builds are slow.
-
-The first bad revision or smallest differing setting shows what changed; Phase 3 explains why.
-
-## Exit
-
-- Minimal reproduction recorded.
-- Location or range narrowed.
-- Independent failures found along the way are recorded as separate root causes.
+- Have the probe return 0 for a verified good state, 1 for the target failure, and 125 for an untestable revision. Skip a broken build only when it prevents testing a different symptom.
+- Git treats codes 1–124, 126, and 127 as bad. Translate runner errors before returning a verdict. For example, exit 2 from [repeat-run.py](../scripts/repeat-run.py) signals an invalid experiment and would mislabel the revision. Abort an invalid experiment with a code such as 128.
+- Skipped revisions can leave several possible introductions. Inspect the changes and [test the mechanism](diagnosis.md#test-competing-explanations) before attributing the failure.

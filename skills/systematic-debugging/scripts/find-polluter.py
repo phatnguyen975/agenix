@@ -1,210 +1,186 @@
 #!/usr/bin/env python3
-"""Find the test that leaves unwanted state behind.
+"""Locate the first observed state change in an ordered test sequence.
 
-Runs candidate tests one at a time and stops at the first test after which the pollution
-is present. Pollution is either a path that must not exist (--pollution-path) or a check
-command that must exit 0 (--check-command).
+Use a clean, isolated working directory. Supply a trusted runner after --
+with {test} in one of its arguments. Each candidate runs in a new process.
+A runner exit code alone says nothing about the observed state.
 
-Usage:
-  python find-polluter.py (--pollution-path PATH | --check-command "CMD")
-                          [--glob PATTERN]... [--tests-file FILE] [--test TEST]...
-                          [--cwd DIR] [--timeout SECONDS]
-                          -- RUNNER [ARGS...] {test}
-
-The literal {test} in any runner argument is replaced by the candidate test.
-The runner's own exit code is reported but does not decide pollution.
-The script never deletes pollution; remove it before the first run.
-
-Exit codes: 0 no polluter found; 1 polluter found; 2 usage error or the pollution
-was already present before any test ran.
+Exit 0 means no change was observed, 1 identifies a candidate, 2 means the
+experiment is inconclusive or invalid, and 130 means interrupted. Inspect
+any state left behind. This helper never removes it.
 """
 
 import argparse
 import glob
+import io
+import math
 import os
 import shlex
-import signal
 import subprocess
 import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from _process import run_probe
 
 
-def candidates(args):
-    """Return a list of candidate test paths based on the given arguments."""
-    found = []
-    base = args.cwd or "."
-    for pattern in args.glob or []:
-        matches = glob.glob(os.path.join(base, pattern), recursive=True)
-        found.extend(sorted(os.path.relpath(m, base) for m in matches))
-    if args.tests_file:
-        with open(args.tests_file, encoding="utf-8") as handle:
-            found.extend(
-                stripped
-                for line in handle
-                if (stripped := line.strip()) and not stripped.startswith("#")
-            )
-    found.extend(args.test or [])
-    seen, ordered = set(), []
-    for item in found:
-        if item not in seen:
-            seen.add(item)
-            ordered.append(item)
-    return ordered
+@dataclass
+class Options:
+    pollution_path: str | None = None
+    check_command: str | None = None
+    polluted_exit_code: int | None = None
+    glob: list[str] = field(default_factory=list)
+    tests_file: str | None = None
+    test: list[str] = field(default_factory=list)
+    cwd: str = "."
+    timeout: float | None = None
+    runner: list[str] = field(default_factory=list)
 
 
-def run(argv, cwd, timeout):
-    """Run a command; return its exit code, or "timeout" after killing its process tree."""
-    try:
-        if os.name != "nt":
-            proc = subprocess.Popen(
-                argv,
-                cwd=cwd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                errors="replace",
-                start_new_session=True,
-            )
-        else:
-            proc = subprocess.Popen(
-                argv,
-                cwd=cwd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                errors="replace",
-                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
-            )
-    except OSError as exc:
-        return f"not started: {exc}"
-    try:
-        proc.communicate(timeout=timeout)
-        return proc.returncode
-    except subprocess.TimeoutExpired:
-        try:
-            if os.name == "nt":
-                subprocess.run(
-                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                    capture_output=True,
-                    check=False,
-                )
-            else:
-                os.killpg(proc.pid, signal.SIGKILL)
-        except (OSError, ProcessLookupError):
-            proc.kill()
-        proc.communicate()
-        return "timeout"
-
-
-def main():
+def parse_args() -> Options:
     parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
     )
-    parser.add_argument(
-        "--pollution-path", help="path (relative to --cwd) that must not exist"
+    group = parser.add_mutually_exclusive_group(required=True)
+    _ = group.add_argument(
+        "--pollution-path",
+        help="path that must be absent, relative to --cwd or absolute",
     )
-    parser.add_argument(
-        "--check-command", help="command that exits 0 while state is clean"
+    _ = group.add_argument(
+        "--check-command",
+        help="checker command line, zero for clean, nonzero for changed",
     )
-    parser.add_argument(
-        "--glob", action="append", help="glob of candidate tests (repeatable)"
+    _ = parser.add_argument(
+        "--polluted-exit-code",
+        type=int,
+        help="accept only this nonzero checker code for changed state",
     )
-    parser.add_argument("--tests-file", help="file with one candidate test per line")
-    parser.add_argument("--test", action="append", help="candidate test (repeatable)")
-    parser.add_argument("--cwd", default=None, help="current working directory")
-    parser.add_argument(
-        "--timeout", type=float, default=None, help="per-test timeout in seconds"
+    _ = parser.add_argument(
+        "--glob", action="append", help="pattern relative to --cwd, sorted per pattern"
     )
-    parser.add_argument(
-        "runner", nargs=argparse.REMAINDER, help="runner command after --"
+    _ = parser.add_argument(
+        "--tests-file",
+        help="UTF-8 list relative to invocation directory, one test per line",
     )
-    args = parser.parse_args()
+    _ = parser.add_argument(
+        "--test", action="append", help="one candidate (repeatable)"
+    )
+    _ = parser.add_argument("--cwd", help="working directory for runner and checker")
+    _ = parser.add_argument(
+        "--timeout",
+        type=float,
+        help="positive seconds per runner or checker invocation",
+    )
+    _ = parser.add_argument("runner", nargs=argparse.REMAINDER)
+    args = parser.parse_args(namespace=Options())
+    if args.runner[:1] == ["--"]:
+        args.runner = args.runner[1:]
+    if (
+        not args.runner
+        or not args.runner[0]
+        or not any("{test}" in part for part in args.runner)
+    ):
+        parser.error("supply a runner containing {test} after --")
+    if args.timeout is not None and (
+        not math.isfinite(args.timeout) or args.timeout <= 0
+    ):
+        parser.error("--timeout must be finite and positive")
+    if args.polluted_exit_code is not None and (
+        not args.check_command or args.polluted_exit_code <= 0
+    ):
+        parser.error(
+            "--polluted-exit-code requires --check-command and a positive exit code"
+        )
+    if not args.pollution_path and not (args.check_command or "").strip():
+        parser.error("supply a nonempty state check")
+    if not Path(args.cwd).is_dir():
+        parser.error("--cwd must be a directory")
+    return args
 
-    runner = args.runner[1:] if args.runner[:1] == ["--"] else args.runner
-    if not runner or not any("{test}" in part for part in runner):
-        parser.error("a runner command containing {test} is required after --")
-    if bool(args.pollution_path) == bool(args.check_command):
-        parser.error("give exactly one of --pollution-path or --check-command")
-    cwd = args.cwd or os.getcwd()
 
-    check = None
-    if args.check_command:
-        try:
-            check = (
-                args.check_command.strip()
-                if os.name == "nt"
-                else shlex.split(args.check_command)
-            )
-        except ValueError as exc:
-            parser.error(f"invalid --check-command: {exc}")
-        if not check:
-            parser.error("--check-command must not be empty")
+def candidates(args: Options) -> list[str]:
+    tests: list[str] = []
+    for pattern in args.glob:
+        matches = sorted(glob.glob(pattern, root_dir=args.cwd, recursive=True))
+        if not matches:
+            raise ValueError(f"no candidates for {pattern!r}")
+        tests.extend(
+            os.path.relpath(os.path.join(args.cwd, item), args.cwd) for item in matches
+        )
+    if args.tests_file:
+        lines = Path(args.tests_file).read_text(encoding="utf-8-sig").splitlines()
+        tests.extend(
+            line.strip()
+            for line in lines
+            if line.strip() and not line.lstrip().startswith("#")
+        )
+    tests.extend(args.test)
+    if not tests or any(not test.strip() for test in tests):
+        raise ValueError("supply nonempty test candidates")
+    return tests
 
+
+def run(command: str | list[str], args: Options, role: str) -> int:
     try:
-        tests = candidates(args)
+        code = run_probe(command, args.cwd, args.timeout)
     except OSError as exc:
-        parser.error(f"cannot read tests file {args.tests_file!r}: {exc}")
-    if not tests:
-        parser.error("no candidate tests found")
+        raise ValueError(f"cannot start or complete {role}: {exc}") from exc
+    if code is None:
+        raise ValueError(f"{role} timeout, inspect remaining state")
+    if code < 0:
+        raise ValueError(f"{role} terminated by signal {-code}")
+    return code
 
-    def pollution_status():
-        if args.pollution_path:
-            return os.path.lexists(os.path.join(cwd, args.pollution_path))
 
-        result = run(check, cwd, args.timeout)
-        if isinstance(result, str) and result.startswith("not started:"):
-            return result
-        # A non-zero exit or timeout means the checker did not confirm clean state.
-        return result != 0
+def changed(args: Options) -> bool:
+    if args.pollution_path:
+        try:
+            _ = (Path(args.cwd) / args.pollution_path).lstat()
+        except FileNotFoundError:
+            return False
+        return True
+    raw = (args.check_command or "").strip()
+    command = raw if sys.platform == "win32" else shlex.split(raw)
+    code = run(command, args, "checker")
+    if code == 0:
+        return False
+    if args.polluted_exit_code is not None and code != args.polluted_exit_code:
+        raise ValueError(f"unexpected checker exit {code}")
+    return True
 
-    status = pollution_status()
-    if isinstance(status, str):
-        print(
-            f"error: cannot start --check-command: {status.removeprefix('not started: ')}",
-            file=sys.stderr,
-        )
-        return 2
-    if status:
-        print(
-            "error: pollution is already present before any test ran; "
-            "remove it and run again",
-            file=sys.stderr,
-        )
-        return 2
 
+def investigate(args: Options) -> int:
+    tests = candidates(args)
+    if changed(args):
+        raise ValueError("initial state is not clean, inspect it before retrying")
     for position, test in enumerate(tests, 1):
-        argv = [part.replace("{test}", test) for part in runner]
-        code = run(argv, cwd, args.timeout)
-        if isinstance(code, str) and code.startswith("not started:"):
-            print(
-                f"error: cannot start runner for test {test!r}: "
-                f"{code.removeprefix('not started: ')}",
-                file=sys.stderr,
-            )
-            return 2
-
-        status = pollution_status()
-        if isinstance(status, str):
-            print(
-                f"error: cannot start --check-command: "
-                f"{status.removeprefix('not started: ')}",
-                file=sys.stderr,
-            )
-            return 2
-        if status:
-            print(
-                f"[{position}/{len(tests)}] {test} ... POLLUTES (runner exit code: {code})"
-            )
-            print(f"polluter: {test}")
-            print("the pollution was left in place for inspection")
+        argv = [part.replace("{test}", test) for part in args.runner]
+        code = run(argv, args, f"runner for {test!r}")
+        print(
+            f"[{position}/{len(tests)}] {test!r} (runner exit code: {code})", flush=True
+        )
+        if changed(args):
+            print(f"state change after candidate {test!r}, confirm in a clean replay")
             return 1
-        print(f"[{position}/{len(tests)}] {test} ... clean (runner exit code: {code})")
-    print(f"no polluter found among {len(tests)} tests")
+    print(f"no state change observed after {len(tests)} candidates")
     return 0
+
+
+def main() -> int:
+    args = parse_args()
+    try:
+        return investigate(args)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
     try:
+        if isinstance(sys.stdout, io.TextIOWrapper):
+            sys.stdout.reconfigure(errors="backslashreplace")
         sys.exit(main())
-    except BrokenPipeError:
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        sys.exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)

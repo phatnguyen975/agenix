@@ -1,64 +1,24 @@
-# Diagnosis (Phase 3)
+# Diagnosis
 
-A failure can originate in bad data, a missing operation, an invalid assumption, configuration or an interaction between components. Trace the observed divergence backward to candidate causes, then test causality; not every failure is state corruption.
+## Observe the Failing Path
 
-## Backward Tracing
+Trace a wrong result backward through the operations that produced it. At each step, check what the operation received, what it assumed, and which state it read or changed. For missing behavior, trace forward from the last confirmed event to the decision, delivery, or scheduling point where progress stopped.
 
-1. Find the immediate cause: the code that directly produces the wrong value or behavior.
-2. Ask what called it and where the wrong value came from; inspect each caller's input.
-3. Continue upward until the first point where the state is wrong although its inputs were correct. That point is a candidate defect boundary, not proof until a discriminating experiment confirms it.
-4. Fix at the defect, never at the symptom.
+Use a working case to identify meaningful differences in data, control flow, configuration, and dependencies. Prefer existing traces or a debugger when they preserve the relevant conditions. If temporary instrumentation is authorized, tag it uniquely and capture only allowlisted fields at the suspected transition. Check whether observation itself alters timing, ordering, or state.
 
-When tracing by reading is impractical, add instrumentation before the failing operation (not after it fails). Capture only allowlisted fields containing relevant, redacted inputs and environment details plus the needed call context; never dump all environment variables or raw payloads. Use an output channel that stays visible in the run (some runners capture or suppress standard logging).
+## Test Competing Explanations
 
-## Differential Analysis
+Use the [experimental approach to troubleshooting](https://sre.google/sre-book/effective-troubleshooting/) to distinguish plausible mechanisms. Treat recent changes and caller suggestions as hypotheses and prioritize those that explain both the failure and the cases that still work.
 
-- Find a working example: another call site, an earlier version, another environment, or a reference implementation.
-- Read the complete relevant path, including its dependencies when needed; do not preload unrelated implementation.
-- List every difference, however small, and do not assume one cannot matter.
-- Test the differences as hypotheses, one at a time.
+1. State the suspected mechanism and an observation that would contradict it. When several explanations fit, choose an observation for which their predictions differ.
+2. Run the smallest safe experiment that tests the prediction. For example, if a cache is stale, bypassing it should return newer data for the same key. Hold writes constant and verify that both paths use the same underlying source.
+3. Restore equivalent starting conditions between trials. Where safe, remove and reintroduce the suspected factor and check whether the symptom follows it. For intermittent failures, compare repeated observations under matched conditions.
+4. Record the prediction, actual observation, and what the result supports or rules out. If several explanations still fit, use the new evidence to refine the next probe.
 
-## Hypotheses
+## Bound the Conclusion
 
-**Format:** "If CAUSE, then OBSERVATION when EXPERIMENT."
+Distinguish the condition that triggered the failure from the defect that made it possible. A new input can expose a longstanding defect, so attribute its introduction to a particular change only when the history supports that conclusion.
 
-- **Falsifiable:** some result must be able to refute it.
-- **Distinct:** hypotheses differ in their predictions, not in wording.
-- **Ranked:** by likelihood and cost to test; run cheap, likely ones first.
-- **Count:** one when evidence is direct; otherwise a small ranked set of plausible explanations. Never invent hypotheses to meet a count.
-
-## Experiments
-
-- Write the prediction before the run.
-- Change exactly one variable; use the smallest change or probe.
-- Record hypothesis, prediction, experiment, and result (confirmed, refuted, inconclusive) in the investigation log.
-- Inconclusive is not confirmation: refine the experiment.
-- After one hypothesis set is fully refuted, regenerate a distinct set from the new evidence. If two consecutive sets are fully refuted, stop routine hypothesis generation and ask the human to reassess the assumptions, scope, and missing evidence (G7). Do not continue generating sets indefinitely.
-
-## Confirming a Root Cause
-
-- An experiment's prediction held, and toggling the suspected cause toggles the symptom in the minimal reproduction: introducing the cause reproduces the failure, removing it eliminates it.
-- The cause explains every observed symptom; a leftover symptom points to another cause.
-- Plausibility is not confirmation.
-
-## Instrumentation Rules
-
-- Order of preference: debugger or REPL, then targeted logs. Log only allowlisted fields needed to test the hypothesis; redact secrets and personal data and never dump the full environment or payload.
-- Tag every debug log with a unique prefix (for example `[DEBUG-` plus a short identifier) so one search finds all of them in Phase 6.
-- Keep secrets and personal data out of logs.
-- Instrumentation must not change behavior; for timing-sensitive failures prefer non-intrusive tools.
-
-## Root Cause Outside the Codebase
-
-When evidence points to a third-party service, infrastructure, or platform:
-
-- Record the external cause in the Root-Cause Statement with the observed evidence; distinguish it from any local defect that has not been proved.
-- Work only on the controllable boundary. Add or change handling (for example validation, bounded retries/backoff, clear errors, or observability) when the evidence shows it is appropriate.
-- Do not claim to have fixed the external service or platform. Phases 4–7 verify the local handling, not the provider itself.
-
-## Pitfalls
-
-- Anchoring on the first idea; testing only for supporting evidence.
-- Blaming the most recent change without verifying it (`bisect`).
-- Stacking several changes in one experiment.
-- Declaring the cause unknown before isolation and backward tracing are complete. When the cause is still unknown after both, say so and state which evidence is missing.
+- **Multiple causes.** Map each cause to the symptoms it explains. Test combinations when the failure depends on an interaction, then check any unexplained symptoms independently.
+- **External systems.** Establish what crossed the boundary and which contract was violated. A client timeout alone cannot establish the provider's internal failure. Validate authorized local handling with representative responses or faults and report the scope of that result.
+- **Unsafe or unavailable intervention.** Use independent observations that discriminate among the proposed mechanisms. If they only show correlation, describe the leading hypothesis and the missing test.

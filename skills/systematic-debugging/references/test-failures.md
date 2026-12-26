@@ -1,26 +1,21 @@
 # Test Failures
 
-## First Decision: Is the Test Wrong or the Code Wrong?
+## Identify What Failed
 
-1. Read the test name and assertion: what behavior does the test claim?
-2. Compare that claim with the specification, the documentation, or the human. When they disagree, ask the human.
-3. Check history: did the test or the code change recently (version-control log or blame)?
-4. Run the test alone and inside the suite. Different results mean shared state or order dependence: [Nondeterministic Failures](nondeterministic-failures.md).
-5. Inspect fixtures, mocks, and snapshots: stale test data, mocks that no longer match the real interface, snapshots recorded from buggy behavior.
+Verify that the intended tests ran against the expected version and locate the failure in discovery, setup, execution, assertion, or teardown. Group failures that share a diagnostic or dependency for investigation. Confirm that the same mechanism explains each case before treating them as one defect.
 
-## Common Causes
+| Observation                          | What to Check                                                                                                                                                                                 |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A value or side effect differs       | Compare the assertion and actual behavior with the governing requirement, including edge conditions and allowed variation.                                                                    |
+| Only a mock or fixture disagrees     | Verify the real collaborator's interface, data shape, lifecycle, and error behavior. Determine whether the substitute still represents them.                                                  |
+| A snapshot changed                   | Inspect meaningful differences against intended output, platform assumptions, serialization, and unstable values.                                                                             |
+| The result changes in a suite        | Compare selection, setup, worker count, seed, order, and shared resources. Investigate [test order](nondeterministic-failures.md#investigate-test-order) if the sequence predicts the result. |
+| Execution stops before the assertion | Check discovery, imports, generated inputs, dependencies, and fixture initialization. Treat setup itself as the target only when it is the reported failure.                                  |
 
-- A real defect in the code under test.
-- A test that encodes outdated behavior after an intended change.
-- A stale or over-specified mock, fixture, or snapshot.
-- Shared or leaked state; order dependence.
-- Dependence on time, locale, timezone, randomness, filesystem, or network.
-- Differences between the local and CI environments ([Environment Failures](environment-failures.md)).
+## Correct the Test
 
-## Rules
+Use the applicable specification and approved changes to decide whether the test, implementation, or both are wrong. If the expected behavior is still ambiguous, present the conflicting evidence and obtain a decision before changing the test.
 
-- Read the first failure first; later failures can be consequences.
-- Many tests failing at once: group them by error message or top stack frame. One cause often explains a group; each distinct cause is handled as a separate root cause.
-- Test is wrong: follow the "Incorrect test or expectation" special case in [Special Cases](../SKILL.md#special-cases).
-- Update snapshots or golden files only after confirming the new output is the correct behavior.
-- Never skip, delete, or loosen a test to make it pass.
+1. Compare the assertion and actual result with the requirement for the same inputs. Check whether the fixture, mock, or setup actually creates the intended conditions.
+2. Correct only the faulty parts of the test within the authorized scope. If the implementation meets the requirement, verify that the revised test accepts the valid result and, where feasible, rejects a safe counterexample.
+3. If the implementation also violates the requirement, confirm that the [revised test detects the implementation defect](regression-guards.md#demonstrate-sensitivity) before [applying the fix](../SKILL.md#6-apply-the-fix).

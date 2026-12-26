@@ -1,47 +1,23 @@
-# Regression Guards (Phase 4)
+# Regression Guards
 
-The regression guard hierarchy is in [Regression Guard Hierarchy](../SKILL.md#regression-guard-hierarchy). This file covers how to build a guard and confirm it fails for the right reason.
+## Choose the Check
 
-## Choosing the Test Seam
+A regression guard is a repeatable check that detects a return of the defect. Choose the narrowest boundary that still includes the conditions responsible for the failure. Move outward when a mock, simplified fixture, or isolated call would remove the faulty interaction.
 
-- Too low (mocks that remove the faulty collaborator): the guard passes while the bug exists.
-- Too high (full end-to-end for a unit-level defect): the guard is slow and flaky.
-- Start from the root cause: choose the lowest level that still exercises the defective code with the real inputs and state of the failure.
-- Reuse the project's test framework, location, naming, fixtures, and conventions found in Phase 0.
-- When Level 1 has no feasible test seam (for example, the behavior cannot be isolated without removing the faulty collaborator), record why and consider the next feasible level in the hierarchy. Prefer the strongest available option; use Level 5 only when stronger levels are not feasible.
+| Failure Mechanism                                      | Suitable Check                                                                                                                                                                         |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Incorrect behavior for a specific input or state       | An automated test through the relevant public behavior, with the triggering input and an assertion on the expected result or effect.                                                   |
+| Incorrect collaboration, persistence, or configuration | A focused integration or contract test with representative collaborators, data, permissions, and configuration.                                                                        |
+| Packaging, deployment input, or tool invocation        | A repeatable build or executable probe that checks the affected artifact or operation.                                                                                                 |
+| Timing or shared state                                 | A controlled schedule or ordered sequence that forces the conflict. Use [matched repeated trials](nondeterministic-failures.md#compare-results) when the trigger cannot be controlled. |
+| Resource or performance regression                     | A representative [benchmark](performance-regressions.md#verify-the-improvement) or a validated bound on the work responsible for the regression.                                       |
+| Only a person or special device can observe the result | A repeatable manual procedure with captured before and after evidence. Record the missing automation and the conditions needed to repeat it.                                           |
 
-## Writing the Guard
+## Demonstrate Sensitivity
 
-- Name it after the behavior ("rejects an empty cart"), not the ticket.
-- Keep it minimal: the minimal reproduction and nothing else.
-- Assert the correct behavior for the symptom (expected value or message), not merely "no error".
-- Make it deterministic: pin time, randomness, ordering, and network.
-- Test public behavior, not implementation details.
-- Make it independent: it creates its own state and cleans up after itself.
+Follow project conventions and name the behavior the check protects. Isolate its state and cleanup so the check can run independently, even when it must reproduce a particular sequence. Control incidental variation while preserving the trigger.
 
-## Confirming Red for the Right Reason
-
-1. Run the guard on the current, unfixed code.
-2. The failure text or behavior must match the symptom.
-3. Setup errors, import or compile errors, and missing fixtures are wrong reds: repair the guard and rerun.
-4. When the guard passes instead, it does not exercise the defect (often a mock replaced the faulty code): rebuild it one level up, with the real collaborators.
-5. Keep the failing output for the evidence table and the report.
-
-## Other Levels
-
-| Level                 | Build Notes                                                                                                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 2 Reproduction script | Save it where the project keeps scripts or checks; commit only under publication authority; non-zero exit on failure; usage in a header comment                                            |
-| 3 Benchmark           | Threshold from the measured baseline with a margin above measurement noise (several runs, compare medians); document the method; see [Performance Regressions](performance-regressions.md) |
-| 4 Repeated-run check  | Use [repeat-run.py](../scripts/repeat-run.py); choose the run count as described in [Nondeterministic Failures](nondeterministic-failures.md)                                              |
-| 5 Manual verification | Record steps, expected result, and captured evidence; flag it as unguarded in the evidence table and the report                                                                            |
-
-## After Green
-
-Run the guard and the original feedback loop. When the guard was never seen red, perform the revert-fix check from Phase 7.
-
-## Do Not
-
-- Weaken, skip, or delete a failing check to get green.
-- Widen a tolerance until the check passes.
-- Update a snapshot or golden file without confirming the new output is correct behavior.
+- Confirm that the assertion detects the reported discrepancy. A setup error, swallowed failure, or empty selection can prevent the relevant path from running. Check what actually executed.
+- Compare the same assertion, inputs, and relevant conditions across the unfixed and fixed states. If the check changes materially, demonstrate sensitivity again on a safe isolated copy of the unfixed state.
+- For a supplied fix, compare against an identified unfixed state in isolation when available. Otherwise, report what the current checks demonstrate and leave their ability to detect the original defect unverified.
+- Keep the assertion tied to the intended contract. Relaxing thresholds, removing coverage, retrying until green, or accepting new snapshots without an independent basis can conceal the original failure.

@@ -1,79 +1,70 @@
 # Debug Report Template
 
-Adapt to caller output. Replace placeholders with actual evidence. Outcome definitions belong to the closing reference; do not invent a final outcome when the investigation is still awaiting a required decision. Keep optional measurements and follow-ups only when useful.
+## Coverage and Applicability
+
+Include the scope, symptom, investigation result, evidence, and material limits. Combine related sections and omit inapplicable fields or sections. Explain how missing evidence or checks affect the conclusion. Follow [Outputs](../SKILL.md#outputs) for each issue and omit the overall outcome when results differ or a decision is pending.
+
+## Document Structure
+
+Replace the angle-bracket prompts with actual content. End each metadata line except the last with two spaces. Use the verification table for comparable checks and describe other evidence in the most useful form. Apply [Verification](../SKILL.md#verification) before delivery.
 
 ```markdown
-# Debug Report: <Symptom or Area>
+# Debug Report: <Symptom or Affected Operation>
 
-> **Outcome:** <Resolved / Mitigated / Unresolved>
-> **Date:** <YYYY-MM-DD>
-> **Candidate:** <source revision or identifiable working state>
+> **Report Date:** <Date in the project convention or YYYY-MM-DD>  
+> **Scope:** <Requested diagnosis, fix, or mitigation and affected area>  
+> **Candidate:** <Revision, build, deployment, or identifiable working state>  
+> **Outcome:** <Diagnosed, Resolved, Mitigated, or Unresolved for the assessed scope>
 
 ## Summary
 
-<What failed, what was established, what changed and what remains. Distinguish
-an effective mitigation from root-cause repair. Mention the main blocker if unresolved.>
+<Summarize the failure, observed impact, findings, and pending decisions.
+Give the outcome for each completed investigation when results differ.
+Distinguish verified mitigations from fixes and identify what remains open.>
 
 ## Symptom and Context
 
-- **Expected:** <observable behavior and its authoritative source>
-- **Actual:** <exact error, wrong value or measured regression; redact sensitive data>
-- **Impact:** <observed affected users/data/operations, or unknown>
-- **Reproduction:** <command or observation steps, inputs and relevant environment>
-- **Scope:** <authorized investigation/repair and preserved pre-existing work>
+- **Expected:** <Observable behavior and the source that establishes it>
+- **Actual:** <Observed error, value, behavior, or measurement with units>
 
-## Diagnosis
+<Describe the relevant environment, versions, inputs, and reproduction or
+observation procedure. Identify the conditions that distinguish working and
+failing cases, including the frequency and exposure when known.>
 
-<Repeat only for confirmed causes. If none are confirmed, say so.>
+## Investigation and Root Cause
 
-### <Confirmed Cause Identifier>
-
-- **Cause and Location:** <defect, file/function/config/data; exact anchor where available>
-- **Mechanism:** <how it produces the symptom>
-- **Origin or Trigger:** <verified introduction/condition, or explicitly unknown>
-- **Confirmation:** <experiment, prediction and actual observation; cite evidence below>
-
-| Hypothesis        | Prediction           | Experiment            | Observation     | Conclusion                           |
-| ----------------- | -------------------- | --------------------- | --------------- | ------------------------------------ |
-| <candidate cause> | <falsifiable result> | <single-factor probe> | <actual result> | <confirmed / refuted / inconclusive> |
-
-<Keep material experiments and ruled-out alternatives, not a transcript.
-For unresolved work, identify the missing evidence or blocked experiment.>
+<Explain how the investigation narrowed the failure. For each confirmed
+cause, identify the defect or boundary, mechanism, known trigger, prediction,
+and decisive observation. If the cause remains uncertain, separate ruled-out
+explanations from open hypotheses and identify the missing evidence.>
 
 ## Changes
 
-<State no changes when appropriate. Identify repair versus mitigation,
-retained changes versus reverted attempts, authorization for consequential
-choices and any unresolved restoration state.>
+<Explain what changed, where, and why. Distinguish retained fixes,
+reverted attempts, and temporary mitigations. Include material scope
+decisions and any incomplete restoration. For each retained mitigation,
+describe how to roll it back, when to end it, and who owns it if known.>
 
-- **<Path / Setting>:** <actual change and why it addresses the cause or reduces impact>
+## Regression Coverage
 
-## Regression Guard
-
-<If no guard applies or could run, state why and the resulting protection gap.
-For mitigation, name its specific effectiveness check and the remaining original failure.>
-
-- **Level and Seam:** <chosen hierarchy level, location and rationale>
-- **Assertion:** <specific intended behavior>
-- **Before:** <observed failure for the right reason>
-- **After:** <observed result on the final candidate>
+<Describe the behavior checked and how sensitivity to the defect was tested.
+Link the check to its verification evidence. Explain any coverage gap,
+including unverified sensitivity or reliance on manual checks.>
 
 ## Verification
 
-<Include original symptom, guard pre/post, final original loop, relevant suite
-baseline comparison, applicable build/lint/type checks and cleanup. Distinguish
-a deliberately failing pre-fix check from evidence contradicting a claim.
-Missing evidence is not a pass. Include measured before/after statistics here
-when useful, with workload, sample counts, conditions and uncertainty.>
+<Cover the baseline, original scenario, regression check, mitigation,
+related project checks, and cleanup as applicable. Distinguish supplied
+observations from checks you ran. For measurements, include conditions,
+sample sizes, variation, and comparison criteria.>
 
-| Claim / Candidate | Command or Observation                           | Actual Output     | Assessment                                                         |
-| ----------------- | ------------------------------------------------ | ----------------- | ------------------------------------------------------------------ |
-| <one fact>        | <exact executed command or recorded manual step> | <redacted result> | <supported / contradicted / not run / not applicable, with reason> |
+| State and Check                             | Observation                                                    | Assessment                                   |
+| ------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------- |
+| <Candidate and command or manual procedure> | <Actual result, exit code, measurement, or reason unavailable> | <What this establishes or leaves unverified> |
 
-## Follow-ups
+## Remaining Issues and Follow-ups
 
-<Omit when empty. Include unresolved causes/repairs, guard gaps, external
-handling limits and separately proposed hardening where applicable.>
-
-- **<Remaining Issue>:** <next action or decision, and owner when known>
+<Identify residual risks, unresolved symptoms, and the next useful action
+or decision for each. Include owners when known and distinguish optional
+prevention work from pending fixes.>
 ```
