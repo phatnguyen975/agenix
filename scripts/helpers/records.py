@@ -14,9 +14,9 @@ CONFIG = "config.agenix.json"
 ENVIRONMENT = "environment.agenix.json"
 CATALOG = "docs/features/catalog.agenix.json"
 SCHEMAS = {
-    "config": "skills/agx-setup/assets/config.schema.json",
-    "environment": "skills/agx-scaffold/assets/environment.schema.json",
-    "catalog": "skills/agx-feature/assets/feature-catalog.schema.json",
+    "config": "skills/workflows/agx-setup/assets/config.schema.json",
+    "environment": "skills/workflows/agx-scaffold/assets/environment.schema.json",
+    "catalog": "skills/workflows/agx-feature/assets/feature-catalog.schema.json",
     "feature": "templates/records/feature.schema.json",
     "ticket": "templates/records/local-ticket.schema.json",
 }

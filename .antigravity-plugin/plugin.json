@@ -10,5 +10,11 @@
   },
   "homepage": "https://github.com/phatnguyen975/agenix",
   "repository": "https://github.com/phatnguyen975/agenix",
-  "license": "MIT"
+  "license": "MIT",
+  "skills": [
+    "./skills/capabilities",
+    "./skills/workflows",
+    "./skills/toolkits/shared",
+    "./skills/toolkits/web"
+  ]
 }

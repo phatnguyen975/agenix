@@ -137,7 +137,7 @@ Teams can work in separate ticket worktrees. A ticket uses one branch across bui
 | Jira access fails                        | Verify the configured site and project, token scope and project permissions. Enter credentials privately; do not paste them into chat or commit them.       |
 | A workflow stops or a write is uncertain | Inspect the reported checkpoint, branch, PR or tracker record. Resume the same work and reconcile existing writes before retrying.                          |
 
-For more detail, invoke `agx-guide` or read the [workflow guide](skills/agx-guide/references/workflow.md) and [plugin troubleshooting guide](skills/agx-guide/references/troubleshooting.md). For host-specific installation and configuration, consult the official host documentation linked above.
+For more detail, invoke `agx-guide` or read the [workflow guide](skills/workflows/agx-guide/references/workflow.md) and [plugin troubleshooting guide](skills/workflows/agx-guide/references/troubleshooting.md). For host-specific installation and configuration, consult the official host documentation linked above.
 
 ## Skills and License
 

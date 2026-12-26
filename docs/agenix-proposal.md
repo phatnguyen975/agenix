@@ -31,13 +31,15 @@ V1 supports new projects within these boundaries:
 ### Skill Contract
 
 ```text
-skills/<name>/
+skills/<group>/<name>/
 ├── SKILL.md         required: name, description, focused instructions
 ├── LICENSE          required for reused third-party skills
 ├── references/      optional: detail loaded when relevant
 ├── scripts/         optional: deterministic helpers
 └── assets/          optional: templates and other resources
 ```
+
+The skill group is `capabilities`, `workflows`, `toolkits/shared`, or `toolkits/web`. See the [skill catalog](../skills/README.md#directory-structure) for the scope of each group.
 
 Keep workflow entry instructions concise and load step details progressively. Retain upstream resource directories required by the selected capability and verify their consumers before relocating them. The [maintainer planning lifecycle](#maintainer-planning-lifecycle) assigns selection and implementation responsibilities.
 
@@ -1083,13 +1085,13 @@ Shared contract definitions and wire schemas live under `docs/contracts/` with p
 
 ### Platform Contract
 
-| Platform    | Manifest                                              | Explicit workflow invocation                                                                                    | Project instructions                                             |
-| ----------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Claude Code | `.claude-plugin/plugin.json`                          | `/agenix:agx-build FEAT-003-T01 run`; `disable-model-invocation: true`                                          | Local `CLAUDE.md` importing `@AGENTS.md` at each generated scope |
-| Codex       | Root `plugin.json`, including `extensions.com.openai` | `$agenix:agx-build FEAT-003-T01 run`; skill `agents/openai.yaml` sets `policy.allow_implicit_invocation: false` | `AGENTS.md`                                                      |
-| Antigravity | `.antigravity-plugin/plugin.json`                     | `/agenix:agx-build FEAT-003-T01 run`; `disable-model-invocation: true`                                          | `AGENTS.md`                                                      |
+| Platform    | Manifest                          | Explicit workflow invocation                                                                                    | Project instructions                                             |
+| ----------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Claude Code | `.claude-plugin/plugin.json`      | `/agenix:agx-build FEAT-003-T01 run`; `disable-model-invocation: true`                                          | Local `CLAUDE.md` importing `@AGENTS.md` at each generated scope |
+| Codex       | `.codex-plugin/plugin.json`       | `$agenix:agx-build FEAT-003-T01 run`; skill `agents/openai.yaml` sets `policy.allow_implicit_invocation: false` | `AGENTS.md`                                                      |
+| Antigravity | `.antigravity-plugin/plugin.json` | `/agenix:agx-build FEAT-003-T01 run`; `disable-model-invocation: true`                                          | `AGENTS.md`                                                      |
 
-The v1 package uses the three manifest locations above with consistent identity and version metadata and shared `skills/` content. Codex reads the portable root manifest and its inline OpenAI extension. Antigravity gives its dedicated manifest precedence over the root manifest. Validate each manifest against its vendor schema.
+Each host uses its own manifest. Keep plugin identity, version, and the four skill directories consistent across all three manifests. Declare each directory explicitly in `skills`. Codex reads `interface` directly from its dedicated manifest. Omit the portable root manifest so Codex honors the configured directories. Validate each manifest against its vendor schema.
 
 Apply explicit-only invocation to workflow steps. Verify that `agx-guide` is discoverable for both direct invocation and Agenix usage questions, including before project setup, while ordinary sessions can proceed without loading the guide.
 
@@ -1097,7 +1099,7 @@ Phase 2 may select hooks, subagents or custom-agent profiles when they improve e
 
 ### Packaging Boundary
 
-Keep portable root `plugin.json` plus the selected Claude/Antigravity manifests consistent. Workflow and independently reusable capability skills share `skills/` content; named-step routing loads only relevant instructions. Phase 2 decides concrete helper/template/reference layouts, capability composition and any justified hook/subagent integration.
+All hosts share the same `skills/` content. Named-step routing loads only relevant instructions. Phase 2 decides concrete helper/template/reference layouts, capability composition and any justified hook/subagent integration.
 
 Maintainer instructions govern building Agenix, not consuming-project policy. Retain the proposal, implementation plan, record schema and maintainer instructions in the repository for maintenance; runtime workflows do not reference them. Exclude scratch, credentials and development fixtures from distributables. Runtime instructions and resources are self-contained within the installed bundle and the selected consuming project. A repository marketplace catalog describes discovery and distribution separately from plugin manifests; verify both on the selected host surfaces. Per-host tests must verify discovery, explicit invocation, argument routing, resource paths and scoped instruction loading; vendor documentation alone is not runtime proof.
 

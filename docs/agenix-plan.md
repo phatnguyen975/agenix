@@ -89,19 +89,19 @@ When a step creates, renames or removes a shared artifact, route its documentati
 
 #### Common Operating Rules
 
-Copy this block into each executable workflow's `SKILL.md`. The relative paths are written from `skills/agx-<name>/SKILL.md`. The block routes to the shared rule owners. Append workflow-wide details such as the branch role, same-worktree requirements or a publication restriction. Keep tracker selection, individual prerequisites, checks, artifacts and publication timing in the selected step when they vary by step.
+Copy this block into each executable workflow's `SKILL.md`. The relative paths are written from `skills/workflows/agx-<name>/SKILL.md`. The block routes to the shared rule owners. Append workflow-wide details such as the branch role, same-worktree requirements or a publication restriction. Keep tracker selection, individual prerequisites, checks, artifacts and publication timing in the selected step when they vary by step.
 
 ```markdown
 ## Operating Rules
 
-- Validate the explicit invocation against **Invocation and Steps**. For invalid input, show the accepted form and leave state untouched. Follow [Select and Prepare a Step](../../references/workflow-control.md#select-and-prepare-a-step). Load the selected procedure and its applicable project instructions and resources.
-- Apply [Establish the Branch and Pull Request](../../references/git-publication.md#establish-the-branch-and-pull-request) to select the branch and PR for the current phase or ticket. Reuse an existing owned branch and worktree according to that table. Create a branch only when needed and no matching owned branch exists. Preserve unrelated changes. For Git operations, use the applicable [Git workflow](../autonomous-git-workflow/SKILL.md) method. For every commit, apply its [commit convention](../autonomous-git-workflow/references/commit-convention.md), including identity and attribution, a meaningful body and applicable footers when needed, together with the shared publication rules.
-- Resolve packaged resources from the verified installation independently of the project worktree. Keep the installation read-only. Match the approved helper pin when one exists and pass the absolute project root to helpers. Apply [Protect Private Workspace State](../../references/project-content.md#protect-private-workspace-state) when handling private files.
-- Reuse applicable approvals and verify discoverable facts. Ask the human before dependent work when a material decision, scope conflict or authority gap remains. Use [Amend an Approved Baseline](../../references/workflow-control.md#amend-an-approved-baseline) when an approved decision or contract needs to change.
-- Apply [Write for the Reader and the Artifact](../../references/project-content.md#write-for-the-reader-and-the-artifact) when drafting or updating artifacts. Follow the approved language and the artifact's owning format.
-- For a step that requires approval, apply [Artifact Gates](../../references/workflow-control.md#artifact-gates). For approved publication, apply [Publish the Approved Candidate](../../references/git-publication.md#publish-the-approved-candidate) and verify the actual result. Merge and production exposure require separate authority.
-- After confirming a managed PR has merged and its required post-merge checks have passed, apply [Clean Up Branches After Merge](../../references/git-publication.md#clean-up-branches-after-merge). For authorized deletion, use [Branch Lifecycle](../autonomous-git-workflow/references/branching-and-pr.md#3-branch-lifecycle).
-- Follow [Session Markers and Handoff](../../references/workflow-control.md#session-markers-and-handoff). For an authorized session transfer, use [Handoff](../handoff/SKILL.md) and the [shared template](../../templates/evidence/handoff.md). Wait for the matching human `END`, then report the outcome and suggest the next eligible invocation for the human to run.
+- Validate the explicit invocation against **Invocation and Steps**. For invalid input, show the accepted form and leave state untouched. Follow [Select and Prepare a Step](../../../references/workflow-control.md#select-and-prepare-a-step). Load the selected procedure and its applicable project instructions and resources.
+- Apply [Establish the Branch and Pull Request](../../../references/git-publication.md#establish-the-branch-and-pull-request) to select the branch and PR for the current phase or ticket. Reuse an existing owned branch and worktree according to that table. Create a branch only when needed and no matching owned branch exists. Preserve unrelated changes. For Git operations, use the applicable [Git workflow](../../capabilities/autonomous-git-workflow/SKILL.md) method. For every commit, apply its [commit convention](../../capabilities/autonomous-git-workflow/references/commit-convention.md), including identity and attribution, a meaningful body and applicable footers when needed, together with the shared publication rules.
+- Resolve packaged resources from the verified installation independently of the project worktree. Keep the installation read-only. Match the approved helper pin when one exists and pass the absolute project root to helpers. Apply [Protect Private Workspace State](../../../references/project-content.md#protect-private-workspace-state) when handling private files.
+- Reuse applicable approvals and verify discoverable facts. Ask the human before dependent work when a material decision, scope conflict or authority gap remains. Use [Amend an Approved Baseline](../../../references/workflow-control.md#amend-an-approved-baseline) when an approved decision or contract needs to change.
+- Apply [Write for the Reader and the Artifact](../../../references/project-content.md#write-for-the-reader-and-the-artifact) when drafting or updating artifacts. Follow the approved language and the artifact's owning format.
+- For a step that requires approval, apply [Artifact Gates](../../../references/workflow-control.md#artifact-gates). For approved publication, apply [Publish the Approved Candidate](../../../references/git-publication.md#publish-the-approved-candidate) and verify the actual result. Merge and production exposure require separate authority.
+- After confirming a managed PR has merged and its required post-merge checks have passed, apply [Clean Up Branches After Merge](../../../references/git-publication.md#clean-up-branches-after-merge). For authorized deletion, use [Branch Lifecycle](../../capabilities/autonomous-git-workflow/references/branching-and-pr.md#3-branch-lifecycle).
+- Follow [Session Markers and Handoff](../../../references/workflow-control.md#session-markers-and-handoff). For an authorized session transfer, use [Handoff](../../capabilities/handoff/SKILL.md) and the [shared template](../../../templates/evidence/handoff.md). Wait for the matching human `END`, then report the outcome and suggest the next eligible invocation for the human to run.
 ```
 
 Verify the copied block and common links once when adopting the baseline. For each new workflow, review its added rules, step routes and applicable authority boundaries.
@@ -229,22 +229,23 @@ Reuse capability templates in place for full documents with matching coverage. B
 
 ```text
 agenix/
-├── plugin.json                      portable manifest with extensions.com.openai
+├── .codex-plugin/plugin.json
 ├── .claude-plugin/plugin.json
+├── .claude-plugin/marketplace.json Claude Code marketplace catalog
 ├── .antigravity-plugin/plugin.json
 ├── .agents/plugins/marketplace.json distribution catalog for Codex discovery
 ├── skills/
 │   ├── README.md                    installed skill and provenance index
-│   ├── <capability>/
-│   │   ├── SKILL.md
-│   │   ├── LICENSE                  required for an import
-│   │   └── assets/, references/, scripts/ as used
-│   ├── agx-<phase>/
+│   ├── capabilities/<name>/        reusable methods with a SKILL.md entry
+│   ├── toolkits/
+│   │   ├── shared/<name>/          cross-platform imports with SKILL.md and LICENSE
+│   │   └── web/<name>/             web imports with SKILL.md and LICENSE
+│   ├── workflows/agx-<phase>/
 │   │   ├── SKILL.md                workflow overview and explicit step router
 │   │   ├── agents/openai.yaml       Codex skill metadata
 │   │   ├── references/<step>.md    selected step procedure
 │   │   └── assets/, scripts/       private resources only where needed
-│   └── agx-guide/SKILL.md            on-demand entry with focused references if useful
+│   └── workflows/agx-guide/SKILL.md  on-demand entry with focused references if useful
 ├── references/
 │   ├── workflow-control.md          invocation, scope, gates, re-entry and handoff
 │   ├── work-items-and-evidence.md   identity, lifecycle, readiness and completion
@@ -326,7 +327,7 @@ Installed resource lookup and pinned CI provisioning remain unverified until che
 
 ### Import Requirements
 
-Keep each import standalone under `skills/<name>/`. Preserve the pinned upstream revision, required resources, source terms and notices. Place `LICENSE` beside `SKILL.md`. Preserve the upstream license text or use the applicable project license when the skill has no separate terms. Record verified attribution in `metadata.author` and the applicable license in the top-level `license` field. Preserve valid upstream metadata, including the description's wording. Record purpose, pinned provenance and license in the skill index.
+Keep each import standalone under `skills/toolkits/shared/<name>/` or `skills/toolkits/web/<name>/`. Preserve the pinned upstream revision, required resources, source terms and notices. Place `LICENSE` beside `SKILL.md`. Preserve the upstream license text or use the applicable project license when the skill has no separate terms. Record verified attribution in `metadata.author` and the applicable license in the top-level `license` field. Preserve valid upstream metadata, including the description's wording. Record purpose, pinned provenance and license in the skill index.
 
 Resolve licensing inconsistencies before vendoring. The selected `ui-styling` revision has Apache-2.0 terms in its skill license file and a conflicting MIT frontmatter value. Preserve the actual terms and align the frontmatter. Verify license coverage for each Vercel import and for any separately sourced rule content. In particular, pin and verify the guideline source loaded by `web-design-guidelines` instead of fetching floating rules at runtime.
 
@@ -438,7 +439,8 @@ When implementing the workflow steps in later phases, verify that each step sele
   - Point to the README for plugin recovery when the guide is unavailable.
 - [x] Complete all three manifests, Codex discovery metadata and the marketplace entry. Include the shared resources, selected skills, helpers, templates and notices in the configured bundle. Keep scratch, credentials and development fixtures outside it.
   - Compared manifest and marketplace discovery conventions with host documentation; synchronized descriptions and checked JSON and plugin identity. Installed-host and bundle-boundary validation remain pending.
-  - Use root `plugin.json` with `extensions.com.openai` for Codex and `.antigravity-plugin/plugin.json` for Antigravity. Leave the Codex marketplace catalog under `.agents/plugins/`.
+  - Configure the four directories in [Packaged Layout](#packaged-layout) in each host manifest. Keep both marketplace catalogs separate from skill discovery.
+  - Checked manifest identity and directory coverage for all 45 skills. Local Antigravity validation found all 45 and warned that the maintainer AGENTS.md is outside its rules directory. Installed-host checks remain pending.
 - [x] Update the README and skill index for the delivered use, routes and prerequisites. Describe installed-host behavior as pending confirmation where it has not been exercised.
   - Completed root README with host installation, setup, workflow, tracker and troubleshooting guidance. Checked local links, anchors, UTF-8 and host documentation; maintainer approved the result.
 - [x] Review the final source inventory against this plan. Resolve missing handlers, dangling resource routes, unused duplicates and any unfinished v1 implementation. Record the implementation checkpoint and end this plan here.
