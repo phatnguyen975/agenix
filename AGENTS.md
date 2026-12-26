@@ -18,12 +18,6 @@ These instructions govern building and maintaining Agenix. Consuming projects re
 
 Run maintainer work directly. Implement consuming-project markers and gates as product behavior and apply them when a user invokes a workflow in a consuming project. Treat `agx-*` invocations as host skill input.
 
-## Capability Optimization
-
-- Start with the [Capability Optimization Plan](CAPABILITY-OPTIMIZATION-PLAN.md). It owns the scope, authoring criteria, per-skill verification, execution order and progress for the 21 Agenix-authored Capability skills.
-- After the maintainer approves the plan and authorizes execution, resume from its progress table and work on one skill at a time. Keep the skill and its required resources usable on their own. Exclude imported skills and `agx-*` changes from this effort.
-- Record the actual checks and remaining limitations in the plan. Complete the authorized commit and push for the current skill before starting another. Follow the plan's publication procedure and the maintainer's Git authorization.
-
 ## Repository Scope
 
 | Path                                                       | Role                                                                                                                                                                                                             |
