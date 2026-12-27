@@ -1,0 +1,4 @@
+interface:
+  display_name: "CI/CD Engineering"
+  short_description: "Make CI/CD checks reliable and releases safe"
+  default_prompt: "Use $ci-cd-engineering to help me verify changes and deliver software safely through CI/CD."
