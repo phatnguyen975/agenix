@@ -16,7 +16,7 @@ These instructions govern building and maintaining Agenix. Consuming projects re
 3. Work within the authorized scope using the tools and files that actually exist. Ask about consequential unresolved choices or missing authority.
 4. Review the result, verify applicable checks and record progress in the owning plan task.
 
-Run maintainer work directly. Implement consuming-project markers and gates as product behavior and apply them when a user invokes a workflow in a consuming project. Treat `agx-*` invocations as host skill input.
+Run maintainer work directly. Implement consuming-project markers and gates as product behavior and apply them when a user invokes a workflow in a consuming project. Treat workflow invocations as host skill input.
 
 ## Repository Scope
 

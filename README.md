@@ -75,15 +75,15 @@ Check that Agenix is enabled in the plugin manager. To install from a local chec
 
 Open the target project in your host and invoke setup:
 
-| Host        | First invocation              |
-| ----------- | ----------------------------- |
-| Codex       | `$agenix:agx-setup configure` |
-| Claude Code | `/agenix:agx-setup configure` |
-| Antigravity | `/agenix:agx-setup configure` |
+| Host        | First invocation          |
+| ----------- | ------------------------- |
+| Codex       | `$agenix:setup configure` |
+| Claude Code | `/agenix:setup configure` |
+| Antigravity | `/agenix:setup configure` |
 
-The agent prepares a setup candidate and asks about the tracker, project scope, targets and preferred conversation and documentation languages. Review the candidate and close the step with `END AGX-SETUP configure`. If using Jira, enter credentials privately at the path reported by the agent. Then invoke `agx-setup verify` in the same worktree. Verification completes the configuration, presents it for approval and publishes the setup PR. Merge requires a separate decision.
+The agent prepares a setup candidate and asks about the tracker, project scope, targets and preferred conversation and documentation languages. Review the candidate and close the step with `END SETUP configure`. If using Jira, enter credentials privately at the path reported by the agent. Then invoke `setup verify` in the same worktree. Verification completes the configuration, presents it for approval and publishes the setup PR. Merge requires a separate decision.
 
-If you are joining a project where setup has already been merged, start with `agx-setup verify` to check your own readiness. To ask how Agenix works at any time, invoke `agx-guide` using your host's skill syntax.
+If you are joining a project where setup has already been merged, start with `setup verify` to check your own readiness. To ask how Agenix works at any time, invoke `guide` using your host's skill syntax.
 
 ## The Workflow
 
@@ -100,20 +100,20 @@ flowchart TD
     K -- next feature --> F
 ```
 
-| Workflow      | What it Does                                                                         | Invocation                                  |
-| ------------- | ------------------------------------------------------------------------------------ | ------------------------------------------- |
-| **Setup**     | Prepare project settings and verify access.                                          | `agx-setup <configure\|verify>`             |
-| **PRD**       | Define the product requirements.                                                     | `agx-prd define`                            |
-| **Feature**   | Identify bounded outcomes and dependencies.                                          | `agx-feature define`                        |
-| **Architect** | Establish applicable domain, system, stack, data, UI, conventions and test strategy. | `agx-architect <step>`                      |
-| **Scaffold**  | Prepare the structure, runtime, services, test harnesses, CI and instructions.       | `agx-scaffold <step>`                       |
-| **Spec**      | Define a feature's behavior and applicable API, data and UI contracts.               | `agx-spec <feature-id> <step>`              |
-| **Plan**      | Choose delivery boundaries and create tickets.                                       | `agx-plan <feature-id> <strategy\|tickets>` |
-| **Build**     | Plan tasks and execute the approved ticket work.                                     | `agx-build <ticket-id> <plan\|run>`         |
-| **Review**    | Assess the candidate against its obligations and evidence.                           | `agx-review <ticket-id> assess`             |
-| **Ship**      | Deliver a ticket or verify and finalize the feature.                                 | `agx-ship <ticket-id\|feature-id> run`      |
+| Workflow      | What it Does                                                                         | Invocation                              |
+| ------------- | ------------------------------------------------------------------------------------ | --------------------------------------- |
+| **Setup**     | Prepare project settings and verify access.                                          | `setup <configure\|verify>`             |
+| **PRD**       | Define the product requirements.                                                     | `prd define`                            |
+| **Feature**   | Identify bounded outcomes and dependencies.                                          | `feature define`                        |
+| **Architect** | Establish applicable domain, system, stack, data, UI, conventions and test strategy. | `architect <step>`                      |
+| **Scaffold**  | Prepare the structure, runtime, services, test harnesses, CI and instructions.       | `scaffold <step>`                       |
+| **Spec**      | Define a feature's behavior and applicable API, data and UI contracts.               | `spec <feature-id> <step>`              |
+| **Plan**      | Choose delivery boundaries and create tickets.                                       | `plan <feature-id> <strategy\|tickets>` |
+| **Build**     | Plan tasks and execute the approved ticket work.                                     | `build <ticket-id> <plan\|run>`         |
+| **Review**    | Assess the candidate against its obligations and evidence.                           | `review <ticket-id> assess`             |
+| **Ship**      | Deliver a ticket or verify and finalize the feature.                                 | `ship <ticket-id\|feature-id> run`      |
 
-These invocations are skill inputs, not shell commands. Use the host-specific prefix shown above. A feature ID looks like `FEAT-001`; a ticket ID looks like `FEAT-001-T01`. Use the IDs actually allocated in your project. Steps that do not apply to the approved scope are omitted; consult `agx-guide` or the relevant skill for prerequisites and step details.
+These invocations are skill inputs, not shell commands. Use the host-specific prefix shown above. A feature ID looks like `FEAT-001`; a ticket ID looks like `FEAT-001-T01`. Use the IDs actually allocated in your project. Steps that do not apply to the approved scope are omitted; consult `guide` or the relevant skill for prerequisites and step details.
 
 ### Working With a Step
 
@@ -133,11 +133,11 @@ Teams can work in separate ticket worktrees. A ticket uses one branch across bui
 
 | Problem                                  | Where to Start                                                                                                                                              |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agenix or `agx-guide` is unavailable     | Check whether the plugin is installed and enabled for the current host/project. Reload plugins or start a new session. Check host policy and project trust. |
+| Agenix or `guide` is unavailable         | Check whether the plugin is installed and enabled for the current host/project. Reload plugins or start a new session. Check host policy and project trust. |
 | Jira access fails                        | Verify the configured site and project, token scope and project permissions. Enter credentials privately; do not paste them into chat or commit them.       |
 | A workflow stops or a write is uncertain | Inspect the reported checkpoint, branch, PR or tracker record. Resume the same work and reconcile existing writes before retrying.                          |
 
-For more detail, invoke `agx-guide` or read the [workflow guide](skills/workflows/agx-guide/references/workflow.md) and [plugin troubleshooting guide](skills/workflows/agx-guide/references/troubleshooting.md). For host-specific installation and configuration, consult the official host documentation linked above.
+For more detail, invoke `guide` or read the [workflow guide](skills/workflows/guide/references/workflow.md) and [plugin troubleshooting guide](skills/workflows/guide/references/troubleshooting.md). For host-specific installation and configuration, consult the official host documentation linked above.
 
 ## Skills and License
 

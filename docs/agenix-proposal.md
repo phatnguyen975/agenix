@@ -17,16 +17,16 @@ V1 supports new projects within these boundaries:
 - **Repository.** Keep owned code and context in one repository, including FE and BE for fullstack. Teams can use parallel worktrees. Architecture style and release-unit count follow project needs.
 - **Out of scope.** Native mobile and desktop GUI, cross-repository orchestration, adoption into existing applications, hotfix/release-branch workflows and tracker migration.
 
-| Principle             | Contract                                                                                                                                                                                                  |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reusable capabilities | Non-`agx-*` skills are independent of Agenix and consuming-project artifact names. Declare actual domain, framework, language, agent or tool prerequisites; reuse does not imply universal compatibility. |
-| Workflow composition  | Workflow skills own phase order, gates, artifact contracts, status changes and Git actions. They use capability skills as methods without adding Agenix requirements to those skills.                     |
-| Explicit control      | A human invokes and ends each named step. Approve prerequisite outputs before dependent work; group independent decisions within the selected step. An approved task plan authorizes its build loop.      |
-| Spec first            | Approved feature contracts guide implementation and review. Amend an incorrect contract before implementing the changed behavior.                                                                         |
-| Test first            | Derive checks from approved acceptance criteria before implementation. Use an approved exception only where test-first is unsuitable; never weaken completion evidence.                                   |
-| Minimal machinery     | Use skills for judgment and small scripts for deterministic checks/API calls. No workflow engine, background synchronization, or distributed locking in v1.                                               |
-| Shared semantics      | IDs, completion rules, and dependencies have the same meaning across trackers; storage and native status handling differ.                                                                                 |
-| Bounded context       | Discover concise skill metadata and load relevant instructions/references as needed. Host budgets and manual-invocation settings affect discovery.                                                        |
+| Principle             | Contract                                                                                                                                                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reusable capabilities | Capabilities and toolkit skills are independent of Agenix and consuming-project artifact names. Declare actual domain, framework, language, agent or tool prerequisites; reuse does not imply universal compatibility. |
+| Workflow composition  | Workflow skills own phase order, gates, artifact contracts, status changes and Git actions. They use capability skills as methods without adding Agenix requirements to those skills.                                  |
+| Explicit control      | A human invokes and ends each named step. Approve prerequisite outputs before dependent work; group independent decisions within the selected step. An approved task plan authorizes its build loop.                   |
+| Spec first            | Approved feature contracts guide implementation and review. Amend an incorrect contract before implementing the changed behavior.                                                                                      |
+| Test first            | Derive checks from approved acceptance criteria before implementation. Use an approved exception only where test-first is unsuitable; never weaken completion evidence.                                                |
+| Minimal machinery     | Use skills for judgment and small scripts for deterministic checks/API calls. No workflow engine, background synchronization, or distributed locking in v1.                                                            |
+| Shared semantics      | IDs, completion rules, and dependencies have the same meaning across trackers; storage and native status handling differ.                                                                                              |
+| Bounded context       | Discover concise skill metadata and load relevant instructions/references as needed. Host budgets and manual-invocation settings affect discovery.                                                                     |
 
 ### Skill Contract
 
@@ -43,8 +43,8 @@ The skill group is `capabilities`, `workflows`, or `toolkits/web`. See the [skil
 
 Keep workflow entry instructions concise and load step details progressively. Retain upstream resource directories required by the selected capability and verify their consumers before relocating them. The [maintainer planning lifecycle](#maintainer-planning-lifecycle) assigns selection and implementation responsibilities.
 
-- **Workflow skill:** `agx-<name>`; one phase with a step router, explicitly invoked by the human. Steps live in linked references, not nested discoverable skills or separate host commands.
-- **Guide skill:** [`agx-guide`](#agx-guide--usage-guide) provides read-only help on demand and can be selected by the agent for a usage question.
+- **Workflow skill:** Each executable workflow uses its phase name and routes explicit human invocations to the selected step. Steps live in linked references, not nested discoverable skills or separate host commands.
+- **Guide skill:** [`guide`](#guide--usage-guide) provides read-only help on demand and can be selected by the agent for a usage question.
 - **Capability skill:** any other name; independently usable methodology or tooling.
 - **Composition:** each route names the trigger, input, selected method or mode, expected contribution, and return point. The workflow owns its required output contract and preserves the capability's substantive checks. See [Capability Selection Boundary and Third-Party Reuse](#capability-selection-boundary-and-third-party-reuse).
 - Add an index entry for each available skill directory.
@@ -88,29 +88,29 @@ Follow recorded choices for architecture, tools, tracking, verification, storage
 
 ```mermaid
 flowchart TD
-    SETUP["agx-setup"] --> PRD["agx-prd"]
-    PRD --> FEATURE["agx-feature"]
-    FEATURE --> ARCH["agx-architect"]
-    ARCH --> SCAFFOLD["agx-scaffold"]
-    SCAFFOLD --> SPEC["agx-spec &lt;feature-id&gt;"]
-    SPEC --> PF["agx-plan &lt;feature-id&gt;"]
-    PF --> PT["agx-build &lt;ticket-id&gt; plan"]
-    PT --> BUILD["agx-build &lt;ticket-id&gt; run"]
-    BUILD --> REVIEW["agx-review &lt;ticket-id&gt;"]
+    SETUP["setup"] --> PRD["prd"]
+    PRD --> FEATURE["feature"]
+    FEATURE --> ARCH["architect"]
+    ARCH --> SCAFFOLD["scaffold"]
+    SCAFFOLD --> SPEC["spec &lt;feature-id&gt;"]
+    SPEC --> PF["plan &lt;feature-id&gt;"]
+    PF --> PT["build &lt;ticket-id&gt; plan"]
+    PT --> BUILD["build &lt;ticket-id&gt; run"]
+    BUILD --> REVIEW["review &lt;ticket-id&gt;"]
     REVIEW -->|"new fix tasks needed"| PT
     REVIEW -->|"approved tasks cover fixes"| BUILD
-    REVIEW -->|"approved"| SHIP["agx-ship &lt;ticket-id&gt; run"]
+    REVIEW -->|"approved"| SHIP["ship &lt;ticket-id&gt; run"]
     SHIP -->|"unmerged candidate needs fixes"| REVIEW
     SHIP -->|"merged ticket needs repair"| PF
     SHIP -->|"next eligible ticket"| PT
-    SHIP -->|"all tickets DONE / merged"| FS["agx-ship &lt;feature-id&gt; run"]
+    SHIP -->|"all tickets DONE / merged"| FS["ship &lt;feature-id&gt; run"]
     FS -->|"additional work before feature DONE"| PF
     FS -->|"feature finalized; next eligible feature"| SPEC
 ```
 
 The diagram shows eligibility for one feature's delivery. Humans invoke each step separately. Independent eligible tickets can proceed in parallel.
 
-The first developer starts with `agx-setup configure`. Joining developers use `agx-setup verify`, then select an eligible ticket and choose `build plan` or `build run` based on its approved task plan.
+The first developer starts with `setup configure`. Joining developers use `setup verify`, then select an eligible ticket and choose `build plan` or `build run` based on its approved task plan.
 
 ### Execution Rules
 
@@ -129,22 +129,22 @@ The first developer starts with `agx-setup configure`. Joining developers use `a
 A phase owns a workflow responsibility; a **step** is its explicitly invoked unit of work. Steps may run in the same session or separate sessions. AI completes the selected step's analysis, corrections and checks autonomously; it never invokes the next design/implementation step itself. Internal delegation or automation remains inside that active step and inherits its scope, permissions and gates.
 
 ```text
-agx-<phase> [<item-id>] <step>
-agx-architect domain
-agx-architect system
-agx-scaffold tests
-agx-scaffold instructions
-agx-spec FEAT-003 ui
-agx-plan FEAT-003 tickets
-agx-build FEAT-003-T01 plan
-agx-build FEAT-003-T01 run
-agx-ship FEAT-003-T01 run
-agx-ship FEAT-003 run
+<phase> [<item-id>] <step>
+architect domain
+architect system
+scaffold tests
+scaffold instructions
+spec FEAT-003 ui
+plan FEAT-003 tickets
+build FEAT-003-T01 plan
+build FEAT-003-T01 run
+ship FEAT-003-T01 run
+ship FEAT-003 run
 ```
 
 These are logical skill invocations, not shell commands. Section 12 supplies the host prefix. The remaining words are task input interpreted by the workflow router, not a portable native subcommand API.
 
-Workflow invocations always include a step. `spec` and `plan` require a feature ID, `build` and `review` require a ticket ID, and `ship` accepts either with its applicable steps. Reject invalid or missing arguments with the allowed syntax and no changes. A later step does not run its predecessors. [`agx-guide`](#agx-guide--usage-guide) is a separate read-only invocation without a step.
+Workflow invocations always include a step. `spec` and `plan` require a feature ID, `build` and `review` require a ticket ID, and `ship` accepts either with its applicable steps. Reject invalid or missing arguments with the allowed syntax and no changes. A later step does not run its predecessors. [`guide`](#guide--usage-guide) is a separate read-only invocation without a step.
 
 | Phase / Item    | Steps and Prerequisites                                                                                  | Final Step           |
 | --------------- | -------------------------------------------------------------------------------------------------------- | -------------------- |
@@ -193,11 +193,11 @@ The human controls step invocation/closure, material decisions, artifact approva
 
 `BEGIN`, `DURING` and `END` coordinate steps within the current chat session. They carry no work-item status or execution authority.
 
-| Marker                               | Author     | Meaning                                                                                 |
-| ------------------------------------ | ---------- | --------------------------------------------------------------------------------------- |
-| `BEGIN AGX-<NAME> [item-id] <step>`  | AI         | First response line when the human starts a new step.                                   |
-| `DURING AGX-<NAME> [item-id] <step>` | AI         | First response line on subsequent work, feedback, progress or resume in that open step. |
-| `END AGX-<NAME> [item-id] <step>`    | Human only | Explicitly closes the identified step after any actions authorized in the same message. |
+| Marker                            | Author     | Meaning                                                                                 |
+| --------------------------------- | ---------- | --------------------------------------------------------------------------------------- |
+| `BEGIN <PHASE> [item-id] <step>`  | AI         | First response line when the human starts a new step.                                   |
+| `DURING <PHASE> [item-id] <step>` | AI         | First response line on subsequent work, feedback, progress or resume in that open step. |
+| `END <PHASE> [item-id] <step>`    | Human only | Explicitly closes the identified step after any actions authorized in the same message. |
 
 Validate each invocation before work starts. If a different step is open in the current session, wait for the human's matching `END`. After `END`, the human explicitly invokes the next step. AI never emits `END` as a closure signal.
 
@@ -261,13 +261,13 @@ Specs own behavior and business rules. Tickets reference relevant sections and d
 
 Numeric widths are minimums: 001–999, then 1000; ticket numbers 01–99, then 100. All components are positive integers. Never reuse or renumber an allocated ID. Before publishing a plan, refresh the default branch and check for collisions; planning is serialized as described in Section 2.
 
-Use Agenix IDs in invocations, titles, commits, and branches. Keep native tracker keys as mappings, not replacement IDs. `<feature-id>`, `<ticket-id>`, and `<item-id>` name Agenix items; issue numbers/Jira keys are native identifiers used only in tracker calls. Section 10 shows logical skill invocations; Section 12 defines the host syntax. Never execute `agx-*` as shell commands.
+Use Agenix IDs in invocations, titles, commits, and branches. Keep native tracker keys as mappings, not replacement IDs. `<feature-id>`, `<ticket-id>`, and `<item-id>` name Agenix items; issue numbers/Jira keys are native identifiers used only in tracker calls. Section 10 shows logical skill invocations; Section 12 defines the host syntax. Never execute workflow invocations as shell commands.
 
 - Features depend only on features.
 - Tickets depend only on tickets in the same feature.
 - Tasks depend only on tasks in the same ticket.
 - Reject missing references, self-dependencies, duplicate IDs, and cycles.
-- Feature dependencies must be complete before `agx-spec`, ticket planning, or implementation of that feature begins; initial catalog planning may include blocked features.
+- Feature dependencies must be complete before `spec`, ticket planning, or implementation of that feature begins; initial catalog planning may include blocked features.
 
 ### Approved Work Items and Additive Planning
 
@@ -278,7 +278,7 @@ After approval:
 - Execute the approved definition. Status, assignment, native/PR mappings, evidence and append-only child links/dispositions may evolve; definition changes must not be hidden inside metadata updates.
 - New outcomes become new features. Additional work within an open feature's approved outcome becomes new tickets. Within an open, unmerged ticket, added implementation/review work becomes new tasks. A closed task/ticket is not reopened or rewritten to absorb new work; use a new sibling item and link its origin.
 - Fixing code during an active task to satisfy its existing acceptance is normal autonomous execution, not a new item for every failed check. A distinct defect or added obligation discovered after that work is accepted is follow-up work with a new ID.
-- Use `agx-feature define`, `agx-plan <feature-id> tickets` or `agx-build <ticket-id> plan` to approve additions at the corresponding level. Review records findings and fix obligations. Build planning defines any new tasks. Preserve prior definitions and apply the selected step's gate before adding work to a batch.
+- Use `feature define`, `plan <feature-id> tickets` or `build <ticket-id> plan` to approve additions at the corresponding level. Review records findings and fix obligations. Build planning defines any new tasks. Preserve prior definitions and apply the selected step's gate before adding work to a batch.
 - A spec/contract correction may be a versioned, impact-reviewed amendment. Preserve the prior revision and original item references; new implementation obligations receive new items referencing the corrected contract. A contract amendment cannot silently redefine what an old item was approved to deliver.
 - If an unfinished definition is wrong or obsolete, the human may approve `CANCELLED` with a reason and replacement links where needed. Keep the original definition and history. Reconcile requirement coverage and every affected dependent before excluding it from active completion; do not pretend it passed acceptance.
 
@@ -288,7 +288,7 @@ When cancelling work:
 - Reconcile the remaining delivery set and confirm which work still covers the approved parent outcome. Its remaining children may still be open. Before successful parent closure, verify [completion and coverage](#completion-evidence). If cancelling a parent, present each affected child's disposition for approval.
 - Publish shared feature or ticket cancellation in its owning planning PR. Record task dispositions in their owning ticket record and publish local task changes with the implementation PR. Preserve prior implementation history and account for already-merged effects.
 
-Once a feature is `DONE`, follow-up work uses a new linked feature. While a feature is open, approved ticket additions extend its active delivery set. Revalidate [whole-feature acceptance and finalization](#agx-ship-item-id-run--ticket-delivery-and-feature-acceptance) against that set.
+Once a feature is `DONE`, follow-up work uses a new linked feature. While a feature is open, approved ticket additions extend its active delivery set. Revalidate [whole-feature acceptance and finalization](#ship-item-id-run--ticket-delivery-and-feature-acceptance) against that set.
 
 ### Artifact Contracts
 
@@ -430,7 +430,7 @@ These transitions describe the logical lifecycle, not a requirement for a separa
 
 The feature record owns feature status. The local ticket file owns ticket and task status. In remote modes, the tracker label and required native state own ticket and task status. Derive readiness summaries from current dependencies. Cached `BLOCKED` values cannot replace pre-flight evaluation.
 
-- `agx-spec behavior` records feature `IN-PROGRESS` with its first approved specification publication. Spec readiness requires the last applicable step to merge. Feature `ship run` records `IN-REVIEW` in its active checkpoint during whole-feature acceptance. Prepare prospective `DONE` in the feature PR only after acceptance passes and the completion record is approved. This does not require a separate status-only commit.
+- `spec behavior` records feature `IN-PROGRESS` with its first approved specification publication. Spec readiness requires the last applicable step to merge. Feature `ship run` records `IN-REVIEW` in its active checkpoint during whole-feature acceptance. Prepare prospective `DONE` in the feature PR only after acceptance passes and the completion record is approved. This does not require a separate status-only commit.
 - `build run` records ticket/task `IN-PROGRESS` when implementation starts; `review assess` records ticket `IN-REVIEW`, which persists during fixes. A published manual task awaiting human judgment is `IN-REVIEW`. The workflow records successful completion only when the evidence contract below is satisfied; invocation alone never grants `DONE`.
 - Feature and ticket: `READY` → `IN-PROGRESS` → `IN-REVIEW` → DONE. Automated task: `READY` → `IN-PROGRESS` → DONE. Manual task: `READY` → `IN-PROGRESS` → `IN-REVIEW` → DONE. `BLOCKED` resolves to `READY` before work starts; the explicit pre-flight/manual-failure corrections below are the only backward transitions. `CANCELLED` is a separate terminal disposition, not successful completion.
 - Pre-flight may correct `READY` ↔ `BLOCKED` before work starts. No general backward lifecycle transitions are implied.
@@ -574,7 +574,7 @@ Before artifact approval, invocation permits truthful nonterminal progress updat
 
 Planning commits use `docs(<phase>): <summary>`; setup/scaffold use `chore(<phase>): <summary>`. An approved build batch uses `<type>(<component>): <summary> [<ticket-id>]` and lists implemented task IDs in the body; task completion references that batch commit. Spec amendments use `docs(spec): <summary> [<ticket-id>]`. Component follows project conventions, independently of ticket scope.
 
-Ticket PR titles are `<ticket-id>: <ticket title>`; bodies link specs, tasks, local/CI evidence, UI reports and manual checks. Reuse the recorded PR instead of creating duplicates. Phase tokens omit `agx-`. Use the Git workflow capability and its commit convention to verify commit identity and attribution and write meaningful bodies and applicable footers; retain the ticket-specific requirements.
+Ticket PR titles are `<ticket-id>: <ticket title>`; bodies link specs, tasks, local/CI evidence, UI reports and manual checks. Reuse the recorded PR instead of creating duplicates. Use the Git workflow capability and its commit convention to verify commit identity and attribution and write meaningful bodies and applicable footers; retain the ticket-specific requirements.
 
 ### Local Verification and Remote CI
 
@@ -600,7 +600,7 @@ Use merge commits for managed PRs to preserve their individual commits on the ta
 
 - On a branch without a required merge queue, use `gh pr merge <PR> --merge --match-head-commit <SHA>` against the configured repository. Missing merge-commit support or incompatible branch protection is a setup blocker.
 - On a branch with a required merge queue, verify the queue is configured for merge commits. Use `--match-head-commit <SHA>` to submit the approved head only after the required pre-queue checks pass. With pending checks, the CLI can enable auto-merge instead of enqueueing. If policy or checks prevent safe submission, report the blocker and leave merge to the human once repository requirements are met.
-- Honor protections without admin bypass. Confirm the actual merge before relying on it. [Ticket closure](#agx-ship-item-id-run--ticket-delivery-and-feature-acceptance) and [feature exposure](#feature-exposure) have their own prerequisites.
+- Honor protections without admin bypass. Confirm the actual merge before relying on it. [Ticket closure](#ship-item-id-run--ticket-delivery-and-feature-acceptance) and [feature exposure](#feature-exposure) have their own prerequisites.
 
 ### Ticket Checkpoints
 
@@ -641,7 +641,7 @@ Feature specs may add detail but cannot contradict the shared domain model. Reso
 
 `docs/blueprint/domain-model.md` is the canonical, technology-independent model of the product's concepts, language, responsibilities, rules and relationships, shared by design, specs and tests. Its depth follows actual product complexity. Use specialized modeling concepts only when they clarify a real decision; no particular domain methodology, taxonomy or set of entities is mandatory. Technical products model their actual users, concepts and observable rules rather than invented business processes.
 
-Create and approve the scoped model in `agx-architect domain` before dependent system or client design. Initial design captures confirmed cross-feature semantics; feature specification later refines only affected rules and scenarios. A domain model is not a database schema, API payload model, code tree, or deployment topology. Conceptual boundaries do not automatically imply separate modules, services or release units.
+Create and approve the scoped model in `architect domain` before dependent system or client design. Initial design captures confirmed cross-feature semantics; feature specification later refines only affected rules and scenarios. A domain model is not a database schema, API payload model, code tree, or deployment topology. Conceptual boundaries do not automatically imply separate modules, services or release units.
 
 When applicable, `system-design.md` uses the approved domain model and PRD quality constraints to choose owned system boundaries/interactions. Frontend-only uses the client design described in Section 1 instead. Architecture discovery may reveal a semantic question: return that question to domain modeling, obtain confirmation of the affected change, then reapprove impacted architectural decisions. Do not develop two independent competing models or silently edit business semantics to fit a chosen stack.
 
@@ -702,7 +702,7 @@ The invoked workflow skill loads the shared guidance, templates and helpers need
 
 Root `config.agenix.json` stores the Agenix/helper compatibility pin, tracker, GitHub repository and default branch, `conversation-language`, `docs-language`, project scope, targets and any optional production-exposure operation. Root `AGENTS.md` points to the configuration and the scaffold environment record when each exists. Missing or invalid configuration blocks dependent actions.
 
-Setup `configure` adds the `agx-guide` entry point, the human's step and publication authority, and baseline protections for scope, secrets and external resources. These root instructions apply during scaffold. Scaffold `instructions` adds the project's verified operations, scope routing and environment-specific guardrails. Packaged step instructions and references own the shared workflow details.
+Setup `configure` adds the `guide` entry point, the human's step and publication authority, and baseline protections for scope, secrets and external resources. These root instructions apply during scaffold. Scaffold `instructions` adds the project's verified operations, scope routing and environment-specific guardrails. Packaged step instructions and references own the shared workflow details.
 
 Jira mode additionally records the actual site/cloud/project, issue/field/link/workflow mappings and approved defaults discovered at setup; secrets remain separate. Optional release/deploy/apply/enable operations stay disabled until their real command, target and merged-revision/artifact selection are approved. Recording the command does not authorize an execution. Scope and target platforms follow Section 1; never infer unowned backend/frontend work.
 
@@ -803,10 +803,10 @@ Each step follows the shared contracts:
 - Apply the [publication gate](#pre-publication-gate-and-automatic-actions) after local verification. Shared phase baselines must merge before dependent phases use them. Ticket planning, build and review share the owned branch.
 - Use the [session protocol](#step-closure-and-resume) to record the outcome and wait for the human to close the step. The implementation plan defines [capability routes and output ownership](#capability-selection-boundary-and-third-party-reuse).
 
-### `agx-setup <step>` — Project Setup
+### `setup <step>` — Project Setup
 
 > **Purpose:** Configure the project or verify a joining developer.  
-> **Invocation:** `agx-setup <step>`.  
+> **Invocation:** `setup <step>`.\
 > **Inputs:** Repository/GitHub access, proposed scope/settings and private tracker credentials if needed.  
 > **Prerequisites:** One repository with a default-branch commit and unambiguous ownership.  
 > **Outputs:** Owned root instructions/configuration, ignore rules, a verified Agenix helper/version binding and bootstrap artifact CI; private credentials only where needed.  
@@ -823,10 +823,10 @@ Each step follows the shared contracts:
 
 For joining `verify`, use merged settings and verify this developer's prerequisites. Private credential initialization follows [the credential contract](#private-workspace-and-credentials). Joining requires neither a new settings approval nor shared publication.
 
-### `agx-prd <step>` — Product Requirements
+### `prd <step>` — Product Requirements
 
 > **Purpose:** Establish the owned product's requirements baseline.  
-> **Invocation:** `agx-prd define`.  
+> **Invocation:** `prd define`.\
 > **Inputs:** Product concept, stakeholders and confirmed scope.  
 > **Prerequisites:** Setup complete.  
 > **Outputs:** `docs/PRD.md`.  
@@ -837,10 +837,10 @@ Define users/outcomes, key journeys, functional requirements, measurable quality
 
 Incorporate confirmed answers into the relevant requirements. Retain only decision rationale needed to understand them; no separate discovery transcript. Validate scope/consistency before the gate.
 
-### `agx-feature <step>` — Feature Catalog
+### `feature <step>` — Feature Catalog
 
 > **Purpose:** Identify demonstrable features, coverage and dependencies.  
-> **Invocation:** `agx-feature define`.  
+> **Invocation:** `feature define`.\
 > **Inputs:** Approved PRD.  
 > **Prerequisites:** PRD merged; serialized ID allocation.  
 > **Outputs:** Feature catalog and feature JSON records.  
@@ -849,10 +849,10 @@ Incorporate confirmed answers into the relevant requirements. Retain only decisi
 
 Slice by coherent stakeholder outcome, not technical layers. Record feature priority/dependencies, requirement coverage and provisional NFR responsibilities. Shared quality requirements remain in PRD until architecture assigns checks. Validate the DAG and safe delivery boundaries; before approval, refine catalog boundaries as needed; after approval, use new feature definitions and human-approved cancellation/replacement if domain discovery invalidates an unfinished item.
 
-### `agx-architect <step>` — Scoped Blueprint
+### `architect <step>` — Scoped Blueprint
 
 > **Purpose:** Design only owned domain/client/system foundations and verification intent.  
-> **Invocation:** `agx-architect <step>`.  
+> **Invocation:** `architect <step>`.\
 > **Inputs:** PRD, catalog, scope/platforms and imposed constraints.  
 > **Prerequisites:** PRD/catalog merged; selected prerequisite outputs approved.  
 > **Outputs:** Applicable blueprint documents, prototype, conventions and decision records.  
@@ -875,10 +875,10 @@ Use unit/integration/e2e levels only where meaningful, with acceptance through t
 
 Store significant rationale under `docs/blueprint/decisions/`; architectural records retain ADR identity/lifecycle. Approve prerequisite decisions before dependent work. Changed domain/technical assumptions invalidate only affected downstream outputs.
 
-### `agx-scaffold <step>` — Verified Project Foundation
+### `scaffold <step>` — Verified Project Foundation
 
 > **Purpose:** Create the scoped runnable codebase and prove required harnesses.  
-> **Invocation:** `agx-scaffold <step>`.  
+> **Invocation:** `scaffold <step>`.\
 > **Inputs:** Applicable approved blueprint and project settings.  
 > **Prerequisites:** Architecture merged; required toolchain/test permissions available.  
 > **Outputs:** Codebase design, owned runtime/tooling/test skeleton, CI, README and scoped instructions.  
@@ -898,10 +898,10 @@ No deferred required harness, empty discovery or skipped placeholder suite count
 
 Use the root setup guardrails throughout scaffold. Document applicable environment settings without persisting real secrets, and add only the container or orchestration files required by the chosen stack. For the final gate, reuse evidence only where it remains valid for the complete candidate and rerun affected checks.
 
-### `agx-spec <feature-id> <step>` — Shared Feature Specification
+### `spec <feature-id> <step>` — Shared Feature Specification
 
 > **Purpose:** Define one behavior/contract baseline for the owned feature.  
-> **Invocation:** `agx-spec <feature-id> <step>`.  
+> **Invocation:** `spec <feature-id> <step>`.\
 > **Inputs:** PRD, feature record, applicable blueprint/contracts and scoped instructions.  
 > **Prerequisites:** Scaffold merged; feature dependencies/start eligibility verified.  
 > **Outputs:** `spec.md`, applicable shared API/data/UI contracts and affected foundation amendments.  
@@ -919,10 +919,10 @@ The `data` step records persistence intent and prerequisites as described in [Sc
 
 Amendments follow Section 3. After implementation starts, `review` coordinates ticket-local contract corrections before dependent fixes; broader design/plan changes return to their owning step. Earlier changes invalidate affected plans/mocks/checks and require their revision before build. Always preserve one authoritative contract set.
 
-### `agx-plan <feature-id> <step>` — Feature Delivery Plan
+### `plan <feature-id> <step>` — Feature Delivery Plan
 
 > **Purpose:** Choose delivery ownership and safely mergeable tickets.  
-> **Invocation:** `agx-plan <feature-id> <step>`.  
+> **Invocation:** `plan <feature-id> <step>`.\
 > **Inputs:** Approved feature contracts, codebase design and strategy.  
 > **Prerequisites:** Specs merged, feature delivery still open and dependencies satisfied. Use the current approved strategy for additions.  
 > **Outputs:** Delivery strategy, ticket DAG/mappings, acceptance coverage and real integration/acceptance coverage.  
@@ -940,10 +940,10 @@ Allocate verification of real requests, provider behavior and required journeys 
 
 For a ticket addition, including a post-merge repair, invoke `tickets` against the current approved strategy. Re-enter `strategy` only if the addition requires changing that strategy. Keep previously approved ticket definitions intact.
 
-### `agx-build <ticket-id> <step>` — Ticket Planning and Implementation
+### `build <ticket-id> <step>` — Ticket Planning and Implementation
 
 > **Purpose:** Prepare an approved task plan, then implement and verify it on the owned ticket branch.  
-> **Invocations:** `agx-build <ticket-id> plan` and `agx-build <ticket-id> run`.  
+> **Invocations:** `build <ticket-id> plan` and `build <ticket-id> run`.\
 > **Prerequisites:** Feature ticket plan merged, ticket dependencies satisfied and ownership verified.  
 > **Outputs:** Approved task plan, verified implementation batch and ticket checkpoints.
 
@@ -963,7 +963,7 @@ Re-enter `plan` for new obligations, including approved review findings requirin
 3. Verify the combined candidate with required local checks and affected regressions. Present the checked batch for approval, then commit and push it on the ticket branch. Record actual evidence and close only tasks whose completion requirements have been met.
 4. Report the committed revision, local evidence and pending checks. Stop affected work on material contract ambiguity. A partial handoff for contract review requires explicit approval and records its limits on the branch or tracker. Newly discovered obligations return to `plan`.
 
-### `agx-review <ticket-id> assess` — Ticket Review
+### `review <ticket-id> assess` — Ticket Review
 
 > **Purpose:** Assess the specification, implementation and evidence before ticket delivery.  
 > **Inputs:** Owned ticket branch and candidate diff, approved contracts and check evidence.  
@@ -975,10 +975,10 @@ Re-enter `plan` for new obligations, including approved review findings requirin
 3. Record the decision and evidence under [Ticket Checkpoints](#ticket-checkpoints). Commit and push approved ticket-local amendments or evidence changes. A substantive change requires review of the changed candidate.
 4. State the next eligible invocation. Fixes covered by an approved unfinished task return to `build run`. New obligations and fixes covered only by completed or cancelled tasks return to `build plan` for a new sibling task. An approved candidate can proceed to `ship run`. In each case the human ends review and invokes the next step.
 
-### `agx-ship <item-id> run` — Ticket Delivery and Feature Acceptance
+### `ship <item-id> run` — Ticket Delivery and Feature Acceptance
 
 > **Purpose:** Publish and verify delivery for one ticket or one feature.  
-> **Invocations:** `agx-ship <ticket-id> run` and `agx-ship <feature-id> run`.  
+> **Invocations:** `ship <ticket-id> run` and `ship <feature-id> run`.\
 > **Authority:** Approve PR publication first. Merge requires separate authority for the exact PR/head, and exposure follows its own authorization rule.
 
 #### Ticket Delivery
@@ -1013,9 +1013,9 @@ After an interruption, verify the existing PR, head, base, approvals, CI and mer
 
 Record the reviewed head and verified merge SHA in the PR checkpoint. Resolve historical squash merges against refreshed default-branch history even if the pre-squash commit is unavailable. Required post-merge failures block completion and exposure. Report acceptance, actual merge, verified completion and exposure outcomes separately.
 
-### `agx-guide` — Usage Guide
+### `guide` — Usage Guide
 
-Use `agx-guide` without a step to learn how to use Agenix. The human can invoke it directly, and the agent can select it for questions about Agenix usage. It works before project setup and during an open workflow step without changing that step.
+Use `guide` without a step to learn how to use Agenix. The human can invoke it directly, and the agent can select it for questions about Agenix usage. It works before project setup and during an open workflow step without changing that step.
 
 - Explain the workflow map, invocation syntax, applicable steps, human gates and where to find the owning rules. Load only the references needed to answer the question.
 - Report the relevant information in chat. A suggested invocation leaves workflow execution to the human. The guide performs no writes, changes no project state and creates no workflow checkpoint.
@@ -1085,15 +1085,15 @@ Shared contract definitions and wire schemas live under `docs/contracts/` with p
 
 ### Platform Contract
 
-| Platform    | Manifest                          | Explicit workflow invocation                                                                                    | Project instructions                                             |
-| ----------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Claude Code | `.claude-plugin/plugin.json`      | `/agenix:agx-build FEAT-003-T01 run`; `disable-model-invocation: true`                                          | Local `CLAUDE.md` importing `@AGENTS.md` at each generated scope |
-| Codex       | `.codex-plugin/plugin.json`       | `$agenix:agx-build FEAT-003-T01 run`; skill `agents/openai.yaml` sets `policy.allow_implicit_invocation: false` | `AGENTS.md`                                                      |
-| Antigravity | `.antigravity-plugin/plugin.json` | `/agenix:agx-build FEAT-003-T01 run`; `disable-model-invocation: true`                                          | `AGENTS.md`                                                      |
+| Platform    | Manifest                          | Explicit workflow invocation                                                                                | Project instructions                                             |
+| ----------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Claude Code | `.claude-plugin/plugin.json`      | `/agenix:build FEAT-003-T01 run`; `disable-model-invocation: true`                                          | Local `CLAUDE.md` importing `@AGENTS.md` at each generated scope |
+| Codex       | `.codex-plugin/plugin.json`       | `$agenix:build FEAT-003-T01 run`; skill `agents/openai.yaml` sets `policy.allow_implicit_invocation: false` | `AGENTS.md`                                                      |
+| Antigravity | `.antigravity-plugin/plugin.json` | `/agenix:build FEAT-003-T01 run`; `disable-model-invocation: true`                                          | `AGENTS.md`                                                      |
 
 Each host uses its own manifest. Keep plugin identity, version, and the [skill directories](#skill-contract) consistent across all three manifests. Declare each directory explicitly in `skills`. Codex reads `interface` directly from its dedicated manifest. Omit the portable root manifest so Codex honors the configured directories. Validate each manifest against its vendor schema.
 
-Apply explicit-only invocation to workflow steps. Verify that `agx-guide` is discoverable for both direct invocation and Agenix usage questions, including before project setup, while ordinary sessions can proceed without loading the guide.
+Apply explicit-only invocation to workflow steps. Verify that `guide` is discoverable for both direct invocation and Agenix usage questions, including before project setup, while ordinary sessions can proceed without loading the guide.
 
 Phase 2 may select hooks, subagents or custom-agent profiles when they improve enforcement, context isolation or independent checks. Verify the host, permissions and packaging before relying on them. Keep dependent work ordered and parallelize only when inputs and ownership are clear. The coordinating AI verifies delegated results against the actual candidate. Automation preserves explicit invocation, human-only `END`, gates and merge/exposure authority. Report unavailable required mechanisms as blockers.
 

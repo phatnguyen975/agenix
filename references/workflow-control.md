@@ -4,7 +4,7 @@ Use this guide to handle one human-selected workflow step, from invocation throu
 
 ## Select and Prepare a Step
 
-A workflow invocation has the form `agx-<phase> [<item-id>] <step>`. Treat it as skill input. Validate the phase, step and item type before acting. Spec and plan take a feature ID, build and review take a ticket ID, and ship accepts either. If input is invalid, give the accepted form and leave state untouched. The usage guide is read-only and leaves the active step unchanged.
+A workflow invocation has the form `<phase> [<item-id>] <step>`. Treat it as skill input. Validate the phase, step and item type before acting. Spec and plan take a feature ID, build and review take a ticket ID, and ship accepts either. If input is invalid, give the accepted form and leave state untouched. The usage guide is read-only and leaves the active step unchanged.
 
 1. Confirm the project, worktree, approved scope and ownership. Use one coordinating session per worktree. Delegates stay within its step and permissions. Separate concurrent ticket worktrees and agree ownership before parallel writes.
 2. Determine which steps and outputs apply to the approved scope. Check the selected step's prerequisites and existing approvals, artifacts, PRs and tracker mappings. Resume matching work and reconcile partial writes. Pause only the action that depends on a missing prerequisite or ambiguous state.
@@ -23,11 +23,13 @@ When later work relies on an unapproved decision or artifact, present the prereq
 
 ## Session Markers and Handoff
 
-| Marker                               | Author | When to Use It                                                                                           |
-| ------------------------------------ | ------ | -------------------------------------------------------------------------------------------------------- |
-| `BEGIN AGX-<NAME> [item-id] <step>`  | AI     | First line of the first response to a valid new step.                                                    |
-| `DURING AGX-<NAME> [item-id] <step>` | AI     | First line of subsequent work or feedback in an open step, including an open step restored from handoff. |
-| `END AGX-<NAME> [item-id] <step>`    | Human  | Closes the matching step after actions already authorized or explicitly authorized in the same message.  |
+Use the uppercase phase name in each marker. Keep the item ID, when present, and step from the invocation. For example, close `build FEAT-003-T01 run` with `END BUILD FEAT-003-T01 run`.
+
+| Marker                            | Author | When to Use It                                                                                           |
+| --------------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
+| `BEGIN <PHASE> [item-id] <step>`  | AI     | First line of the first response to a valid new step.                                                    |
+| `DURING <PHASE> [item-id] <step>` | AI     | First line of subsequent work or feedback in an open step, including an open step restored from handoff. |
+| `END <PHASE> [item-id] <step>`    | Human  | Closes the matching step after actions already authorized or explicitly authorized in the same message.  |
 
 ### Close the Current Step
 
