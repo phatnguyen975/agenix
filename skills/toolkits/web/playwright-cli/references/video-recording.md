@@ -1,6 +1,6 @@
 # Video Recording
 
-Capture browser automation sessions as video for debugging, documentation, or verification. Produces WebM (VP8/VP9 codec).
+Capture browser automation sessions as video for debugging, documentation, or verification. The file extension selects the format: `.webm` records VP9 video in all browsers, `.mp4` records AV1 video in Chromium only. Without a file name, the video is `.mp4` in Chromium, and `.webm` in other browsers and in the extension mode.
 
 ## Basic Recording
 
@@ -49,7 +49,7 @@ playwright-cli video-show-actions --duration=800 --position=top-right \
 playwright-cli video-hide-actions
 ```
 
-The same options are available programmatically, which is the better choice for hero scripts:
+The same options are available programmatically, which is the better choice for scripted walkthroughs:
 
 ```js
 await page.screencast.showActions({
@@ -90,16 +90,11 @@ playwright-cli video-start recordings/login-flow-2024-01-15.webm
 playwright-cli video-start recordings/checkout-test-run-42.webm
 ```
 
-### 2. Record entire hero scripts.
+### 2. Record a Scripted Walkthrough
 
-When recording a video for the user or as a proof of work, it is best to create a code snippet and execute it with run-code.
-It allows inserting appropriate pauses between the actions and annotating the video. There are new Playwright APIs for that.
+Use a single `run-code` function for a narrated sequence of actions. Confirm the installed version supports the screencast methods. Rehearse the flow, check locators, and save the function in a local script for `playwright-cli run-code --filename=your-script.js`.
 
-1. Perform scenario using CLI and take note of all locators and actions. You'll need those locators to request their bounding boxes for highlight.
-2. Create a file with the intended script for video (below). Use pressSequentially w/ delay for nice typing, make reasonable pauses.
-3. Use playwright-cli run-code --filename your-script.js
-
-**Important**: Overlays are `pointer-events: none` — they do not interfere with page interactions. You can safely keep sticky overlays visible while clicking, filling, or performing any actions on the page.
+Use delays only for presentation pacing. Verify each result before displaying a success annotation. Overlays can obscure content even when clicks pass through.
 
 ```js
 async (page) => {
@@ -135,6 +130,7 @@ async (page) => {
   await page
     .getByRole("textbox", { name: "What needs to be done?" })
     .press("Enter");
+  await page.getByText("Walk the dog", { exact: true }).waitFor();
   await page.waitForTimeout(1000);
 
   // Show next chapter
@@ -160,6 +156,7 @@ async (page) => {
   await page
     .getByRole("textbox", { name: "What needs to be done?" })
     .press("Enter");
+  await page.getByText("Buy groceries", { exact: true }).waitFor();
   await page.waitForTimeout(1500);
 
   // Remove the annotation when done
@@ -167,6 +164,7 @@ async (page) => {
 
   // You can also highlight relevant locators and provide contextual annotations.
   const bounds = await page.getByText("Walk the dog").boundingBox();
+  if (!bounds) throw new Error("Todo item is not visible");
   await page.screencast.showOverlay(
     `
     <div style="position: absolute;
@@ -194,7 +192,7 @@ async (page) => {
 };
 ```
 
-Embrace creativity, overlays are powerful.
+If the sequence fails, stop the recording before closing the session. Verify the saved file and inspect its contents before sharing.
 
 ### Overlay API Summary
 
@@ -207,26 +205,17 @@ Embrace creativity, overlays are powerful.
 | `page.screencast.showActions({ cursor, duration, position, style })`           | Cursor, click point, target highlight and action title                         |
 | `page.screencast.hideActions()`                                                | Stop annotating actions and hide the cursor                                    |
 
-### 3. Attach the recording to the pull request
+### 3. Share a Recording
 
-A hero script recording is the best proof of work for a user-facing change. GitHub accepts WebM as is, so once the recording looks right, attach it with `gh` 2.99+ instead of describing the flow in words:
-
-```bash
-gh pr create --title "feat(todo): add items inline" --body-file body.md --attach ./demo.webm
-gh pr comment 123 --body "Walkthrough of the new flow." --attach ./demo.webm
-gh issue comment 456 --body "Recording of the repro steps." --attach ./repro.webm
-```
-
-`gh` appends unreferenced attachments to the end of the body, which is the right place for a walkthrough. Videos are limited to 10 MB on free plans and 100 MB on paid plans, so keep the script focused, record at a modest size such as 1280x800 and drop chapters that do not add to the story. See [pr-attachments.md](pr-attachments.md) for the full set of commands, including attaching test artifacts from CI.
+Keep recordings local unless publication is authorized. See [pull request attachments](pr-attachments.md) for review and upload steps.
 
 ## Tracing vs Video
 
 | Feature  | Video                | Tracing                                  |
 | -------- | -------------------- | ---------------------------------------- |
-| Output   | WebM file            | Trace file (viewable in Trace Viewer)    |
+| Output   | WebM or MP4          | Trace file (viewable in Trace Viewer)    |
 | Shows    | Visual recording     | DOM snapshots, network, console, actions |
 | Use case | Demos, documentation | Debugging, analysis                      |
-| Size     | Larger               | Smaller                                  |
 
 ## Limitations
 

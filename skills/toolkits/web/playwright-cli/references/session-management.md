@@ -1,6 +1,6 @@
 # Browser Session Management
 
-Run multiple isolated browser sessions concurrently with state persistence.
+Use separate named sessions for independent workflows. Persist a profile only when the task requires it.
 
 ## Named Browser Sessions
 
@@ -20,10 +20,10 @@ playwright-cli -s=public snapshot
 
 ## Browser Session Isolation Properties
 
-Each browser session has independent:
+Separate fresh browsers launched with `open` isolate the following state. Sessions attached to the same existing profile can share storage.
 
 - Cookies
-- LocalStorage / SessionStorage
+- localStorage and sessionStorage
 - IndexedDB
 - Cache
 - Browsing history
@@ -39,13 +39,13 @@ playwright-cli list
 playwright-cli close                # stop the default browser
 playwright-cli -s=mysession close   # stop a named browser
 
-# Stop all browser sessions
+# Only if authorized to stop every affected session
 playwright-cli close-all
 
-# Forcefully kill all daemon processes (for stale/zombie processes)
+# Last resort for stuck daemons. This can interrupt other workflows.
 playwright-cli kill-all
 
-# Delete browser session user data (profile directory)
+# Destructive. Confirm the profile and authorization before deleting data.
 playwright-cli delete-data                # delete default browser data
 playwright-cli -s=mysession delete-data   # delete named browser data
 ```
@@ -80,8 +80,10 @@ playwright-cli -s=site1 snapshot
 playwright-cli -s=site2 snapshot
 playwright-cli -s=site3 snapshot
 
-# Cleanup
-playwright-cli close-all
+# Close just these sessions
+playwright-cli -s=site1 close
+playwright-cli -s=site2 close
+playwright-cli -s=site3 close
 ```
 
 ### A/B Testing Sessions
@@ -110,29 +112,40 @@ playwright-cli open https://example.com --profile=/path/to/profile
 
 ## Attaching to a Running Browser
 
-Use `attach` to connect to a browser that is already running, instead of launching a new one.
+Attach only to an authorized browser and profile. Discovery can expose account names and email addresses. Keep the output private and restrict interaction to the tabs in scope.
 
-### Attach by channel name
+To connect to the default browser profile of the user, attach with `--extension=<channel>`. See [Attach via browser extension](#attach-via-browser-extension).
 
-Connect to a running Chrome or Edge instance by its channel name. The browser must have remote debugging enabled — navigate to `chrome://inspect/#remote-debugging` in the target browser and check "Allow remote debugging for this browser instance".
+To connect to a different profile, or to connect with remote debugging, run `list --all` first to know what you attach to:
 
 ```bash
-# Attach to Chrome
-playwright-cli attach --cdp=chrome
-
-# Attach to Chrome Canary
-playwright-cli attach --cdp=chrome-canary
-
-# Attach to Microsoft Edge
-playwright-cli attach --cdp=msedge
-
-# Attach to Edge Dev
-playwright-cli attach --cdp=msedge-dev
+playwright-cli list --all
 ```
+
+The section "Browsers available to attach" shows each Chrome and Edge that is installed, and if its remote debugging is on. The section "Browser profiles available to attach" shows each profile with the name that the browser shows for it (for a signed-in profile, the account name and the email), and if the Playwright Extension is installed in it. Each entry gives the command to attach to it, with a URL that tells what you attach to:
+
+- `remote-debugging://<channel>` - the whole browser, with remote debugging.
+- `extension://<channel>/<profile directory>` - one browser profile, with the Playwright Extension.
+
+When `attach` to one of these URLs fails, the error shows the same two sections.
 
 Supported channels: `chrome`, `chrome-beta`, `chrome-dev`, `chrome-canary`, `msedge`, `msedge-beta`, `msedge-dev`, `msedge-canary`.
 
-When `--session` is not provided, the session is named after the channel (e.g. `--cdp=msedge` creates a session called `msedge`), so parallel attaches to Chrome and Edge don't collide on `default`. Pass `--session=<name>` to override.
+When `--session` is not provided, the session is named after the channel (e.g. `--cdp=remote-debugging://msedge` creates a session called `msedge`), so parallel attaches to Chrome and Edge don't collide on `default`. Pass `--session=<name>` to override.
+
+### Attach with remote debugging
+
+Connect to all tabs of a running Chrome or Edge. The browser must have remote debugging enabled — navigate to `chrome://inspect/#remote-debugging` in the target browser and check "Allow remote debugging for this browser instance".
+
+```bash
+# Attach to Chrome
+playwright-cli attach --cdp=remote-debugging://chrome
+
+# Attach to Microsoft Edge
+playwright-cli attach --cdp=remote-debugging://msedge
+```
+
+`--cdp=chrome` is a short form of `--cdp=remote-debugging://chrome`.
 
 ### Attach via CDP endpoint
 
@@ -144,14 +157,26 @@ playwright-cli attach --cdp=http://localhost:9222
 
 ### Attach via browser extension
 
-Connect to the everyday browser profile of the user: their tabs, logins and cookies. The browser must have the Playwright Extension installed. Name the browser, because the extension can be in Edge and not in Chrome:
+Connect to the everyday browser profile of the user: their tabs, logins and cookies. Use `--extension=<channel>` to connect to the default profile of the browser:
 
 ```bash
+# The default profile of Chrome
 playwright-cli attach --extension=chrome
+
+# The default profile of Microsoft Edge
 playwright-cli attach --extension=msedge
 ```
 
-When the extension is not installed in that browser, `attach` fails with `Playwright Extension not found in "<profile path>"`. Try the other browser, or ask the user to install the extension.
+A browser can have several profiles, and the Playwright Extension is installed separately in each profile. To connect to a different profile, run `list --all` and use the command that it gives for that profile. The command has the URL of the profile, `extension://<channel>/<profile directory>`. When you do not know which profile to use, ask the user:
+
+```bash
+playwright-cli list --all
+playwright-cli attach --cdp="extension://msedge/Profile 1"
+```
+
+`--extension=chrome` is a short form of `--cdp="extension://chrome/Default"`.
+
+When the extension is not installed in that profile, `attach` fails with `Playwright Extension not found in "<profile path>"`. Confirm the intended profile and available connection method before proceeding.
 
 The session controls only its own tabs: the tabs that the user picked on the connect page, and the tabs that the session opened. The extension puts them into a tab group. Give the session a name for the task, and optionally a color:
 
@@ -191,11 +216,11 @@ playwright-cli detach
 playwright-cli -s=msedge detach
 ```
 
-`detach` only works on sessions created via `attach`. For sessions created via `open`, use `close`. `detach --close-tabs` only works on sessions created via `attach --extension`.
+`detach` only works on sessions created via `attach`. For sessions created via `open`, use `close`. `detach --close-tabs` only works on sessions attached with the extension.
 
 ## Default Browser Session
 
-When `-s` is omitted, commands use the default browser session:
+Without `-s` or `PLAYWRIGHT_CLI_SESSION`, commands target the default session. For an attachment, use the session name printed by `attach`:
 
 ```bash
 # These use the same default browser session
@@ -235,23 +260,17 @@ playwright-cli -s=docs-scrape open https://docs.example.com
 playwright-cli -s=s1 open https://github.com
 ```
 
-### 2. Always Clean Up
+### 2. Close Owned Sessions
 
 ```bash
 # Stop browsers when done
 playwright-cli -s=auth close
 playwright-cli -s=scrape close
-
-# Or stop all at once
-playwright-cli close-all
-
-# If browsers become unresponsive or zombie processes remain
-playwright-cli kill-all
 ```
 
 ### 3. Delete Stale Browser Data
 
 ```bash
-# Remove old browser data to free disk space
+# Remove only an authorized, disposable profile after closing it
 playwright-cli -s=oldsession delete-data
 ```

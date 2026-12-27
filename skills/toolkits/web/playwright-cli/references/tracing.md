@@ -22,48 +22,11 @@ playwright-cli tracing-stop
 
 ## Trace Output Files
 
-When you start tracing, Playwright creates a `.playwright-cli/traces/` directory with several files:
+Follow the paths printed by the CLI. A typical recording under `.playwright-cli/traces/` includes an action log (`.trace`), a network log (`.network`), and captured resources. Keep related files together. Capture details vary by version and settings.
 
-### `trace-{timestamp}.trace`
+Inspect the actions, snapshots, and timing around the failure. Use the network log to identify requests worth investigating. Trace overhead can affect timings. Use a performance profiler for performance claims.
 
-**Action log** - The main trace file containing:
-
-- Every action performed (clicks, fills, navigations)
-- DOM snapshots before and after each action
-- Screenshots at each step
-- Timing information
-- Console messages
-- Source locations
-
-### `trace-{timestamp}.network`
-
-**Network log** - Complete network activity:
-
-- All HTTP requests and responses
-- Request headers and bodies
-- Response headers and bodies
-- Timing (DNS, connect, TLS, TTFB, download)
-- Resource sizes
-- Failed requests and errors
-
-### `resources/`
-
-**Resources directory** - Cached resources:
-
-- Images, fonts, stylesheets, scripts
-- Response bodies for replay
-- Assets needed to reconstruct page state
-
-## What Traces Capture
-
-| Category        | Details                                            |
-| --------------- | -------------------------------------------------- |
-| **Actions**     | Clicks, fills, hovers, keyboard input, navigations |
-| **DOM**         | Full DOM snapshot before/after each action         |
-| **Screenshots** | Visual state at each step                          |
-| **Network**     | All requests, responses, headers, bodies, timing   |
-| **Console**     | All console.log, warn, error messages              |
-| **Timing**      | Precise timing for each operation                  |
+Trace data can include page content, request bodies, headers, and screenshots. Use synthetic data and review artifacts before sharing.
 
 ## Use Cases
 
@@ -95,30 +58,28 @@ playwright-cli tracing-stop
 ### Capturing Evidence
 
 ```bash
-# Record a complete user flow for documentation
+# Capture a search with synthetic data
 playwright-cli open
 playwright-cli tracing-start
-
-playwright-cli goto https://app.example.com/checkout
-playwright-cli fill e1 "4111111111111111"
-playwright-cli fill e2 "12/25"
-playwright-cli fill e3 "123"
-playwright-cli click e4
-
+playwright-cli goto https://app.example.com/search
+playwright-cli snapshot
+playwright-cli fill e1 "Example item" --submit
+playwright-cli snapshot
 playwright-cli tracing-stop
-# Trace shows exact sequence of events
+
+playwright-cli close
 ```
 
 ## Trace vs Video vs Screenshot
 
-| Feature                 | Trace       | Video       | Screenshot       |
-| ----------------------- | ----------- | ----------- | ---------------- |
-| **Format**              | .trace file | .webm video | .png/.jpeg image |
-| **DOM inspection**      | Yes         | No          | No               |
-| **Network details**     | Yes         | No          | No               |
-| **Step-by-step replay** | Yes         | Continuous  | Single frame     |
-| **File size**           | Medium      | Large       | Small            |
-| **Best for**            | Debugging   | Demos       | Quick capture    |
+| Feature                 | Trace       | Video       | Screenshot     |
+| ----------------------- | ----------- | ----------- | -------------- |
+| **Format**              | Trace files | WebM or MP4 | PNG or JPEG    |
+| **DOM inspection**      | Yes         | No          | No             |
+| **Network details**     | Yes         | No          | No             |
+| **Step-by-step replay** | Yes         | Continuous  | Single frame   |
+| **Timing**              | Actions     | Playback    | Single instant |
+| **Best for**            | Debugging   | Demos       | Quick capture  |
 
 ## Best Practices
 
@@ -133,14 +94,9 @@ playwright-cli goto https://example.com
 playwright-cli tracing-stop
 ```
 
-### 2. Clean Up Old Traces
+### 2. Retain Relevant Evidence
 
-Traces can consume significant disk space:
-
-```bash
-# Remove traces older than 7 days
-find .playwright-cli/traces -mtime +7 -delete
-```
+Stop tracing even if a step fails. Preserve required evidence and remove only disposable artifacts created for this run.
 
 ## Limitations
 

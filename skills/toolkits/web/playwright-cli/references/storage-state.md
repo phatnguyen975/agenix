@@ -4,12 +4,12 @@ Manage cookies, localStorage, sessionStorage, and browser storage state.
 
 ## Storage State
 
-Save and restore complete browser state including cookies and storage.
+Storage state includes cookies and localStorage for saved origins. It does not restore tabs or sessionStorage. For IndexedDB-based sign-in, check whether your version exports the required database. Verify the signed-in state after loading. Follow [Playwright authentication guidance](https://playwright.dev/docs/auth) for sensitive files.
 
 ### Save Storage State
 
 ```bash
-# Save to auto-generated filename (storage-state-{timestamp}.json)
+# Use the generated path reported by the CLI
 playwright-cli state-save
 
 # Save to specific filename
@@ -18,17 +18,17 @@ playwright-cli state-save my-auth-state.json
 
 ### Restore Storage State
 
-```bash
-# Load storage state from file
-playwright-cli state-load my-auth-state.json
+Load the file into an open, isolated session before navigating to the intended origin. Use the same session for subsequent commands.
 
-# Reload page to apply cookies
-playwright-cli open https://example.com
+```bash
+playwright-cli open
+playwright-cli state-load my-auth-state.json
+playwright-cli goto https://example.com
 ```
 
 ### Storage State File Format
 
-The saved file contains:
+Example with synthetic values:
 
 ```json
 {
@@ -57,6 +57,8 @@ The saved file contains:
 ```
 
 ## Cookies
+
+Use these examples only with test accounts. Inspect or clear state only within the selected test scope.
 
 ### List All Cookies
 
@@ -134,7 +136,7 @@ playwright-cli localstorage-list
 ### Get Single Value
 
 ```bash
-playwright-cli localstorage-get token
+playwright-cli localstorage-get theme
 ```
 
 ### Set Value
@@ -152,7 +154,7 @@ playwright-cli localstorage-set user_settings '{"theme":"dark","language":"en"}'
 ### Delete Single Item
 
 ```bash
-playwright-cli localstorage-delete token
+playwright-cli localstorage-delete theme
 ```
 
 ### Clear All localStorage
@@ -220,12 +222,17 @@ playwright-cli run-code "async page => {
 }"
 ```
 
-### Delete Database
+### Delete a Disposable Test Database
 
 ```bash
 playwright-cli run-code "async page => {
   await page.evaluate(() => {
-    indexedDB.deleteDatabase('myDatabase');
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase('myDatabase');
+      request.onsuccess = () => resolve(true);
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error('Close other database connections'));
+    });
   });
 }"
 ```
@@ -235,20 +242,23 @@ playwright-cli run-code "async page => {
 ### Authentication State Reuse
 
 ```bash
-# Step 1: Login and save state
+# Sign in with a disposable fixture account
 playwright-cli open https://app.example.com/login
 playwright-cli snapshot
 playwright-cli fill e1 "user@example.com"
 playwright-cli fill e2 "password123"
 playwright-cli click e3
 
-# Save the authenticated state
-playwright-cli state-save auth.json
+# Verify the expected signed-in view before saving
+playwright-cli snapshot
+playwright-cli state-save demo.auth-state.json
+playwright-cli close
 
-# Step 2: Later, restore state and skip login
-playwright-cli state-load auth.json
-playwright-cli open https://app.example.com/dashboard
-# Already logged in!
+# Restore in a fresh session and verify access
+playwright-cli open
+playwright-cli state-load demo.auth-state.json
+playwright-cli goto https://app.example.com/dashboard
+playwright-cli snapshot
 ```
 
 ### Save and Restore Roundtrip
@@ -260,19 +270,17 @@ playwright-cli eval "() => { document.cookie = 'session=abc123'; localStorage.se
 
 # Save state to file
 playwright-cli state-save my-session.json
+playwright-cli close
 
-# ... later, in a new session ...
-
-# Restore state
+# Restore in a new session
+playwright-cli open
 playwright-cli state-load my-session.json
-playwright-cli open https://example.com
-# Cookies and localStorage are restored!
+playwright-cli goto https://example.com
+playwright-cli localstorage-get user
 ```
 
 ## Security Notes
 
-- Never commit storage state files containing auth tokens
-- Add `*.auth-state.json` to `.gitignore`
-- Delete state files after automation completes
-- Use environment variables for sensitive data
-- By default, sessions run in-memory mode which is safer for sensitive operations
+- Store state in a private, ignored location. The example filenames are placeholders. Never commit or attach state files.
+- Use synthetic values in examples. Keep credentials out of shell history, traces, and logs.
+- Remove only your own temporary files once the task and any required evidence retention are complete.
