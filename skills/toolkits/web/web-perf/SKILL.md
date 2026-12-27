@@ -8,206 +8,93 @@ metadata:
 
 # Web Performance Audit
 
-Your knowledge of web performance metrics, thresholds, and tooling APIs may be outdated. **Prefer retrieval over pre-training** when citing specific numbers or recommendations.
+Identify what delays a page load or interaction, what makes the layout unstable, and which changes measurably improve the affected task. Keep an audit read-only unless implementation is requested.
 
-## Retrieval Sources
+## Verify available tools
 
-| Source               | How to retrieve                                                                | Use for                                 |
-| -------------------- | ------------------------------------------------------------------------------ | --------------------------------------- |
-| web.dev              | `https://web.dev/articles/vitals`                                              | Core Web Vitals thresholds, definitions |
-| Chrome DevTools docs | `https://developer.chrome.com/docs/devtools/performance`                       | Tooling APIs, trace analysis            |
-| Lighthouse scoring   | `https://developer.chrome.com/docs/lighthouse/performance/performance-scoring` | Score weights, metric thresholds        |
+Discover available browser and performance tools before starting. If trace tools are unavailable, continue any useful source or network analysis and state which measurements could not be collected. Treat source-only findings as hypotheses about runtime impact.
 
-## Verify Available Tools
+Use the [Chrome DevTools Performance panel](https://developer.chrome.com/docs/devtools/performance/reference), an equivalent profiler, or an existing automation setup. Check the installed [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) tool schemas before using the examples below. Only change tool configuration when setup is within the authorized scope.
 
-Discover available browser and performance tools before starting. Use the capabilities available for the requested audit. If trace tools are unavailable, continue any useful source or network analysis and state which measurements could not be collected.
+## Key guidelines
 
-If the user wants Chrome DevTools MCP setup, consult its [installation guide](https://github.com/ChromeDevTools/chrome-devtools-mcp#quick-start) and use the latest package version. Only change MCP configuration when setup is within the user's authorized scope; otherwise ask first. For clients using `command` and `args`, an example server entry is:
+- **Verify before recommending.** Connect a symptom to a request, task, or rendering event. Separate observed effects from suspected causes.
+- **Quantify impact.** Label estimated savings and avoid adding overlapping estimates. When estimated savings are zero, look for evidence of another cost before recommending a change.
+- **Be specific.** Identify the affected element, resource, or handler and explain how to test the proposed change.
+- **Prioritize by user impact.** Address budget violations and reproducible delays first. Report when the evidence supports no change.
+- **Protect sensitive data.** Redact private URLs, headers, and user data before sharing evidence. Traces may include screenshots.
 
-```json
-"chrome-devtools": {
-  "command": "npx",
-  "args": ["-y", "chrome-devtools-mcp@latest"]
-}
-```
+## Quick reference
 
-## Key Guidelines
-
-- **Be assertive**: Verify claims by checking network requests, DOM, or codebase—then state findings definitively.
-- **Verify before recommending**: Confirm something is unused before suggesting removal.
-- **Quantify impact**: Use estimated savings from insights. Don't prioritize changes with 0ms impact.
-- **Skip non-issues**: If render-blocking resources have 0ms estimated impact, note but don't recommend action.
-- **Be specific**: Say "compress hero.png (450KB) to WebP" not "optimize images".
-- **Prioritize ruthlessly**: A site with 200ms LCP and 0 CLS is already excellent—say so.
-
-## Quick Reference
-
-| Task            | Tool Call                                                              |
-| --------------- | ---------------------------------------------------------------------- |
-| Load page       | `navigate_page(url: "...")`                                            |
-| Start trace     | `performance_start_trace(autoStop: true, reload: true)`                |
-| Analyze insight | `performance_analyze_insight(insightSetId: "...", insightName: "...")` |
-| List requests   | `list_network_requests(resourceTypes: ["Script", "Stylesheet", ...])`  |
-| Request details | `get_network_request(reqid: <id>)`                                     |
-| A11y snapshot   | `take_snapshot(verbose: true)`                                         |
+| Task                         | Chrome DevTools MCP example                                                                                    |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Load the target              | `navigate_page(url: "<target-url>")`                                                                           |
+| Record a reload              | `performance_start_trace(autoStop: true, reload: true)`                                                        |
+| Record an interaction        | `performance_start_trace(autoStop: false, reload: false)`, perform the action, then `performance_stop_trace()` |
+| Analyze an available insight | `performance_analyze_insight(insightSetId: "<id>", insightName: "LCPBreakdown")`                               |
+| List requests                | `list_network_requests()`                                                                                      |
+| Inspect a request            | `get_network_request(reqid: <id>)`                                                                             |
 
 ## Workflow
 
-Copy this checklist to track progress:
+### Phase 1. Record a performance trace
 
-```
-Audit Progress:
-- [ ] Phase 1: Performance trace (navigate + record)
-- [ ] Phase 2: Core Web Vitals analysis (includes CLS culprits)
-- [ ] Phase 3: Network analysis
-- [ ] Phase 4: Accessibility snapshot
-- [ ] Phase 5: Codebase analysis (skip if third-party site)
-```
+1. **Define the scenario.** Record the target URL or route, build or revision, user steps, expected result, and any performance budget. Identify a comparable baseline before claiming a regression.
+2. **Control the conditions.** Prefer a production build. Record browser and tool versions, viewport, device, CPU and network settings, and cache state.
+3. **Verify cache behavior.** For a first visit, use a fresh browser profile. To isolate HTTP cache effects, [disable the browser cache](https://developer.chrome.com/docs/devtools/network/reference) or use `ignoreCache: true` on reload when supported. For a repeat visit, enable caching and prime it consistently. Verify actual transfers, cache hits, and service worker responses in the network log.
+4. **Capture the relevant interval.** For loading, start recording before navigation or reload. For a slow interaction, reproduce the initial state, start recording, then click, tap, or type. Continue through the next paint and the expected result. Include late content and scrolling when investigating layout shifts.
+5. **Check the recording.** Confirm the intended page, action, and end state. If an automatic recording ends early, repeat with manual stop. If the trace is empty, check navigation and tool attachment before retrying.
 
-### Phase 1: Performance Trace
+### Phase 2. Analyze Core Web Vitals
 
-1. Navigate to the target URL:
+Separate real-user field data from controlled lab runs. For field data, record the source, time window, page or origin, and device group. Assess [Core Web Vitals](https://web.dev/articles/vitals) at the 75th percentile (p75) separately for mobile and desktop. Use lab results to reproduce and diagnose problems.
 
-   ```
-   navigate_page(url: "<target-url>")
-   ```
+| Metric                          | Good     | Needs improvement  | Poor     |
+| ------------------------------- | -------- | ------------------ | -------- |
+| Largest Contentful Paint (LCP)  | ≤ 2.5 s  | > 2.5 s to 4 s     | > 4 s    |
+| Interaction to Next Paint (INP) | ≤ 200 ms | > 200 ms to 500 ms | > 500 ms |
+| Cumulative Layout Shift (CLS)   | ≤ 0.10   | > 0.10 to 0.25     | > 0.25   |
 
-2. Start a performance trace with reload to capture cold-load metrics:
+Check the [current thresholds](https://web.dev/articles/defining-core-web-vitals-thresholds) when citing ratings. The middle range includes its upper bound. With complete field data, all three metrics must be good to pass. Apply project budgets separately.
 
-   ```
-   performance_start_trace(autoStop: true, reload: true)
-   ```
+Mark missing metrics as unavailable. [PageSpeed Insights](https://developers.google.com/speed/docs/insights/v5/about) can fall back to origin data or report a pass with good LCP and CLS when INP data is insufficient. Without enough LCP or CLS data, the assessment is unavailable. State which data the verdict covers.
 
-3. Wait for trace completion, then retrieve results.
+For trace analysis, use the timeline or the insights available for the affected navigation. With MCP, pass the returned `insightSetId` and insight name to `performance_analyze_insight`.
 
-**Troubleshooting:**
+- **[LCP](https://web.dev/articles/optimize-lcp).** Identify the final LCP element in the recording. Separate time to first byte (TTFB), resource load delay, resource load duration, and element render delay. For text without a separate LCP resource, inspect font loading, blocking styles, and main-thread work.
+- **[INP](https://web.dev/articles/optimize-inp).** Inspect input delay, event processing, and presentation delay. Look for competing long tasks, expensive handlers, and rendering work. Report a single action's latency as a sample. Measure any remaining wait for asynchronous results separately. A load-only trace cannot establish INP.
+- **[CLS](https://web.dev/articles/cls).** Exclude shifts with `hadRecentInput` set to `true`. Group shifts less than 1 second apart into windows of up to 5 seconds. Sum the scores in each window and use the largest sum. Trace moved elements back to the trigger, such as an image without reserved space, injected content, or a font swap.
 
-- If trace returns empty or fails, verify the page loaded correctly with `navigate_page` first
-- If insight names don't match, inspect the trace response to list available insights
+Use First Contentful Paint (FCP) and TTFB to locate early delays. Total Blocking Time (TBT) measures main-thread blocking in the lab and cannot substitute for INP. For [Lighthouse](https://developer.chrome.com/docs/lighthouse/performance/performance-scoring), record the version, mode, and preset. Compare individual metrics such as TBT and Speed Index alongside the score under matching conditions.
 
-### Phase 2: Core Web Vitals Analysis
+### Phase 3. Analyze network requests
 
-Use `performance_analyze_insight` to extract key metrics.
+Follow the request chain for the affected paint or action. Include document, API, and third-party requests. Inspect initiators, timing, priority, transfer size, and cache source.
 
-**Note:** Insight names may vary across Chrome DevTools versions. If an insight name doesn't work, check the `insightSetId` from the trace response to discover available insights.
+1. **Document latency.** Separate redirects, connection setup, and response wait. Use server timings when available before attributing a delay to backend work.
+2. **Render blocking.** Verify which scripts or styles actually delay rendering and what depends on their execution order.
+3. **Late discovery.** Trace CSS imports, script-inserted images, and fonts. Make critical resources discoverable early. Avoid lazy-loading the LCP image. Test preload or preconnect only when the waterfall shows a delay, then check for duplicate transfers and contention.
+4. **Caching.** Compare first and repeat visits. Check `Cache-Control`, validators such as `ETag`, and service worker behavior against the resource's update and privacy requirements.
+5. **Large payloads.** Compare transferred and decoded sizes. Check compression for text assets and match image dimensions to the rendered size and device pixel ratio.
 
-Common insight names:
+### Phase 4. Analyze the codebase
 
-| Metric               | Insight Name              | What to Look For                                                                         |
-| -------------------- | ------------------------- | ---------------------------------------------------------------------------------------- |
-| LCP                  | `LCPBreakdown`            | Time to largest contentful paint; breakdown of TTFB, resource load, render delay         |
-| CLS                  | `CLSCulprits`             | Elements causing layout shifts (images without dimensions, injected content, font swaps) |
-| Render Blocking      | `RenderBlocking`          | CSS/JS blocking first paint                                                              |
-| Document Latency     | `DocumentLatency`         | Server response time issues                                                              |
-| Network Dependencies | `NetworkRequestsDepGraph` | Request chains delaying critical resources                                               |
+Skip this phase without source access. Trace costly requests and main-thread work to the matching build. Check the framework, bundler, and production settings before suggesting changes.
 
-Example:
+- **Tree shaking and unused code.** Inspect bundle contents, side effects, and coverage across relevant routes and states. A single recording cannot prove that code or a resource is unused.
+- **JavaScript and CSS.** Compare eager and dynamic imports, critical styles, and runtime styling costs. Check whether deferring work creates a request chain or delays the next interaction.
+- **Polyfills.** Compare shipped polyfills with supported browsers and build targets before removing them.
+- **Compression and minification.** Verify minification in the production output and compression on the actual response.
 
-```
-performance_analyze_insight(insightSetId: "<id-from-trace>", insightName: "LCPBreakdown")
-```
+### Phase 5. Verify the result
 
-**Key thresholds (good/needs-improvement/poor):**
+Repeat the scenario under the same conditions for each build. Follow the project's sampling rule or run several lab trials per build and report the median and range. If several changes ship together, isolate them before attributing a gain to one fix.
 
-- TTFB: < 800ms / < 1.8s / > 1.8s
-- FCP: < 1.8s / < 3s / > 3s
-- LCP: < 2.5s / < 4s / > 4s
-- INP: < 200ms / < 500ms / > 500ms
-- TBT: < 200ms / < 600ms / > 600ms
-- CLS: < 0.1 / < 0.25 / > 0.25
-- Speed Index: < 3.4s / < 5.8s / > 5.8s
+Confirm the task still works and check other affected metrics for regressions. If variation obscures the difference, report the comparison as inconclusive. Without a baseline, report absolute results against any applicable budget and leave the change unquantified.
 
-### Phase 3: Network Analysis
+## Output format
 
-List all network requests to identify optimization opportunities:
-
-```
-list_network_requests(resourceTypes: ["Script", "Stylesheet", "Document", "Font", "Image"])
-```
-
-**Look for:**
-
-1. **Render-blocking resources**: JS/CSS in `<head>` without `async`/`defer`/`media` attributes
-2. **Network chains**: Resources discovered late because they depend on other resources loading first (e.g., CSS imports, JS-loaded fonts)
-3. **Missing preloads**: Critical resources (fonts, hero images, key scripts) not preloaded
-4. **Caching issues**: Missing or weak `Cache-Control`, `ETag`, or `Last-Modified` headers
-5. **Large payloads**: Uncompressed or oversized JS/CSS bundles
-6. **Unused preconnects**: If flagged, verify by checking if ANY requests went to that origin. If zero requests, it's definitively unused—recommend removal. If requests exist but loaded late, the preconnect may still be valuable.
-
-For detailed request info:
-
-```
-get_network_request(reqid: <id>)
-```
-
-### Phase 4: Accessibility Snapshot
-
-Take an accessibility tree snapshot:
-
-```
-take_snapshot(verbose: true)
-```
-
-**Flag high-level gaps:**
-
-- Missing or duplicate ARIA IDs
-- Elements with poor contrast ratios (check against WCAG AA: 4.5:1 for normal text, 3:1 for large text)
-- Focus traps or missing focus indicators
-- Interactive elements without accessible names
-
-## Phase 5: Codebase Analysis
-
-**Skip if auditing a third-party site without codebase access.**
-
-Analyze the codebase to understand where improvements can be made.
-
-### Detect Framework & Bundler
-
-Search for configuration files to identify the stack:
-
-| Tool      | Config Files                                      |
-| --------- | ------------------------------------------------- |
-| Webpack   | `webpack.config.js`, `webpack.*.js`               |
-| Vite      | `vite.config.js`, `vite.config.ts`                |
-| Rollup    | `rollup.config.js`, `rollup.config.mjs`           |
-| esbuild   | `esbuild.config.js`, build scripts with `esbuild` |
-| Parcel    | `.parcelrc`, `package.json` (parcel field)        |
-| Next.js   | `next.config.js`, `next.config.mjs`               |
-| Nuxt      | `nuxt.config.js`, `nuxt.config.ts`                |
-| SvelteKit | `svelte.config.js`                                |
-| Astro     | `astro.config.mjs`                                |
-
-Also check `package.json` for framework dependencies and build scripts.
-
-### Tree-Shaking & Dead Code
-
-- **Webpack**: Check for `mode: 'production'`, `sideEffects` in package.json, `usedExports` optimization
-- **Vite/Rollup**: Tree-shaking enabled by default; check for `treeshake` options
-- **Look for**: Barrel files (`index.js` re-exports), large utility libraries imported wholesale (lodash, moment)
-
-### Unused JS/CSS
-
-- Check for CSS-in-JS vs. static CSS extraction
-- Look for PurgeCSS/UnCSS configuration (Tailwind's `content` config)
-- Identify dynamic imports vs. eager loading
-
-### Polyfills
-
-- Check for `@babel/preset-env` targets and `useBuiltIns` setting
-- Look for `core-js` imports (often oversized)
-- Check `browserslist` config for overly broad targeting
-
-### Compression & Minification
-
-- Check for `terser`, `esbuild`, or `swc` minification
-- Look for gzip/brotli compression in build output or server config
-- Check for source maps in production builds (should be external or disabled)
-
-## Output Format
-
-Present findings as:
-
-1. **Core Web Vitals Summary** - Table with metric, value, and rating (good/needs-improvement/poor)
-2. **Top Issues** - Prioritized list of problems with estimated impact (high/medium/low)
-3. **Recommendations** - Specific, actionable fixes with code snippets or config changes
-4. **Codebase Findings** - Framework/bundler detected, optimization opportunities (omit if no codebase access)
+1. **Scope.** Identify the target, revision, scenario, conditions, evidence source, and limitations.
+2. **Measurements.** Show metric, unit, sample count, baseline, candidate, change, and applicable budget or field rating. Keep field and lab results separate.
+3. **Top issues.** Rank observed problems by impact. Cite the supporting trace event, request, or code and flag uncertain causes.
+4. **Recommendations.** Give a targeted fix and a repeatable check for each issue. Distinguish measured results, estimated savings, and pending verification.
