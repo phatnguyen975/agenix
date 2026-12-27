@@ -6,7 +6,7 @@ Verify the architecture baseline and approved scaffold runtime, applicable servi
 
 Ask the human at the start whether to configure a project-owned pre-commit hook. Reuse a prior explicit decision. If approved, configure the selected existing hook mechanism to run appropriate verified fast checks; document activation, run it locally with a clean example and prove it rejects a controlled violation. Restore the candidate and verify success. Keep required checks in CI independently. Do not install or activate a hook without the decision.
 
-Use [CI/CD and Automation](../../../toolkits/shared/ci-cd-and-automation/SKILL.md) selectively for quality gate ordering, CI configuration and feedback. The approved strategy determines required checks, targets and tools. Use only CI guidance relevant to the approved checks.
+Use [CI/CD Engineering](../../../capabilities/ci-cd-engineering/SKILL.md) as needed to configure jobs, select affected checks and verify gate behavior. The approved test strategy determines the required checks, targets and tools. Keep this step scoped to application CI.
 
 ## Design and Verify CI
 

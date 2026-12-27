@@ -9,8 +9,7 @@ skills/
 ├── README.md          # Skill catalog and upstream sources
 ├── capabilities/      # Reusable methods for planning, design, development, and verification
 ├── workflows/         # Agenix entry points for guidance and each stage of delivery
-└── toolkits/          # Specialized skills grouped by where they apply
-    ├── shared/        # Cross-platform practices for CI/CD and security review
+└── toolkits/          # Specialized skills grouped by platform
     └── web/           # Web design, implementation, browser testing, and performance
 ```
 
@@ -20,7 +19,7 @@ Each skill has its own directory. Start with its `SKILL.md` and load supporting 
 
 - Link each skill to its local `SKILL.md` and update its entry when its path, purpose, or scope changes.
 - List workflows in delivery order after the guide. Sort capabilities and each toolkit alphabetically.
-- Keep cross-platform toolkit skills in `toolkits/shared/`. Add a sibling directory for each new platform when its first skill is introduced.
+- Group toolkit skills by platform. When adding a platform, register its directory in each host manifest.
 - For each imported skill, record its upstream source, exact revision, and license. Keep `LICENSE` and required notices beside the skill.
 
 ## Capability Skills
@@ -72,16 +71,7 @@ Start with `agx-guide` to choose a workflow. Each phase in `workflows/` coordina
 
 ## Imported Skills
 
-The tables below group imported skills by toolkit and identify the upstream revision and license for each one.
-
-### Shared Toolkit
-
-Use `toolkits/shared/` for delivery automation and security checks across platforms.
-
-| Skill                                                                 | Purpose and Use                                                                                                         | Upstream Source                                                                                                                                 | Revision                                   | License |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------- |
-| [ci-cd-and-automation](toolkits/shared/ci-cd-and-automation/SKILL.md) | Design and automate CI quality gates and delivery workflows.                                                            | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills/tree/8c99fa36d90068c82d547f7c12a9d67a3e95f4ee/skills/ci-cd-and-automation) | `8c99fa36d90068c82d547f7c12a9d67a3e95f4ee` | MIT     |
-| [security-review](toolkits/shared/security-review/SKILL.md)           | Assess controls for trust boundaries, input handling, authentication, authorization, secrets, and sensitive operations. | [affaan-m/ECC](https://github.com/affaan-m/ECC/tree/3f14a103a8694e51c1df9a806217a6d0b5f7a6f7/skills/security-review)                            | `3f14a103a8694e51c1df9a806217a6d0b5f7a6f7` | MIT     |
+The web toolkit lists each imported skill with its upstream source, pinned revision, and license.
 
 ### Web Toolkit
 

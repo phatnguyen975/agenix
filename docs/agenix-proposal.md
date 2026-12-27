@@ -39,7 +39,7 @@ skills/<group>/<name>/
 └── assets/          optional: templates and other resources
 ```
 
-The skill group is `capabilities`, `workflows`, `toolkits/shared`, or `toolkits/web`. See the [skill catalog](../skills/README.md#directory-structure) for the scope of each group.
+The skill group is `capabilities`, `workflows`, or `toolkits/web`. See the [skill catalog](../skills/README.md#directory-structure) for the scope of each group.
 
 Keep workflow entry instructions concise and load step details progressively. Retain upstream resource directories required by the selected capability and verify their consumers before relocating them. The [maintainer planning lifecycle](#maintainer-planning-lifecycle) assigns selection and implementation responsibilities.
 
@@ -1091,7 +1091,7 @@ Shared contract definitions and wire schemas live under `docs/contracts/` with p
 | Codex       | `.codex-plugin/plugin.json`       | `$agenix:agx-build FEAT-003-T01 run`; skill `agents/openai.yaml` sets `policy.allow_implicit_invocation: false` | `AGENTS.md`                                                      |
 | Antigravity | `.antigravity-plugin/plugin.json` | `/agenix:agx-build FEAT-003-T01 run`; `disable-model-invocation: true`                                          | `AGENTS.md`                                                      |
 
-Each host uses its own manifest. Keep plugin identity, version, and the four skill directories consistent across all three manifests. Declare each directory explicitly in `skills`. Codex reads `interface` directly from its dedicated manifest. Omit the portable root manifest so Codex honors the configured directories. Validate each manifest against its vendor schema.
+Each host uses its own manifest. Keep plugin identity, version, and the [skill directories](#skill-contract) consistent across all three manifests. Declare each directory explicitly in `skills`. Codex reads `interface` directly from its dedicated manifest. Omit the portable root manifest so Codex honors the configured directories. Validate each manifest against its vendor schema.
 
 Apply explicit-only invocation to workflow steps. Verify that `agx-guide` is discoverable for both direct invocation and Agenix usage questions, including before project setup, while ordinary sessions can proceed without loading the guide.
 

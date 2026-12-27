@@ -21,7 +21,6 @@
   "skills": [
     "./skills/capabilities",
     "./skills/workflows",
-    "./skills/toolkits/shared",
     "./skills/toolkits/web"
   ]
 }
