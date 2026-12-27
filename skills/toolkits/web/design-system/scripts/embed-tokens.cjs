@@ -1,103 +1,35 @@
 #!/usr/bin/env node
 /**
- * embed-tokens.cjs
- * Reads design-tokens.css and outputs embeddable inline CSS.
- * Use when generating standalone HTML files (infographics, slides, etc.)
- *
- * Usage:
- *   node embed-tokens.cjs           # Output full CSS
- *   node embed-tokens.cjs --minimal # Output only commonly used tokens
- *   node embed-tokens.cjs --style   # Wrap in <style> tags
+ * Print a trusted token stylesheet for embedding in standalone HTML.
+ * Preserve theme scopes, dependencies and cascade order.
  */
-
-const fs = require("fs");
-const path = require("path");
-
-// Find project root (look for assets/design-tokens.css)
-function findProjectRoot(startDir) {
-  // Walk up until dirname stops changing: on Windows the root is 'C:\', so a
-  // `dir !== '/'` guard never terminates.
-  let dir = startDir;
-  for (;;) {
-    if (fs.existsSync(path.join(dir, "assets", "design-tokens.css"))) {
-      return dir;
-    }
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  return null;
-}
-
-const projectRoot = findProjectRoot(process.cwd());
-if (!projectRoot) {
-  console.error("Error: Could not find assets/design-tokens.css");
-  process.exit(1);
-}
-
-const tokensPath = path.join(projectRoot, "assets", "design-tokens.css");
-
-// Minimal tokens commonly used in infographics/slides
-const MINIMAL_TOKENS = [
-  "--primitive-spacing-",
-  "--primitive-fontSize-",
-  "--primitive-fontWeight-",
-  "--primitive-lineHeight-",
-  "--primitive-radius-",
-  "--primitive-shadow-glow-",
-  "--primitive-gradient-",
-  "--primitive-duration-",
-  "--color-primary",
-  "--color-secondary",
-  "--color-accent",
-  "--color-background",
-  "--color-surface",
-  "--color-foreground",
-  "--color-border",
-  "--typography-font-",
-  "--card-",
-];
-
-function extractTokens(css, minimal = false) {
-  // Extract :root block
-  const rootMatch = css.match(/:root\s*\{([^}]+)\}/g);
-  if (!rootMatch) return "";
-
-  let allVars = [];
-  for (const block of rootMatch) {
-    const vars = block.match(/--[\w-]+:\s*[^;]+;/g) || [];
-    allVars = allVars.concat(vars);
-  }
-
-  if (minimal) {
-    allVars = allVars.filter((v) =>
-      MINIMAL_TOKENS.some((token) => v.includes(token)),
-    );
-  }
-
-  // Dedupe
-  allVars = [...new Set(allVars)];
-
-  return `:root {\n  ${allVars.join("\n  ")}\n}`;
-}
-
-// Parse args
-const args = process.argv.slice(2);
-const minimal = args.includes("--minimal");
-const wrapStyle = args.includes("--style");
+const fs = require("node:fs");
+const { parseArgs } = require("node:util");
 
 try {
-  const css = fs.readFileSync(tokensPath, "utf-8");
-  let output = extractTokens(css, minimal);
-
-  if (wrapStyle) {
-    output = `<style>\n/* Design Tokens (embedded for standalone HTML) */\n${output}\n</style>`;
+  const { values } = parseArgs({
+    options: {
+      css: { type: "string" },
+      style: { type: "boolean" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
+  if (values.help) {
+    console.log("Usage: node embed-tokens.cjs --css <file> [--style]");
   } else {
-    output = `/* Design Tokens (embedded for standalone HTML) */\n${output}`;
+    if (!values.css) throw new Error("--css is required");
+    const css = fs.readFileSync(values.css, "utf8");
+    if (values.style && /<\/style\b/i.test(css)) {
+      throw new Error(
+        "Cannot embed a stylesheet containing a closing style tag",
+      );
+    }
+    process.stdout.write(values.style ? `<style>\n${css}\n</style>\n` : css);
   }
-
-  console.log(output);
-} catch (err) {
-  console.error(`Error reading tokens: ${err.message}`);
-  process.exit(1);
+} catch (error) {
+  console.error(
+    "Error:",
+    error instanceof Error ? error.message : String(error),
+  );
+  process.exitCode = 1;
 }

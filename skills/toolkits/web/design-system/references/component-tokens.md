@@ -1,6 +1,6 @@
 # Component Tokens
 
-Component-specific tokens referencing semantic layer.
+These examples build on the [primitive](primitive-tokens.md) and [semantic](semantic-tokens.md) scales. Add only the aliases the component needs. The JSON starter covers a subset of these examples.
 
 ## Button Tokens
 
@@ -148,7 +148,7 @@ Component-specific tokens referencing semantic layer.
 }
 ```
 
-## Dialog/Modal Tokens
+## Dialog Tokens
 
 ```css
 :root {
@@ -200,15 +200,16 @@ Component-specific tokens referencing semantic layer.
   border-radius: var(--button-radius);
   font-size: var(--button-font-size);
   font-weight: var(--button-font-weight);
-  transition: background var(--duration-fast);
+  transition: background-color var(--duration-fast);
 }
 
-.button:hover {
+.button:enabled:hover {
   background: var(--button-hover-bg);
 }
 
 .button.secondary {
-  background: var(--button-secondary-bg);
-  color: var(--button-secondary-fg);
+  --button-bg: var(--button-secondary-bg);
+  --button-fg: var(--button-secondary-fg);
+  --button-hover-bg: var(--button-secondary-hover-bg);
 }
 ```

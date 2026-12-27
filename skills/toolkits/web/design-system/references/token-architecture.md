@@ -19,120 +19,65 @@ Three-layer token system for scalable, themeable design systems.
 
 ## Why Three Layers?
 
-| Layer     | Purpose                     | When to Change        |
-| --------- | --------------------------- | --------------------- |
-| Primitive | Base values (colors, sizes) | Rarely - foundational |
-| Semantic  | Meaning assignment          | Theme switching       |
-| Component | Component customization     | Per-component needs   |
+| Layer     | Purpose                     | When to Change         |
+| --------- | --------------------------- | ---------------------- |
+| Primitive | Base values (colors, sizes) | When the scale changes |
+| Semantic  | Meaning assignment          | Theme switching        |
+| Component | Component customization     | Per-component needs    |
 
 ## Layer 1: Primitive Tokens
 
-Raw design values without semantic meaning.
+Define the raw palette, dimensions, type and motion scales once. Use the [primitive examples](primitive-tokens.md) for a larger set. The following CSS is a small, self-contained example.
 
 ```css
 :root {
-  /* Colors */
   --color-gray-50: #f9fafb;
   --color-gray-900: #111827;
-  --color-blue-500: #3b82f6;
   --color-blue-600: #2563eb;
-
-  /* Spacing (4px base) */
-  --space-1: 0.25rem; /* 4px */
-  --space-2: 0.5rem; /* 8px */
-  --space-4: 1rem; /* 16px */
-  --space-6: 1.5rem; /* 24px */
-
-  /* Typography */
-  --font-size-sm: 0.875rem;
-  --font-size-base: 1rem;
-  --font-size-lg: 1.125rem;
-
-  /* Radius */
-  --radius-sm: 0.25rem;
-  --radius-default: 0.5rem;
-  --radius-lg: 0.75rem;
-
-  /* Shadows */
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
-  --shadow-default: 0 1px 3px rgb(0 0 0 / 0.1);
+  --color-blue-700: #1d4ed8;
+  --space-4: 1rem;
 }
 ```
 
 ## Layer 2: Semantic Tokens
 
-Purpose-based aliases that reference primitives.
+Assign [roles](semantic-tokens.md) to values. Pair surfaces and foregrounds so each theme can preserve contrast.
 
 ```css
 :root {
-  /* Background */
   --color-background: var(--color-gray-50);
   --color-foreground: var(--color-gray-900);
-
-  /* Primary */
   --color-primary: var(--color-blue-600);
   --color-primary-hover: var(--color-blue-700);
-
-  /* Secondary */
-  --color-secondary: var(--color-gray-100);
-  --color-secondary-foreground: var(--color-gray-900);
-
-  /* Muted */
-  --color-muted: var(--color-gray-100);
-  --color-muted-foreground: var(--color-gray-500);
-
-  /* Destructive */
-  --color-destructive: var(--color-red-600);
-  --color-destructive-foreground: white;
-
-  /* Spacing */
   --spacing-component: var(--space-4);
-  --spacing-section: var(--space-6);
 }
 ```
 
 ## Layer 3: Component Tokens
 
-Component-specific tokens referencing semantic layer.
+Use [component aliases](component-tokens.md) for parts that may vary independently. A scale step can be used directly where it has no shared semantic role.
 
 ```css
 :root {
-  /* Button */
   --button-bg: var(--color-primary);
-  --button-fg: white;
   --button-hover-bg: var(--color-primary-hover);
-  --button-padding-x: var(--space-4);
-  --button-padding-y: var(--space-2);
-  --button-radius: var(--radius-default);
-
-  /* Input */
-  --input-bg: var(--color-background);
-  --input-border: var(--color-gray-300);
-  --input-focus-ring: var(--color-primary);
-  --input-padding: var(--space-2) var(--space-3);
-
-  /* Card */
-  --card-bg: var(--color-background);
-  --card-border: var(--color-gray-200);
-  --card-padding: var(--space-4);
-  --card-radius: var(--radius-lg);
-  --card-shadow: var(--shadow-default);
+  --card-padding: var(--spacing-component);
+  --card-fg: var(--color-foreground);
 }
 ```
 
 ## Dark Mode
 
-Override semantic tokens for dark theme:
+For a page-wide theme, override roles on the root element.
 
 ```css
-.dark {
+:root.dark {
   --color-background: var(--color-gray-900);
   --color-foreground: var(--color-gray-50);
-  --color-muted: var(--color-gray-800);
-  --color-muted-foreground: var(--color-gray-400);
-  --color-secondary: var(--color-gray-800);
 }
 ```
+
+For a nested theme, redeclare dependent aliases at the theme boundary or define them on the consuming element. A child inherits the [computed value](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties) of an ancestor's alias. Changing only its dependency on the child can leave the inherited alias unchanged.
 
 ## Naming Convention
 
@@ -142,8 +87,8 @@ Override semantic tokens for dark theme:
 Examples:
 --color-primary           # category-item
 --color-primary-hover     # category-item-state
---button-bg-hover         # component-property-state
---space-section-sm        # category-semantic-variant
+--button-hover-bg         # component-state-property
+--spacing-section-sm      # category-semantic-variant
 ```
 
 ## Categories
@@ -159,68 +104,46 @@ Examples:
 
 ## File Organization
 
-```
-tokens/
-├── primitives.css     # Raw values
-├── semantic.css       # Purpose aliases
-├── components.css     # Component tokens
-└── index.css          # Imports all
-```
-
-Or single file with layer comments:
-
-```css
-/* === PRIMITIVES === */
-:root { ... }
-
-/* === SEMANTIC === */
-:root { ... }
-
-/* === COMPONENTS === */
-:root { ... }
-
-/* === DARK MODE === */
-.dark { ... }
-```
+Keep related definitions together by layer. Choose one editable source and derive other representations from it. Keep generated output separate from hand-authored overrides.
 
 ## Migration from Flat Tokens
 
 Before (flat):
 
 ```css
---button-primary-bg: #2563eb;
---button-secondary-bg: #f3f4f6;
+:root {
+  --button-primary-bg: #2563eb;
+  --button-secondary-bg: #f3f4f6;
+}
 ```
 
 After (three-layer):
 
 ```css
-/* Primitive */
---color-blue-600: #2563eb;
---color-gray-100: #f3f4f6;
+:root {
+  /* Primitive */
+  --color-blue-600: #2563eb;
+  --color-gray-100: #f3f4f6;
 
-/* Semantic */
---color-primary: var(--color-blue-600);
---color-secondary: var(--color-gray-100);
+  /* Semantic */
+  --color-primary: var(--color-blue-600);
+  --color-secondary: var(--color-gray-100);
 
-/* Component */
---button-bg: var(--color-primary);
---button-secondary-bg: var(--color-secondary);
-```
-
-## W3C DTCG Alignment
-
-Token JSON format (W3C Design Tokens Community Group):
-
-```json
-{
-  "color": {
-    "blue": {
-      "600": {
-        "$value": "#2563EB",
-        "$type": "color"
-      }
-    }
-  }
+  /* Component */
+  --button-bg: var(--color-primary);
+  --button-secondary-bg: var(--color-secondary);
 }
 ```
+
+Inventory consumers before renaming a public token. Migrate usages together or preserve the old name as an alias until all consumers move. Verify both themes before removing the alias.
+
+## JSON Format
+
+The [starter](../templates/design-tokens-starter.json) uses a small CSS-oriented format inspired by [DTCG](https://www.designtokens.org/tr/2025.10/format/). It accepts CSS strings and numbers and implements a subset of the syntax. Use a compatible converter for structured color, dimension and composite objects.
+
+- A leaf has a `$value` string or finite number. `$type` is descriptive metadata. Use a whole-value reference such as `{semantic.color.primary}` to point to a leaf. Keep references acyclic.
+- Use letters, digits, underscores and hyphens for keys. Avoid `__proto__`. Paths join with hyphens and preserve case. Check for name collisions after flattening.
+- The generator emits only `primitive`, `semantic` and `component` groups. It prefixes primitive names with `--primitive-`. Other top-level groups can supply reference values. For example, `primitive.spacing.4` becomes `--primitive-spacing-4`, while `component.button.hover-bg` becomes `--button-hover-bg`.
+- `dark.semantic` overrides existing semantic paths. The generator resolves aliases to literals and emits changed semantic and component values under `.dark`. Use the same component names in both themes.
+
+The hand-authored examples use shorter primitive names such as `--space-4`. Use the generated names when consuming the starter directly. Do not combine both naming schemes in one stylesheet.

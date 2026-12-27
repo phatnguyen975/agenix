@@ -1,51 +1,48 @@
 # Component Specifications
 
-Detailed specs for core components with states and variants.
+Adapt these examples to the product. Treat sizes as starting points and allow controls to grow with text and zoom. Use [semantic roles](semantic-tokens.md) for colors and document [combined states](states-and-variants.md#combined-states), content limits, keyboard interaction and behavior at narrow widths.
 
 ## Button
 
+Use a native button for actions and a link for navigation. Give icon-only buttons an accessible name.
+
 ### Variants
 
-| Variant     | Background  | Text       | Border | Use Case          |
-| ----------- | ----------- | ---------- | ------ | ----------------- |
-| default     | primary     | white      | none   | Primary actions   |
-| secondary   | gray-100    | gray-900   | none   | Secondary actions |
-| outline     | transparent | foreground | border | Tertiary actions  |
-| ghost       | transparent | foreground | none   | Subtle actions    |
-| link        | transparent | primary    | none   | Navigation        |
-| destructive | red-600     | white      | none   | Dangerous actions |
+| Variant     | Background  | Text                   | Border | Use Case            |
+| ----------- | ----------- | ---------------------- | ------ | ------------------- |
+| default     | primary     | primary-foreground     | none   | Primary actions     |
+| secondary   | secondary   | secondary-foreground   | none   | Secondary actions   |
+| outline     | transparent | foreground             | border | Tertiary actions    |
+| ghost       | transparent | foreground             | none   | Subtle actions      |
+| text        | transparent | foreground             | none   | Low-emphasis action |
+| destructive | destructive | destructive-foreground | none   | Dangerous actions   |
 
 ### Sizes
 
-| Size    | Height | Padding X | Padding Y | Font Size | Icon Size |
-| ------- | ------ | --------- | --------- | --------- | --------- |
-| sm      | 32px   | 12px      | 6px       | 14px      | 16px      |
-| default | 40px   | 16px      | 8px       | 14px      | 18px      |
-| lg      | 48px   | 24px      | 12px      | 16px      | 20px      |
-| icon    | 40px   | 0         | 0         | -         | 18px      |
+| Size    | Min Height | Padding X | Padding Y | Font Size | Icon Size |
+| ------- | ---------- | --------- | --------- | --------- | --------- |
+| sm      | 32px       | 12px      | 6px       | 14px      | 16px      |
+| default | 40px       | 16px      | 8px       | 14px      | 18px      |
+| lg      | 48px       | 24px      | 12px      | 16px      | 20px      |
+| icon    | 40px       | 0         | 0         | -         | 18px      |
 
 ### States
 
-| State    | Background | Text     | Opacity | Cursor      |
-| -------- | ---------- | -------- | ------- | ----------- |
-| default  | token      | token    | 1       | pointer     |
-| hover    | darker     | token    | 1       | pointer     |
-| active   | darkest    | token    | 1       | pointer     |
-| focus    | token      | token    | 1       | pointer     |
-| disabled | muted      | muted-fg | 0.5     | not-allowed |
-| loading  | token      | token    | 0.7     | wait        |
+Use the [primary action matrix](../SKILL.md#component-specifications). Define separate hover, pressed and focus treatments for each additional variant.
 
 ### Anatomy
 
 ```
 ┌─────────────────────────────────────┐
-│  [icon]  Label Text  [icon]         │
+│  [icon]  Label text  [icon]         │
 └─────────────────────────────────────┘
      ↑                     ↑
   leading icon         trailing icon
 ```
 
 ## Input
+
+Choose the appropriate native control for each field. The size and state examples below apply to text inputs.
 
 ### Variants
 
@@ -60,26 +57,26 @@ Detailed specs for core components with states and variants.
 
 ### Sizes
 
-| Size    | Height | Padding   | Font Size |
-| ------- | ------ | --------- | --------- |
-| sm      | 32px   | 8px 12px  | 14px      |
-| default | 40px   | 8px 12px  | 14px      |
-| lg      | 48px   | 12px 16px | 16px      |
+| Size    | Min Height | Padding   | Font Size |
+| ------- | ---------- | --------- | --------- |
+| sm      | 32px       | 8px 12px  | 14px      |
+| default | 40px       | 8px 12px  | 14px      |
+| lg      | 48px       | 12px 16px | 16px      |
 
 ### States
 
-| State    | Border   | Background | Ring        |
-| -------- | -------- | ---------- | ----------- |
-| default  | gray-300 | white      | none        |
-| hover    | gray-400 | white      | none        |
-| focus    | primary  | white      | primary/20% |
-| error    | red-500  | white      | red/20%     |
-| disabled | gray-200 | gray-100   | none        |
+| State    | Border | Background | Focus indicator     |
+| -------- | ------ | ---------- | ------------------- |
+| default  | input  | background | none                |
+| hover    | input  | background | retain if focused   |
+| focus    | ring   | background | ring                |
+| error    | error  | background | retain if focused   |
+| disabled | border | muted      | retain if focusable |
 
 ### Anatomy
 
 ```
-Label (optional)
+Visible label
 ┌─────────────────────────────────────┐
 │ [icon] Placeholder/Value   [action] │
 └─────────────────────────────────────┘
@@ -87,6 +84,8 @@ Helper text or error message
 ```
 
 ## Card
+
+Use a descriptive link for navigation. Keep additional actions separate from that link.
 
 ### Variants
 
@@ -127,33 +126,35 @@ Helper text or error message
 
 ### Variants
 
-| Variant     | Background  | Text       |
-| ----------- | ----------- | ---------- |
-| default     | primary     | white      |
-| secondary   | gray-100    | gray-900   |
-| outline     | transparent | foreground |
-| destructive | red-600     | white      |
-| success     | green-600   | white      |
-| warning     | yellow-500  | gray-900   |
+| Variant     | Background  | Text                   |
+| ----------- | ----------- | ---------------------- |
+| default     | primary     | primary-foreground     |
+| secondary   | secondary   | secondary-foreground   |
+| outline     | transparent | foreground             |
+| destructive | destructive | destructive-foreground |
+| success     | success     | success-foreground     |
+| warning     | warning     | warning-foreground     |
 
 ### Sizes
 
-| Size    | Padding  | Font Size | Height |
-| ------- | -------- | --------- | ------ |
-| sm      | 4px 8px  | 11px      | 20px   |
-| default | 4px 10px | 12px      | 24px   |
-| lg      | 6px 12px | 14px      | 28px   |
+| Size    | Padding  | Font Size | Min Height |
+| ------- | -------- | --------- | ---------- |
+| sm      | 4px 8px  | 11px      | 20px       |
+| default | 4px 10px | 12px      | 24px       |
+| lg      | 6px 12px | 14px      | 28px       |
 
 ## Alert
 
+Use visible text to identify the status. Reserve assertive announcements for urgent changes. Pair each surface with its foreground and check both themes.
+
 ### Variants
 
-| Variant     | Icon    | Background | Border     |
-| ----------- | ------- | ---------- | ---------- |
-| default     | info    | gray-50    | gray-200   |
-| destructive | alert   | red-50     | red-200    |
-| success     | check   | green-50   | green-200  |
-| warning     | warning | yellow-50  | yellow-200 |
+| Variant     | Icon    | Background  | Text                   |
+| ----------- | ------- | ----------- | ---------------------- |
+| default     | info    | background  | foreground             |
+| destructive | alert   | destructive | destructive-foreground |
+| success     | check   | success     | success-foreground     |
+| warning     | warning | warning     | warning-foreground     |
 
 ### Anatomy
 
@@ -166,15 +167,17 @@ Helper text or error message
 
 ## Dialog
 
+For a modal, name the dialog, move focus inside, prevent background interaction and support keyboard dismissal. Restore focus to the opener or the next logical step.
+
 ### Sizes
 
-| Size    | Max Width   | Use Case              |
-| ------- | ----------- | --------------------- |
-| sm      | 384px       | Simple confirmations  |
-| default | 512px       | Standard dialogs      |
-| lg      | 640px       | Complex forms         |
-| xl      | 768px       | Data-heavy dialogs    |
-| full    | 100% - 32px | Full-screen on mobile |
+| Size    | Max Width         | Use Case              |
+| ------- | ----------------- | --------------------- |
+| sm      | 384px             | Simple confirmations  |
+| default | 512px             | Standard dialogs      |
+| lg      | 640px             | Complex forms         |
+| xl      | 768px             | Data-heavy dialogs    |
+| full    | calc(100% - 32px) | Full-screen on mobile |
 
 ### Anatomy
 
@@ -195,6 +198,8 @@ Helper text or error message
 
 ## Table
 
+Associate headers with cells, preserve row context at narrow widths and expose selection programmatically. Resolve these illustrative light colors through the theme.
+
 ### Row States
 
 | State    | Background    | Use Case     |
@@ -208,10 +213,10 @@ Helper text or error message
 
 | Content Type | Alignment |
 | ------------ | --------- |
-| Text         | Left      |
-| Numbers      | Right     |
+| Text         | Start     |
+| Numbers      | End       |
 | Status/Badge | Center    |
-| Actions      | Right     |
+| Actions      | End       |
 
 ### Spacing
 

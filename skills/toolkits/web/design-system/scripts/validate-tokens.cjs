@@ -4,51 +4,29 @@
  * Finds hardcoded values that should use design tokens
  *
  * Usage:
- *   node validate-tokens.cjs --dir src/
- *   node validate-tokens.cjs --dir src/ --fix
+ *   node validate-tokens.cjs --dir <directory>
  */
 
 const fs = require("fs");
 const path = require("path");
 
-/**
- * Parse command line arguments
- */
-function parseArgs() {
-  const args = process.argv.slice(2);
-  const options = {
-    dir: null,
-    fix: false,
-    ignore: ["node_modules", ".git", "dist", "build", ".next"],
-  };
+const { parseArgs } = require("node:util");
 
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--dir" || args[i] === "-d") {
-      options.dir = args[++i];
-    } else if (args[i] === "--fix") {
-      options.fix = true;
-    } else if (args[i] === "--ignore" || args[i] === "-i") {
-      options.ignore.push(args[++i]);
-    } else if (args[i] === "--help" || args[i] === "-h") {
-      console.log(`
-Usage: node validate-tokens.cjs [options]
-
-Options:
-  -d, --dir <path>      Directory to scan (required)
-  --fix                 Show suggested fixes (no auto-fix)
-  -i, --ignore <dir>    Additional directories to ignore
-  -h, --help            Show this help
-
-Checks for:
-  - Hardcoded hex colors (#RGB, #RRGGBB)
-  - Hardcoded pixel values (except 0, 1px)
-  - Hardcoded rem values in CSS
-      `);
-      process.exit(0);
-    }
+function parseOptions() {
+  const { values } = parseArgs({
+    options: {
+      dir: { type: "string", short: "d" },
+      ignore: { type: "string", short: "i", multiple: true },
+      help: { type: "boolean", short: "h" },
+    },
+  });
+  if (values.help) {
+    console.log(
+      "Usage: node validate-tokens.cjs --dir <directory> [--ignore <name> ...]",
+    );
+    process.exit(0);
   }
-
-  return options;
+  return values;
 }
 
 /**
@@ -56,24 +34,25 @@ Checks for:
  */
 const patterns = {
   hexColor: {
-    regex: /#([0-9A-Fa-f]{3}){1,2}\b/g,
+    regex:
+      /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{4}|[\da-f]{3})\b(?![-\w]|[^;{}]*\{)/gi,
     message: "Hardcoded hex color",
     suggestion: "Use var(--color-*) token",
   },
   rgbColor: {
-    regex: /rgb\s*\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)/gi,
-    message: "Hardcoded RGB color",
+    regex: /\b(?:rgba?|hsla?)\(\s*[-+.\d][^)]*\)/gi,
+    message: "Hardcoded RGB or HSL color",
     suggestion: "Use var(--color-*) token",
   },
   pixelValue: {
-    regex: /:\s*(\d{2,})px/g, // 2+ digit px values
+    regex: /(?<![\w.])(?:\d*\.)?\d+px\b/gi,
     message: "Hardcoded pixel value",
-    suggestion: "Use var(--space-*) or var(--radius-*) token",
+    suggestion: "Use var(--spacing-*) or var(--radius-*) token",
   },
   remValue: {
-    regex: /:\s*\d+\.?\d*rem(?![^{]*\$value)/g, // rem not in token definition
+    regex: /(?<![\w.])(?:\d*\.)?\d+rem\b/gi,
     message: "Hardcoded rem value",
-    suggestion: "Use var(--space-*) or var(--font-size-*) token",
+    suggestion: "Use var(--spacing-*) or var(--font-size-*) token",
   },
 };
 
@@ -97,12 +76,14 @@ const extensions = [
 const skipPatterns = [
   /\.min\.(css|js)$/,
   /tailwind\.config/,
-  /globals\.css/, // Token definitions
-  /tokens\.(css|json)/,
+  /(?:^|[.-])tokens\.css$/,
 ];
 
 /**
- * Get all files recursively
+ * @param {string} dir
+ * @param {string[]} ignore
+ * @param {string[]} files
+ * @returns {string[]}
  */
 function getFiles(dir, ignore, files = []) {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -126,82 +107,58 @@ function getFiles(dir, ignore, files = []) {
 }
 
 /**
- * Check if file should be skipped
+ * @param {string} filePath
  */
 function shouldSkip(filePath) {
-  return skipPatterns.some((pattern) => pattern.test(filePath));
+  return skipPatterns.some((pattern) => pattern.test(path.basename(filePath)));
 }
 
 /**
- * Scan file for violations
+ * @param {string} filePath
  */
 function scanFile(filePath) {
   const content = fs.readFileSync(filePath, "utf-8");
-  const lines = content.split("\n");
+  // Keep offsets intact while excluding comments, URLs and token fallbacks.
+  const masked = content.replace(
+    /\/\*[\s\S]*?\*\/|(?:var|url)\((?:[^()]|\([^()]*\))*\)/gi,
+    (text) => text.replace(/[^\n]/g, " "),
+  );
   const violations = [];
-
-  let inBlockComment = false;
-
-  lines.forEach((line, index) => {
-    const trimmed = line.trim();
-
-    // Skip comments, including every line of a block comment that opens at the
-    // start of a line (JSDoc, license headers, commented-out CSS).
-    if (inBlockComment) {
-      if (trimmed.includes("*/")) inBlockComment = false;
-      return;
-    }
-    if (trimmed.startsWith("/*")) {
-      if (!trimmed.includes("*/", 2)) inBlockComment = true;
-      return;
-    }
-    if (trimmed.startsWith("//")) {
-      return;
-    }
-
+  for (const [index, line] of masked.split("\n").entries()) {
+    if (line.trimStart().startsWith("//")) continue;
     for (const [name, pattern] of Object.entries(patterns)) {
-      const matches = line.match(pattern.regex);
-      if (matches) {
-        matches.forEach((match) => {
-          // Skip common exceptions
-          if (
-            name === "hexColor" &&
-            ["#000", "#fff", "#FFF", "#000000", "#FFFFFF"].includes(
-              match.toUpperCase(),
-            )
-          ) {
-            return; // Skip black/white, often intentional
-          }
-
-          violations.push({
-            file: filePath,
-            line: index + 1,
-            column: line.indexOf(match) + 1,
-            value: match,
-            type: name,
-            message: pattern.message,
-            suggestion: pattern.suggestion,
-            context: line.trim().substring(0, 80),
-          });
+      for (const match of line.matchAll(pattern.regex)) {
+        const value = match[0];
+        if (name === "pixelValue" && [0, 1].includes(parseFloat(value)))
+          continue;
+        if (name === "remValue" && parseFloat(value) === 0) continue;
+        violations.push({
+          file: filePath,
+          line: index + 1,
+          column: match.index + 1,
+          value,
+          message: pattern.message,
+          suggestion: pattern.suggestion,
+          context: line.trim().slice(0, 80),
         });
       }
     }
-  });
-
+  }
   return violations;
 }
 
 /**
- * Format violation report
+ * @param {ReturnType<typeof scanFile>} violations
  */
 function formatReport(violations) {
   if (violations.length === 0) {
-    return "✅ No token violations found";
+    return "No token violations found by the source scanner.";
   }
 
   let report = `⚠️  Found ${violations.length} potential token violations:\n\n`;
 
   // Group by file
+  /** @type {Record<string, typeof violations>} */
   const byFile = {};
   violations.forEach((v) => {
     if (!byFile[v.file]) byFile[v.file] = [];
@@ -211,7 +168,7 @@ function formatReport(violations) {
   for (const [file, fileViolations] of Object.entries(byFile)) {
     report += `📁 ${file}\n`;
     fileViolations.forEach((v) => {
-      report += `   Line ${v.line}: ${v.message}\n`;
+      report += `   Line ${v.line}, column ${v.column}: ${v.message}\n`;
       report += `   Found: ${v.value}\n`;
       report += `   Suggestion: ${v.suggestion}\n`;
       report += `   Context: ${v.context}\n\n`;
@@ -219,14 +176,15 @@ function formatReport(violations) {
   }
 
   // Summary
+  /** @type {Record<string, number>} */
   const byType = {};
   violations.forEach((v) => {
-    byType[v.type] = (byType[v.type] || 0) + 1;
+    byType[v.message] = (byType[v.message] || 0) + 1;
   });
 
   report += `\n📊 Summary:\n`;
   for (const [type, count] of Object.entries(byType)) {
-    report += `   ${patterns[type].message}: ${count}\n`;
+    report += `   ${type}: ${count}\n`;
   }
 
   return report;
@@ -236,38 +194,55 @@ function formatReport(violations) {
  * Main
  */
 function main() {
-  const options = parseArgs();
+  const options = parseOptions();
 
   if (!options.dir) {
     console.error("Error: --dir is required");
-    process.exit(1);
+    process.exit(2);
   }
 
   const dirPath = path.resolve(process.cwd(), options.dir);
 
-  if (!fs.existsSync(dirPath)) {
+  if (!fs.statSync(dirPath, { throwIfNoEntry: false })?.isDirectory()) {
     console.error(`Error: Directory not found: ${dirPath}`);
-    process.exit(1);
+    process.exit(2);
   }
 
   console.log(`Scanning ${dirPath} for token violations...\n`);
 
-  const files = getFiles(dirPath, options.ignore);
+  const ignore = [
+    "node_modules",
+    ".git",
+    "dist",
+    "build",
+    ".next",
+    ".venv",
+    "__pycache__",
+    ...(options.ignore ?? []),
+  ];
+  const files = getFiles(dirPath, ignore).filter((file) => !shouldSkip(file));
+  if (!files.length) throw new Error("No supported source files found");
   const allViolations = [];
 
   for (const file of files) {
-    if (shouldSkip(file)) continue;
-
     const violations = scanFile(file);
-    allViolations.push(...violations);
+    for (const violation of violations) allViolations.push(violation);
   }
 
   console.log(formatReport(allViolations));
 
   // Exit with error code if violations found
   if (allViolations.length > 0) {
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 
-main();
+try {
+  main();
+} catch (error) {
+  console.error(
+    "Error:",
+    error instanceof Error ? error.message : String(error),
+  );
+  process.exitCode = 2;
+}

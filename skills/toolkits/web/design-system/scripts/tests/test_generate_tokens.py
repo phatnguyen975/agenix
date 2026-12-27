@@ -10,14 +10,14 @@ from pathlib import Path
 SKILL = Path(__file__).resolve().parents[2]
 
 
-def luminance(hex_color):
+def luminance(hex_color: str) -> float:
     rgb = [int(hex_color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
     r, g, b = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
 class StarterColorsTest(unittest.TestCase):
-    def test_generated_light_and_dark_colors(self):
+    def test_generated_light_and_dark_colors(self) -> None:
         css = subprocess.check_output(
             [
                 "node",
@@ -27,11 +27,10 @@ class StarterColorsTest(unittest.TestCase):
             ],
             encoding="utf-8",
         )
-        root = {}
-        dark = {}
-        for selector, block in re.findall(
-            r"^(:root|\.dark)\s*\{([^}]+)\}", css, re.MULTILINE
-        ):
+        root: dict[str, str] = {}
+        dark: dict[str, str] = {}
+        for match in re.finditer(r"^(:root|\.dark)\s*\{([^}]+)\}", css, re.MULTILINE):
+            selector, block = match[1], match[2]
             declarations = root if selector == ":root" else dark
             declarations.update(re.findall(r"(--[\w-]+):\s*([^;]+);", block))
 
@@ -50,8 +49,19 @@ class StarterColorsTest(unittest.TestCase):
                 self.assertEqual(dark.get(name, root[name]), themed)
 
         for scope, colors in [("light", root), ("dark", {**root, **dark})]:
+            for cue in ("--input-border", "--input-focus-ring"):
+                for surface in ("--input-bg", "--card-bg"):
+                    with self.subTest(scope=scope, cue=cue, surface=surface):
+                        low, high = sorted(
+                            (luminance(colors[cue]), luminance(colors[surface]))
+                        )
+                        self.assertGreaterEqual((high + 0.05) / (low + 0.05), 3)
             for text, background in [
                 ("--color-foreground", "--card-bg"),
+                ("--button-fg", "--button-bg"),
+                ("--button-fg", "--button-hover-bg"),
+                ("--button-fg", "--button-active-bg"),
+                ("--color-muted-foreground", "--color-muted"),
                 ("--color-secondary-foreground", "--color-secondary"),
             ]:
                 with self.subTest(scope=scope, background=background):
@@ -62,7 +72,7 @@ class StarterColorsTest(unittest.TestCase):
 
 
 class ReferenceTest(unittest.TestCase):
-    def test_reference_to_a_zero_or_empty_value(self):
+    def test_reference_to_a_zero_or_empty_value(self) -> None:
         # A numeric 0 and "" are values like any other: a reference to them,
         # in the light or the dark theme, must not print the token object.
         tokens = {
@@ -88,7 +98,7 @@ class ReferenceTest(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as tmp:
             config = Path(tmp) / "tokens.json"
-            config.write_text(json.dumps(tokens), encoding="utf-8")
+            _ = config.write_text(json.dumps(tokens), encoding="utf-8")
             css = subprocess.check_output(
                 [
                     "node",

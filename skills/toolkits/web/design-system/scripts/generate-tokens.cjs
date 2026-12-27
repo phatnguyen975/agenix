@@ -3,95 +3,118 @@
  * Generate CSS variables from design tokens JSON
  *
  * Usage:
- *   node generate-tokens.cjs --config tokens.json -o tokens.css
- *   node generate-tokens.cjs --config tokens.json --format tailwind
+ *   node generate-tokens.cjs --config <input.json> -o <output.css>
+ *   node generate-tokens.cjs --config <input.json> --format tailwind
  */
 
 const fs = require("fs");
 const path = require("path");
 
-/**
- * Parse command line arguments
- */
-function parseArgs() {
-  const args = process.argv.slice(2);
-  const options = {
-    config: null,
-    output: null,
-    format: "css", // css | tailwind
-  };
+const { parseArgs } = require("node:util");
 
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--config" || args[i] === "-c") {
-      options.config = args[++i];
-    } else if (args[i] === "--output" || args[i] === "-o") {
-      options.output = args[++i];
-    } else if (args[i] === "--format" || args[i] === "-f") {
-      options.format = args[++i];
-    } else if (args[i] === "--help" || args[i] === "-h") {
-      console.log(`
-Usage: node generate-tokens.cjs [options]
-
-Options:
-  -c, --config <file>   Input JSON token file (required)
-  -o, --output <file>   Output file (default: stdout)
-  -f, --format <type>   Output format: css | tailwind (default: css)
-  -h, --help            Show this help
-      `);
-      process.exit(0);
-    }
+function parseOptions() {
+  const { values } = parseArgs({
+    options: {
+      config: { type: "string", short: "c" },
+      output: { type: "string", short: "o" },
+      format: { type: "string", short: "f", default: "css" },
+      help: { type: "boolean", short: "h" },
+    },
+  });
+  if (values.help) {
+    console.log(
+      "Usage: node generate-tokens.cjs --config <json> [--output <file>] [--format css|tailwind]",
+    );
+    process.exit(0);
   }
+  return values;
+}
 
-  return options;
+/** @typedef {Record<string, unknown>} Group */
+/** @typedef {Record<string, string | number>} Variables */
+
+/** @param {unknown} value
+ * @returns {value is Group}
+ */
+function isGroup(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /**
+ * @param {unknown} value
+ * @param {Group} tokens
+ * @returns {string | number}
  * Resolve token references like {primitive.color.blue.600}
  */
 function resolveReference(value, tokens) {
-  if (typeof value !== "string" || !value.startsWith("{")) {
-    return value;
+  const seen = new Set();
+  while (typeof value === "string" && value.startsWith("{")) {
+    if (!/^\{[\w-]+(?:\.[\w-]+)*\}$/.test(value)) {
+      throw new Error("Invalid token reference: " + value);
+    }
+    if (seen.has(value)) throw new Error("Circular token reference: " + value);
+    seen.add(value);
+    /** @type {unknown} */
+    let target = tokens;
+    for (const key of value.slice(1, -1).split(".")) {
+      if (!isGroup(target) || !Object.hasOwn(target, key)) {
+        throw new Error("Missing token: " + value);
+      }
+      target = target[key];
+    }
+    if (!isGroup(target) || target.$value === undefined)
+      throw new Error("Expected a token: " + value);
+    value = target.$value;
   }
 
-  const path = value.slice(1, -1).split(".");
-  let result = tokens;
-
-  for (const key of path) {
-    result = result?.[key];
+  if (
+    typeof value !== "string" &&
+    !(typeof value === "number" && Number.isFinite(value))
+  ) {
+    throw new Error("Expected a CSS string or finite number");
   }
-
-  // 0 and "" are token values too, so test for the key, not a truthy value.
-  if (result?.$value !== undefined) {
-    return resolveReference(result.$value, tokens);
-  }
-
-  return result || value;
+  return value;
 }
 
 /**
- * Convert token name to CSS variable name
+ * @param {string[]} path
  */
 function toCssVarName(path) {
-  return "--" + path.join("-").replace(/\./g, "-");
+  return "--" + path.join("-");
 }
 
 /**
- * Flatten tokens into CSS variables
+ * @param {unknown} obj
+ * @param {Group} tokens
+ * @param {string[]} prefix
+ * @param {Variables} result
+ * @returns {Variables}
  */
 function flattenTokens(obj, tokens, prefix = [], result = {}) {
+  if (!isGroup(obj) || Object.hasOwn(obj, "$value")) {
+    throw new Error("Expected token group: " + prefix.join("."));
+  }
   for (const [key, value] of Object.entries(obj)) {
+    if (key.startsWith("$")) continue;
+    if (!/^[\w-]+$/.test(key) || key === "__proto__") {
+      throw new Error("Invalid token key: " + key);
+    }
     const currentPath = [...prefix, key];
 
-    if (value && typeof value === "object") {
+    if (isGroup(value)) {
       if (value.$value !== undefined) {
         // This is a token
         const cssVar = toCssVarName(currentPath);
         const resolvedValue = resolveReference(value.$value, tokens);
+        if (Object.hasOwn(result, cssVar))
+          throw new Error("Duplicate CSS property: " + cssVar);
         result[cssVar] = resolvedValue;
       } else {
         // Recurse into nested object
         flattenTokens(value, tokens, currentPath, result);
       }
+    } else {
+      throw new Error("Expected a token definition: " + currentPath.join("."));
     }
   }
 
@@ -99,29 +122,53 @@ function flattenTokens(obj, tokens, prefix = [], result = {}) {
 }
 
 // A theme replaces individual token definitions and inherits sibling tokens.
+/**
+ * @param {unknown} base
+ * @param {unknown} overrides
+ * @returns {Group}
+ */
 function overlayTokens(base, overrides) {
+  if (!isGroup(base) || !isGroup(overrides))
+    throw new Error("Invalid theme group");
   const merged = { ...base };
   for (const [key, value] of Object.entries(overrides)) {
-    merged[key] =
-      value && typeof value === "object" && value.$value === undefined
-        ? overlayTokens(merged[key], value)
-        : value;
+    if (key.startsWith("$")) continue;
+    const previous = base[key];
+    if (
+      !Object.hasOwn(base, key) ||
+      !isGroup(previous) ||
+      !isGroup(value) ||
+      Object.hasOwn(value, "$value") !== Object.hasOwn(previous, "$value")
+    ) {
+      throw new Error("Unknown or incompatible dark override: " + key);
+    }
+    merged[key] = Object.hasOwn(value, "$value")
+      ? value
+      : overlayTokens(previous, value);
   }
   return merged;
 }
 
 /**
- * Generate CSS output
+ * @param {Group} tokens
  */
 function generateCSS(tokens) {
-  const primitive = flattenTokens(tokens.primitive || {}, tokens, [
+  const primitive = flattenTokens(tokens.primitive ?? {}, tokens, [
     "primitive",
   ]);
-  const semantic = flattenTokens(tokens.semantic || {}, tokens, []);
-  const component = flattenTokens(tokens.component || {}, tokens, []);
+  const semantic = flattenTokens(tokens.semantic ?? {}, tokens, []);
+  const component = flattenTokens(tokens.component ?? {}, tokens);
+  const names = [
+    ...Object.keys(primitive),
+    ...Object.keys(semantic),
+    ...Object.keys(component),
+  ];
+  if (!names.length) throw new Error("No tokens to generate");
+  if (new Set(names).size !== names.length)
+    throw new Error("Duplicate CSS property across layers");
 
   let css = `/* Design Tokens - Auto-generated */
-/* Do not edit directly - modify tokens.json instead */
+/* Edit the source tokens and regenerate. */
 
 /* === PRIMITIVES === */
 :root {
@@ -145,17 +192,26 @@ ${Object.entries(component)
 }
 `;
 
-  if (tokens.dark?.semantic) {
+  if (tokens.dark !== undefined) {
+    if (
+      !isGroup(tokens.dark) ||
+      Object.keys(tokens.dark).some(
+        (key) => key !== "semantic" && !key.startsWith("$"),
+      )
+    ) {
+      throw new Error("Only dark.semantic overrides are supported");
+    }
     const darkTokens = {
       ...tokens,
       semantic: overlayTokens(tokens.semantic, tokens.dark.semantic),
     };
-    const darkValues = flattenTokens(tokens.dark.semantic, darkTokens);
+    /** @type {Variables} */
+    const darkValues = {};
     const lightValues = { ...semantic, ...component };
     // Aliases are emitted as literals. Re-resolve them against the themed
     // definitions so the same .dark rule also works on a nested container.
     const themed = flattenTokens(darkTokens.semantic, darkTokens);
-    flattenTokens(tokens.component || {}, darkTokens, [], themed);
+    flattenTokens(tokens.component ?? {}, darkTokens, [], themed);
     for (const [name, value] of Object.entries(themed)) {
       if (value !== lightValues[name]) darkValues[name] = value;
     }
@@ -175,25 +231,28 @@ ${Object.entries(darkValues)
 }
 
 /**
- * Generate Tailwind config output
+ * @param {Group} tokens
  */
 function generateTailwind(tokens) {
-  const semantic = flattenTokens(tokens.semantic || {}, tokens, []);
+  const semantic = flattenTokens(tokens.semantic ?? {}, tokens, []);
 
   // Extract colors for Tailwind
+  /** @type {Record<string,string>} */
   const colors = {};
-  for (const [key, value] of Object.entries(semantic)) {
-    if (key.includes("color")) {
-      const name = key.replace("--color-", "").replace(/-/g, ".");
+  for (const key of Object.keys(semantic)) {
+    if (key.startsWith("--color-")) {
+      const name = key.slice("--color-".length);
       colors[name] = `var(${key})`;
     }
   }
 
+  if (!Object.keys(colors).length)
+    throw new Error("No semantic colors to export");
   return `// Tailwind color config - Auto-generated
-// Add to tailwind.config.ts theme.extend.colors
+// Use the exported colors under theme.extend.colors (Tailwind v3)
 
 module.exports = {
-  colors: ${JSON.stringify(colors, null, 2).replace(/"/g, "'")}
+  colors: ${JSON.stringify(colors, null, 2)}
 };
 `;
 }
@@ -202,8 +261,10 @@ module.exports = {
  * Main
  */
 function main() {
-  const options = parseArgs();
+  const options = parseOptions();
 
+  if (options.format !== "css" && options.format !== "tailwind")
+    throw new Error("Invalid output format");
   if (!options.config) {
     console.error("Error: --config is required");
     process.exit(1);
@@ -218,19 +279,25 @@ function main() {
   }
 
   // Read and parse tokens
+  /** @type {unknown} */
   const tokens = JSON.parse(fs.readFileSync(configPath, "utf-8"));
 
+  if (!isGroup(tokens)) throw new Error("Expected a token document");
+
   // Generate output
-  let output;
-  if (options.format === "tailwind") {
-    output = generateTailwind(tokens);
-  } else {
-    output = generateCSS(tokens);
-  }
+  const css = generateCSS(tokens);
+  const output = options.format === "tailwind" ? generateTailwind(tokens) : css;
 
   // Write output
-  if (options.output) {
+  if (options.output !== undefined) {
     const outputPath = path.resolve(process.cwd(), options.output);
+    if (fs.existsSync(outputPath)) {
+      const source = fs.statSync(configPath);
+      const destination = fs.statSync(outputPath);
+      if (source.dev === destination.dev && source.ino === destination.ino) {
+        throw new Error("Output must differ from input");
+      }
+    }
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     fs.writeFileSync(outputPath, output);
     console.log(`Generated: ${outputPath}`);
@@ -239,4 +306,12 @@ function main() {
   }
 }
 
-main();
+try {
+  main();
+} catch (error) {
+  console.error(
+    "Error:",
+    error instanceof Error ? error.message : String(error),
+  );
+  process.exitCode = 1;
+}

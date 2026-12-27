@@ -4,7 +4,7 @@ The validator used to skip any line containing ``var(--`` outright, so a
 hardcoded value sharing a line with a token reference (extremely common in
 real CSS, and universal in minified CSS where everything is one line) went
 undetected. These tests drive the CLI via ``node`` and assert it flags such
-cases. They are pytest-based so the repository's existing pytest CI runs them.
+cases.
 """
 
 import shutil
@@ -16,14 +16,15 @@ import pytest
 SCRIPT = Path(__file__).resolve().parent.parent / "validate-tokens.cjs"
 
 
-def _run(tmp_path: Path, css: str) -> subprocess.CompletedProcess:
+def _run(tmp_path: Path, css: str) -> subprocess.CompletedProcess[str]:
     node = shutil.which("node")
     if not node:
         pytest.skip("node not available")
-    (tmp_path / "sample.css").write_text(css, encoding="utf-8")
+    _ = (tmp_path / "sample.css").write_text(css, encoding="utf-8")
     return subprocess.run(
         [node, str(SCRIPT), "--dir", str(tmp_path)],
         capture_output=True,
+        check=False,
         text=True,
         # validate-tokens.cjs prints emoji; without an explicit encoding Python
         # decodes the pipe with the locale codec (cp1252 on Windows), which
@@ -32,7 +33,7 @@ def _run(tmp_path: Path, css: str) -> subprocess.CompletedProcess:
     )
 
 
-def test_flags_hardcoded_hex_sharing_line_with_token(tmp_path):
+def test_flags_hardcoded_hex_sharing_line_with_token(tmp_path: Path) -> None:
     """A hardcoded hex on the same line as a var() token is still a violation."""
     result = _run(
         tmp_path,
@@ -42,7 +43,7 @@ def test_flags_hardcoded_hex_sharing_line_with_token(tmp_path):
     assert result.returncode == 1
 
 
-def test_token_only_line_reports_no_violation(tmp_path):
+def test_token_only_line_reports_no_violation(tmp_path: Path) -> None:
     """A line that references only tokens produces no false positives."""
     result = _run(
         tmp_path,
@@ -52,7 +53,7 @@ def test_token_only_line_reports_no_violation(tmp_path):
     assert result.returncode == 0
 
 
-def test_ignores_lines_inside_a_multiline_block_comment(tmp_path):
+def test_ignores_lines_inside_a_multiline_block_comment(tmp_path: Path) -> None:
     """Only the code after the comment is scanned, not the comment body."""
     result = _run(
         tmp_path,

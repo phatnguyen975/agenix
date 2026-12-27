@@ -1,6 +1,6 @@
 # Semantic Tokens
 
-Purpose-based aliases referencing primitive tokens.
+Map [primitive values](primitive-tokens.md) to roles. Test each foreground on every intended surface, including hover and focus states.
 
 ## Color Semantics
 
@@ -13,11 +13,11 @@ Purpose-based aliases referencing primitive tokens.
   --color-foreground: var(--color-gray-900);
 
   /* Card/surface background */
-  --color-card: white;
+  --color-card: var(--color-white);
   --color-card-foreground: var(--color-gray-900);
 
   /* Popover/dropdown */
-  --color-popover: white;
+  --color-popover: var(--color-white);
   --color-popover-foreground: var(--color-gray-900);
 }
 ```
@@ -29,7 +29,7 @@ Purpose-based aliases referencing primitive tokens.
   --color-primary: var(--color-blue-600);
   --color-primary-hover: var(--color-blue-700);
   --color-primary-active: var(--color-blue-800);
-  --color-primary-foreground: white;
+  --color-primary-foreground: var(--color-white);
 }
 ```
 
@@ -48,7 +48,7 @@ Purpose-based aliases referencing primitive tokens.
 ```css
 :root {
   --color-muted: var(--color-gray-100);
-  --color-muted-foreground: var(--color-gray-500);
+  --color-muted-foreground: var(--color-gray-600);
 }
 ```
 
@@ -67,7 +67,7 @@ Purpose-based aliases referencing primitive tokens.
 :root {
   --color-destructive: var(--color-red-600);
   --color-destructive-hover: var(--color-red-700);
-  --color-destructive-foreground: white;
+  --color-destructive-foreground: var(--color-white);
 }
 ```
 
@@ -75,17 +75,17 @@ Purpose-based aliases referencing primitive tokens.
 
 ```css
 :root {
-  --color-success: var(--color-green-600);
-  --color-success-foreground: white;
+  --color-success: var(--color-green-700);
+  --color-success-foreground: var(--color-white);
 
   --color-warning: var(--color-yellow-500);
   --color-warning-foreground: var(--color-gray-900);
 
   --color-error: var(--color-red-600);
-  --color-error-foreground: white;
+  --color-error-foreground: var(--color-white);
 
-  --color-info: var(--color-blue-500);
-  --color-info-foreground: white;
+  --color-info: var(--color-blue-600);
+  --color-info-foreground: var(--color-white);
 }
 ```
 
@@ -94,8 +94,8 @@ Purpose-based aliases referencing primitive tokens.
 ```css
 :root {
   --color-border: var(--color-gray-200);
-  --color-input: var(--color-gray-200);
-  --color-ring: var(--color-blue-500);
+  --color-input: var(--color-gray-500);
+  --color-ring: var(--color-blue-600);
 }
 ```
 
@@ -106,8 +106,8 @@ Purpose-based aliases referencing primitive tokens.
   /* Component internal spacing */
   --spacing-component-xs: var(--space-1);
   --spacing-component-sm: var(--space-2);
-  --spacing-component: var(--space-3);
-  --spacing-component-lg: var(--space-4);
+  --spacing-component: var(--space-4);
+  --spacing-component-lg: var(--space-6);
 
   /* Section spacing */
   --spacing-section-sm: var(--space-8);
@@ -152,17 +152,20 @@ Purpose-based aliases referencing primitive tokens.
   /* Opacity for disabled */
   --opacity-disabled: 0.5;
 
+  --duration-fast: var(--duration-150);
+  --duration-normal: var(--duration-200);
+  --duration-slow: var(--duration-300);
+
   /* Transitions */
   --transition-colors: color, background-color, border-color;
   --transition-transform: transform;
-  --transition-all: all;
 }
 ```
 
 ## Dark Mode Overrides
 
 ```css
-.dark {
+:root.dark {
   --color-background: var(--color-gray-950);
   --color-foreground: var(--color-gray-50);
 
@@ -182,7 +185,11 @@ Purpose-based aliases referencing primitive tokens.
   --color-accent-foreground: var(--color-gray-50);
 
   --color-border: var(--color-gray-800);
-  --color-input: var(--color-gray-800);
+  --color-input: var(--color-gray-400);
+  --color-ring: var(--color-blue-500);
+  --color-error: var(--color-red-400);
+  --color-error-foreground: var(--color-gray-950);
+  --color-secondary-hover: var(--color-gray-700);
 }
 ```
 
@@ -207,7 +214,7 @@ Purpose-based aliases referencing primitive tokens.
 
 ### Theme Switching
 
-Semantic tokens enable instant theme switching:
+Apply the selected theme to the document root. For nested themes, follow the [alias scoping guidance](token-architecture.md#dark-mode).
 
 ```js
 // Toggle dark mode

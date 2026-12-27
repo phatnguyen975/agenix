@@ -1,30 +1,21 @@
 # States and Variants
 
-Component state definitions and variant patterns.
+Use the [semantic tokens](semantic-tokens.md) and [primitive scales](primitive-tokens.md) for these CSS examples.
 
 ## Interactive States
 
-### State Definitions
+| State    | Trigger                  | Feedback                              |
+| -------- | ------------------------ | ------------------------------------- |
+| Default  | Ready for use            | Base appearance                       |
+| Hover    | Pointer over the control | Hover treatment                       |
+| Focus    | Focus enters the control | Visible keyboard indicator            |
+| Active   | Activation in progress   | Press feedback                        |
+| Disabled | Action unavailable       | Muted treatment and disabled behavior |
+| Pending  | Work in progress         | Progress indicator and status         |
 
-| State    | Trigger       | Visual Change      |
-| -------- | ------------- | ------------------ |
-| default  | None          | Base appearance    |
-| hover    | Mouse over    | Slight color shift |
-| focus    | Tab/click     | Focus ring         |
-| active   | Mouse down    | Darkest color      |
-| disabled | disabled attr | Reduced opacity    |
-| loading  | Async action  | Spinner + opacity  |
+### Combined States
 
-### State Priority
-
-When multiple states apply, priority (highest to lowest):
-
-1. disabled
-2. loading
-3. active
-4. focus
-5. hover
-6. default
+Specify combinations per property. A disabled action should not appear actionable on hover. A focused invalid field needs both a focus indicator and an error message. Keep persistent selection separate from the transient `:active` state. Use `aria-pressed` for a toggle button that stays pressed.
 
 ### State Transitions
 
@@ -34,6 +25,12 @@ When multiple states apply, priority (highest to lowest):
   transition-property: color, background-color, border-color, box-shadow;
   transition-duration: var(--duration-fast);
   transition-timing-function: ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interactive {
+    transition: none;
+  }
 }
 ```
 
@@ -47,24 +44,16 @@ When multiple states apply, priority (highest to lowest):
 
 ## Focus States
 
-### Focus Ring Spec
+### Focus Ring
 
 ```css
-/* Standard focus ring */
 .focusable:focus-visible {
-  outline: none;
-  box-shadow:
-    0 0 0 var(--ring-offset) var(--color-background),
-    0 0 0 calc(var(--ring-offset) + var(--ring-width)) var(--ring-color);
+  outline: var(--ring-width) solid var(--ring-color);
+  outline-offset: var(--ring-offset);
 }
 ```
 
-| Property     | Value              |
-| ------------ | ------------------ |
-| Ring width   | 2px                |
-| Ring offset  | 2px                |
-| Ring color   | primary (blue-500) |
-| Offset color | background         |
+Test the outline against adjacent surfaces and in forced colors. Check that sticky content and clipping do not hide focus.
 
 ### Focus Within
 
@@ -77,31 +66,18 @@ When multiple states apply, priority (highest to lowest):
 
 ## Disabled States
 
-### Visual Treatment
+Use native `disabled` where supported. To keep an unavailable control discoverable in the tab order, `aria-disabled="true"` can expose its state. [Suppress activation](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-disabled) in code for all input methods. CSS alone cannot block keyboard activation.
 
 ```css
-.disabled {
-  opacity: var(--opacity-disabled); /* 0.5 */
-  pointer-events: none;
+button:disabled,
+button[aria-disabled="true"] {
+  background: var(--color-muted);
+  color: var(--color-muted-foreground);
   cursor: not-allowed;
 }
 ```
 
-| Property       | Disabled Value   |
-| -------------- | ---------------- |
-| Opacity        | 50%              |
-| Pointer events | none             |
-| Cursor         | not-allowed      |
-| Background     | muted            |
-| Color          | muted-foreground |
-
-### Accessibility
-
-- Use `aria-disabled="true"` for semantic disabled
-- Use `disabled` attribute for form elements
-- Maintain sufficient contrast (3:1 minimum)
-
-## Loading States
+## Pending States
 
 ### Spinner Placement
 
@@ -112,54 +88,23 @@ When multiple states apply, priority (highest to lowest):
 | Card      | Center overlay         |
 | Page      | Center of viewport     |
 
-### Loading Treatment
+### Progress Feedback
 
-```css
-.loading {
-  position: relative;
-  pointer-events: none;
-}
-
-.loading::after {
-  content: "";
-  /* spinner styles */
-}
-
-.loading > * {
-  opacity: 0.7;
-}
-```
+Keep an accessible label, prevent duplicate requests and retain a predictable focus position. If a region is updating, clear `aria-busy` when complete. Place the status message outside the busy region so that feedback can be announced immediately.
 
 ## Error States
 
-### Visual Indicators
-
 ```css
-.error {
+[aria-invalid="true"] {
   border-color: var(--color-error);
-  color: var(--color-error);
 }
 
-.error:focus-visible {
-  box-shadow:
-    0 0 0 2px var(--color-background),
-    0 0 0 4px var(--color-error);
+.error-message {
+  color: var(--color-error);
 }
 ```
 
-| Element          | Error Treatment |
-| ---------------- | --------------- |
-| Input border     | red-500         |
-| Input focus ring | red/20%         |
-| Helper text      | red-600         |
-| Icon             | red-500         |
-
-### Error Messages
-
-- Position below input
-- Use error color
-- Include icon for accessibility
-- Clear on valid input
+Identify the field and explain recovery in text. Associate the message with the field. Preserve the focus outline, update the error as validation changes and remove the invalid state after correction.
 
 ## Variant Patterns
 
@@ -193,6 +138,9 @@ When multiple states apply, priority (highest to lowest):
   --component-height: 40px;
   --component-padding: var(--space-4);
   --component-font: var(--font-size-sm);
+  min-block-size: var(--component-height);
+  padding-inline: var(--component-padding);
+  font-size: var(--component-font);
 }
 
 .component.sm {
@@ -212,32 +160,33 @@ When multiple states apply, priority (highest to lowest):
 
 ### Color Contrast
 
-| Element                              | Minimum Ratio |
-| ------------------------------------ | ------------- |
-| Normal text                          | 4.5:1         |
-| Large text (24px+, or 18.66px+ bold) | 3:1           |
-| UI components                        | 3:1           |
-| Focus indicator                      | 3:1           |
+Check [WCAG 2.2 text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) and [non-text contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) for each applicable state and theme.
 
-### State Indicators
+| Level AA check                                                             | Minimum ratio |
+| -------------------------------------------------------------------------- | ------------- |
+| Normal text                                                                | 4.5:1         |
+| Large text (at least `18pt` or `14pt` bold)                                | 3:1           |
+| Visual cues needed to identify controls and states against adjacent colors | 3:1           |
 
-- Never rely on color alone
-- Use icons, text, or patterns
-- Ensure focus is visible
-- Provide loading announcements
+Inactive controls are exempt from these contrast minima. Keep them legible where practical. Pair color with text, shape or another cue.
 
-### ARIA States
+### State Examples
 
 ```html
-<!-- Disabled -->
-<button disabled aria-disabled="true">Submit</button>
+<button type="submit" disabled>Submit</button>
 
-<!-- Loading -->
-<button aria-busy="true" aria-describedby="loading-text">
-  <span id="loading-text" class="sr-only">Loading...</span>
-</button>
+<!-- Pending state with a separate status region -->
+<section aria-label="Results" aria-busy="true"></section>
+<p role="status">Updating results...</p>
 
-<!-- Error -->
-<input aria-invalid="true" aria-describedby="error-msg" />
-<span id="error-msg" role="alert">Error message</span>
+<label for="email">Email address</label>
+<input
+  id="email"
+  type="email"
+  aria-invalid="true"
+  aria-describedby="error-msg"
+/>
+<span id="error-msg" class="error-message"
+  >Enter an address like name@example.com.</span
+>
 ```

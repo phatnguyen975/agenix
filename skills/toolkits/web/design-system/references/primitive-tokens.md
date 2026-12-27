@@ -1,6 +1,6 @@
 # Primitive Tokens
 
-Raw design values - foundation of the design system.
+Use these example values as a scale for hand-authored CSS. The [JSON generator](token-architecture.md#json-format) uses a separate primitive prefix.
 
 ## Color Scales
 
@@ -8,6 +8,7 @@ Raw design values - foundation of the design system.
 
 ```css
 :root {
+  --color-white: #ffffff;
   --color-gray-50: #f9fafb;
   --color-gray-100: #f3f4f6;
   --color-gray-200: #e5e7eb;
@@ -46,6 +47,7 @@ Raw design values - foundation of the design system.
   /* Success - Green */
   --color-green-500: #22c55e;
   --color-green-600: #16a34a;
+  --color-green-700: #15803d;
 
   /* Warning - Yellow */
   --color-yellow-500: #eab308;
@@ -55,14 +57,14 @@ Raw design values - foundation of the design system.
   --color-red-500: #ef4444;
   --color-red-600: #dc2626;
 
-  /* Info - Blue */
-  --color-info: var(--color-blue-500);
+  --color-red-700: #b91c1c;
+  --color-red-400: #f87171;
 }
 ```
 
 ## Spacing Scale
 
-4px base unit system.
+The examples use a 4px step at a 16px root font size. Pixel equivalents change when the root size changes.
 
 ```css
 :root {
@@ -162,7 +164,7 @@ Raw design values - foundation of the design system.
 }
 ```
 
-## Motion / Duration
+## Motion Duration
 
 ```css
 :root {
@@ -174,15 +176,12 @@ Raw design values - foundation of the design system.
   --duration-500: 500ms;
   --duration-700: 700ms;
   --duration-1000: 1000ms;
-
-  /* Semantic durations */
-  --duration-fast: var(--duration-150);
-  --duration-normal: var(--duration-200);
-  --duration-slow: var(--duration-300);
 }
 ```
 
 ## Z-Index Scale
+
+Assign layer roles within a shared stacking context. A higher value cannot escape a parent stacking context.
 
 ```css
 :root {
