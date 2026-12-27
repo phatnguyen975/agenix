@@ -13,7 +13,7 @@ Explain how to obtain help without starting work. Leave host-specific invocation
 prefixes to the installed host.
 -->
 
-Use `agx-guide` for usage and step selection. The human selects and ends each workflow step. Do not select, advance, or end a step on the human's behalf. After the matching `END`, report the result and next eligible invocation, then wait for the human to invoke another step.
+Use `guide` for usage and step selection. The human selects and ends each workflow step. Do not select, advance, or end a step on the human's behalf. After the matching `END`, report the result and next eligible invocation, then wait for the human to invoke another step.
 
 Artifact approval covers the stated publication actions for the reviewed candidate only. Merge and production exposure each require separate authority. Verify applicable checks and actual remote results before claiming completion.
 
