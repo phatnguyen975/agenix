@@ -4,23 +4,19 @@ description: Audit and improve web accessibility following WCAG 2.2 guidelines. 
 license: MIT
 metadata:
   author: web-quality-skills
-  version: "2.0"
 ---
 
 # Accessibility (a11y)
 
-Comprehensive accessibility guidelines based on WCAG 2.2 and Lighthouse accessibility audits. Goal: make content usable by everyone, including people with disabilities.
+Use this skill to specify accessibility checks, audit a web interface or verify a fix. Start with the user's task and the states they must reach, including errors and recovery.
 
 ## Evidence-led audit workflow
 
-When a rendered page is available:
-
-1. Run a live Lighthouse Accessibility audit when that capability is available; with Chrome DevTools MCP, use `lighthouse_audit`. Use mobile navigation mode for a general public page or snapshot mode when reloading would lose authenticated or user-created state.
-2. Use failed audit nodes to localize the relevant component or template instead of searching the whole repository for generic patterns.
-3. Inspect a rendered accessibility-tree snapshot for names, roles, states, landmarks, and heading structure; with Chrome DevTools MCP, use `take_snapshot`. Exercise the affected flow with the keyboard.
-4. Fix the source, then re-run the same audit and manual interaction.
-
-If the live tools are unavailable, use Lighthouse CLI or axe for automated coverage and complete the same manual checks. Automated tools detect only a subset of accessibility barriers: a score of 100 is not WCAG conformance, and a low score does not replace issue-level evidence.
+1. **Scope the check.** Record the target WCAG version and level, page or component, task, build and supported environments. For design work, turn applicable [criteria](references/WCAG.md) into observable expectations. Mark checks that need a rendered interface as pending.
+2. **Inspect the source.** Trace semantics, labels, reading order, event handlers and focus changes. Report definite source defects even when the page cannot run. Leave runtime behavior unverified until observed.
+3. **Exercise the interface.** Inspect names, roles, states and relationships in the accessibility tree. Run an available tool such as axe or Lighthouse on the relevant states. Use a snapshot for an open dialog or other state a reload would discard. Trace reported nodes to their source and confirm the impact.
+4. **Check manually.** Follow the [testing checklist](#testing-checklist) for the affected task. A clean scan cannot establish conformance or predict what a screen reader announces.
+5. **Report and retest.** For each finding, give the criterion and level, location, steps, expected and observed behavior, user impact and suggested fix. When asked to implement, fix the source and repeat the same checks. Distinguish verified results, exceptions with reasons and untested states. Record browser, viewport, tool and assistive technology where used.
 
 ## WCAG Principles: POUR
 
@@ -33,17 +29,15 @@ If the live tools are unavailable, use Lighthouse CLI or axe for automated cover
 
 ## Conformance levels
 
-| Level   | Requirement            | Target                                                |
-| ------- | ---------------------- | ----------------------------------------------------- |
-| **A**   | Minimum accessibility  | Must pass                                             |
-| **AA**  | Standard compliance    | Should pass (legal requirement in many jurisdictions) |
-| **AAA** | Enhanced accessibility | Nice to have                                          |
+Level A covers all A criteria. AA includes A and AA. AAA includes all three levels. Use the requested target. If none is specified, label any working assumption.
+
+A scoped audit supports findings about the tested surface. A [conformance claim](https://www.w3.org/TR/WCAG22/#conformance-reqs) requires full pages and complete processes, accessibility-supported technologies and non-interference.
 
 ## Perceivable
 
-### Text alternatives (1.1)
+### Text alternatives (1.1.1)
 
-**Images require alt text:**
+Give informative images an equivalent text alternative. Describe the action of a linked image, hide purely decorative images from assistive technology and provide the key data behind complex graphics.
 
 ```html
 <!-- ❌ Missing alt -->
@@ -53,37 +47,37 @@ If the live tools are unavailable, use Lighthouse CLI or axe for automated cover
 <img src="chart.png" alt="Bar chart showing 40% increase in Q3 sales" />
 
 <!-- ✅ Decorative image (empty alt) -->
-<img src="decorative-border.png" alt="" role="presentation" />
+<img src="decorative-border.png" alt="" />
 
 <!-- ✅ Complex image with longer description -->
 <figure>
   <img
     src="infographic.png"
-    alt="2024 market trends infographic"
+    alt="Quarterly sales in 2024"
     aria-describedby="infographic-desc"
   />
   <figcaption id="infographic-desc">
-    <!-- Detailed description -->
+    Sales rose from 100 units in Q2 to 140 in Q3 and held steady in Q4.
   </figcaption>
 </figure>
 ```
 
-**Icon buttons need accessible names:**
+**Icon buttons need accessible names.** If a control has a visible text label, include that text in its accessible name (2.5.3).
 
 ```html
 <!-- ❌ No accessible name -->
 <button>
-  <svg><!-- menu icon --></svg>
+  <svg width="24" height="24"><!-- menu icon --></svg>
 </button>
 
 <!-- ✅ Using aria-label -->
 <button aria-label="Open menu">
-  <svg aria-hidden="true"><!-- menu icon --></svg>
+  <svg width="24" height="24" aria-hidden="true"><!-- menu icon --></svg>
 </button>
 
 <!-- ✅ Using visually hidden text -->
 <button>
-  <svg aria-hidden="true"><!-- menu icon --></svg>
+  <svg width="24" height="24" aria-hidden="true"><!-- menu icon --></svg>
   <span class="visually-hidden">Open menu</span>
 </button>
 ```
@@ -98,37 +92,34 @@ If the live tools are unavailable, use Lighthouse CLI or axe for automated cover
   padding: 0;
   margin: -1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
 }
 ```
 
-### Color contrast (1.4.3, 1.4.6)
+### Color contrast (1.4.3, 1.4.6, 1.4.11)
 
-| Text Size                          | AA minimum | AAA enhanced |
-| ---------------------------------- | ---------- | ------------ |
-| Normal text (< 18px / < 14px bold) | 4.5:1      | 7:1          |
-| Large text (≥ 18px / ≥ 14px bold)  | 3:1        | 4.5:1        |
-| UI components & graphics           | 3:1        | 3:1          |
+| Text                                   | AA minimum | AAA enhanced |
+| -------------------------------------- | ---------- | ------------ |
+| Normal                                 | 4.5:1      | 7:1          |
+| Large (at least `18pt` or `14pt` bold) | 3:1        | 4.5:1        |
+
+For typical Latin text, `18pt` equals `24px` and `14pt` is about `18.67px`. Compare the unrounded ratio against the threshold using actual foreground and background colors, including transparency. Check each theme and state. Incidental text, inactive controls and logotypes have exceptions.
+
+At AA, visual cues needed to identify controls, states or meaningful graphics generally need 3:1 against adjacent colors. Check the [non-text contrast exceptions](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) before reporting.
 
 ```css
-/* ❌ Low contrast (2.5:1) */
+/* ❌ Low contrast (2.85:1) */
 .low-contrast {
   color: #999;
   background: #fff;
 }
 
-/* ✅ Sufficient contrast (7:1) */
+/* ✅ Sufficient contrast (12.63:1) */
 .high-contrast {
   color: #333;
   background: #fff;
-}
-
-/* ✅ Focus states need contrast too (3:1 against background, WCAG 1.4.11) */
-:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
 }
 ```
 
@@ -145,15 +136,29 @@ If the live tools are unavailable, use Lighthouse CLI or axe for automated cover
 
 <!-- ✅ Color + icon + text -->
 <div class="field-error">
-  <input aria-invalid="true" aria-describedby="email-error" />
+  <label for="contact-email">Email</label>
+  <input
+    type="email"
+    id="contact-email"
+    aria-invalid="true"
+    aria-describedby="email-error"
+  />
   <span id="email-error" class="error-message">
-    <svg aria-hidden="true"><!-- error icon --></svg>
+    <svg width="16" height="16" aria-hidden="true"><!-- error icon --></svg>
     Please enter a valid email address
   </span>
 </div>
 ```
 
+### Resize and reflow (1.4.4, 1.4.10, 1.4.12)
+
+- Resize text to 200% and check for clipped text, lost controls or broken functionality.
+- Test vertically scrolling pages at `320` CSS pixels wide and horizontally scrolling content at `256` CSS pixels high. Preserve information and functionality without two-dimensional scrolling except where the layout requires it, such as a map or data table.
+- Apply user overrides together where the writing system supports them. Test line height of `1.5`, paragraph spacing of `2em`, letter spacing of `0.12em` and word spacing of `0.16em`. Check for overlap and truncation.
+
 ### Media alternatives (1.2)
+
+Check caption accuracy, timing, speakers and meaningful sounds. For prerecorded synchronized video, Level A allows audio description or an equivalent media alternative. At AA, provide audio description for important visuals missing from the soundtrack and captions for live synchronized audio. Verify actual playback in the target player.
 
 ```html
 <!-- Video with captions -->
@@ -165,12 +170,6 @@ If the live tools are unavailable, use Lighthouse CLI or axe for automated cover
     srclang="en"
     label="English"
     default
-  />
-  <track
-    kind="descriptions"
-    src="descriptions.vtt"
-    srclang="en"
-    label="Descriptions"
   />
 </video>
 
@@ -188,7 +187,7 @@ If the live tools are unavailable, use Lighthouse CLI or axe for automated cover
 
 ### Keyboard accessible (2.1)
 
-**All functionality must be keyboard accessible.** Prefer native interactive elements — `<button>`, `<a href>`, and form controls handle Enter/Space activation, focus, and assistive-tech semantics for free. Only add manual keyboard handling when you cannot use a native element.
+Test every action by keyboard, including alternatives to pointer gestures. The exception in 2.1.1 concerns functions that intrinsically depend on the path of movement, such as freehand drawing. Prefer native controls. Buttons support `Enter` and `Space`, while links activate with `Enter`.
 
 ```html
 <!-- ❌ Non-interactive element with click only: not focusable, no keyboard activation -->
@@ -198,50 +197,27 @@ If the live tools are unavailable, use Lighthouse CLI or axe for automated cover
 <button type="button" onclick="handleAction()">Open</button>
 ```
 
-```javascript
-// ✅ When you MUST use a non-interactive element (e.g. div with role="button"),
-// make it focusable AND handle keyboard activation. Do NOT add this to a native
-// <button> — Enter/Space already fire click, so you'd double-trigger.
-element.setAttribute("role", "button");
-element.setAttribute("tabindex", "0");
-element.addEventListener("click", handleAction);
-element.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" || e.key === " ") {
-    e.preventDefault();
-    handleAction();
-  }
-});
-```
+For custom controls, implement the expected [keyboard interaction](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/) and verify activation occurs once. Avoid positive `tabindex` values.
 
-**No keyboard traps.** Users must be able to Tab into and out of every component. Use the [modal focus trap pattern](references/A11Y-PATTERNS.md#modal-focus-trap) for dialogs—the native `<dialog>` element handles this automatically.
+**No keyboard traps.** Verify a keyboard exit from every component. If the exit requires unfamiliar keys, provide instructions. A [modal dialog](references/A11Y-PATTERNS.md#modal-focus-trap) keeps the background unavailable while open and offers a keyboard dismissal path.
 
 ### Focus visible (2.4.7)
 
+Keep native focus indicators or provide a visible replacement. Check against surrounding colors, including forced colors and every theme. A control's text color may disappear against the page background.
+
 ```css
-/* ❌ Never remove focus outlines */
-*:focus {
-  outline: none;
-}
-
-/* ✅ Use :focus-visible for keyboard-only focus */
-:focus {
-  outline: none;
-}
-
+/* Example for a light background. Verify the actual adjacent colors. */
 :focus-visible {
-  outline: 2px solid currentColor; /* inherits text color → already contrast-checked */
+  outline: 2px solid #005fcc;
   outline-offset: 2px;
-}
-
-/* ✅ Or pick a brand color and verify ≥3:1 contrast against every background it lands on */
-button:focus-visible {
-  box-shadow: 0 0 0 3px rgba(0, 95, 204, 0.5);
 }
 ```
 
 ### Focus not obscured (2.4.11) — new in 2.2
 
-When an element receives keyboard focus, it must not be entirely hidden by other author-created content such as sticky headers, footers, or overlapping panels. At Level AAA (2.4.12), no part of the focused element may be hidden.
+At AA, author-created content must not entirely hide the focused component. At AAA (2.4.12), no part may be hidden. Check the component separately from its focus indicator. For [user-opened overlays](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html), check whether the user can reveal focus without advancing it.
+
+Match scroll offsets to actual sticky bars and verify both directions at different zoom levels.
 
 ```css
 /* ✅ Account for sticky headers when scrolling to focused elements */
@@ -258,11 +234,11 @@ When an element receives keyboard focus, it must not be entirely hidden by other
 
 ### Skip links (2.4.1)
 
-Provide a skip link so keyboard users can bypass repetitive navigation. See the [skip link pattern](references/A11Y-PATTERNS.md#skip-link) for full markup and styles.
+Check for a way to bypass repeated blocks. A [skip link](references/A11Y-PATTERNS.md#skip-link) provides direct keyboard access to main content. Verify where the next `Tab` lands after activation.
 
 ### Target size (2.5.8) — new in 2.2
 
-Interactive targets must be at least **24 × 24 CSS pixels** (AA). Exceptions: inline text links, elements where the browser controls the size, and targets where a 24px circle centered on the bounding box does not overlap another target.
+At AA, check whether a `24 × 24` CSS pixel square fits inside the pointer target. For undersized targets, center a circle of diameter `24` CSS pixels on each bounding box. For the spacing exception, these circles must avoid other targets and each other's interiors. Also check equivalent controls on the page, inline targets, unmodified browser sizing and essential presentation. See [target size examples](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html).
 
 ```css
 /* ✅ Minimum target size */
@@ -270,6 +246,7 @@ button,
 [role="button"],
 input[type="checkbox"] + label,
 input[type="radio"] + label {
+  display: inline-flex;
   min-width: 24px;
   min-height: 24px;
 }
@@ -286,53 +263,39 @@ input[type="radio"] + label {
 
 ### Dragging movements (2.5.7) — new in 2.2
 
-Any action that requires dragging must have a single-pointer alternative (e.g., buttons, inputs). See the [dragging movements pattern](references/A11Y-PATTERNS.md#dragging-movements) for a sortable-list example.
+Provide a click or tap alternative to dragging, such as [move buttons](references/A11Y-PATTERNS.md#dragging-movements). Keyboard shortcuts alone do not satisfy this check. Exceptions cover essential dragging and unmodified browser behavior.
 
 ### Timing (2.2)
 
-```javascript
-// Allow users to extend time limits
-function showSessionWarning() {
-  const modal = createModal({
-    title: "Session Expiring",
-    content: "Your session will expire in 2 minutes.",
-    actions: [
-      { label: "Extend session", action: extendSession },
-      { label: "Log out", action: logout },
-    ],
-    timeout: 120000,
-  });
-}
-```
+For a content time limit, let users disable it beforehand, adjust it to at least ten times the default beforehand, or extend it. For extension, warn users with at least 20 seconds to act and permit at least ten simple extensions. Check [timing exceptions](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html) for real-time events, essential limits and durations over 20 hours.
 
-### Motion (2.3)
+### Motion and flashing (2.2.2, 2.3)
+
+- For nonessential automatic movement, blinking or scrolling lasting over five seconds alongside other content, provide pause, stop or hide controls. Automatic updates alongside content also need a control or adjustable frequency, even for shorter periods.
+- Avoid more than three flashes in any one-second period. For Level A, higher rates require evidence that the general and red flash thresholds are met.
+- Respect reduced motion preferences. Disable nonessential interaction animation without hiding content or breaking state changes (2.3.3, AAA).
 
 ```css
-/* Respect reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  .panel {
+    animation: none;
+    transition: none;
   }
 }
 ```
 
 ## Understandable
 
-### Page language (3.1.1)
+### Page and passage language (3.1.1, 3.1.2)
 
 ```html
-<!-- ❌ No language specified -->
-<html>
-  <!-- ✅ Language specified -->
-  <html lang="en">
-    <!-- ✅ Language changes within page -->
+<html lang="en">
+  <head>
+    <title>French greetings</title>
+  </head>
+  <body>
     <p>The French word for hello is <span lang="fr">bonjour</span>.</p>
-  </html>
+  </body>
 </html>
 ```
 
@@ -351,19 +314,19 @@ function showSessionWarning() {
 
 ### Consistent help (3.2.6) — new in 2.2
 
-If a help mechanism (contact info, chat widget, FAQ link, self-help option) is repeated across multiple pages, it must appear in the **same relative order** each time. Users who rely on consistent placement shouldn't have to hunt for help on every page.
+Keep repeated help options such as contact details, chat or FAQ links in the same relative order within a set of pages unless the user initiates a change.
 
 ### Form labels (3.3.2)
 
-Every input needs a programmatically associated label. See the [form labels pattern](references/A11Y-PATTERNS.md#form-labels) for explicit, implicit, and instructional examples.
+Provide visible labels or instructions for user input and associate them programmatically. Group related controls with a `<fieldset>` and `<legend>` where appropriate. See the [form labels pattern](references/A11Y-PATTERNS.md#form-labels) for explicit, implicit, and instructional examples.
 
 ### Error handling (3.3.1, 3.3.3)
 
-Announce errors to screen readers with `role="alert"` or `aria-live`, set `aria-invalid="true"` on invalid fields, and focus the first error on submit. See the [error handling pattern](references/A11Y-PATTERNS.md#error-handling) for full markup and JS.
+Identify invalid fields in text and suggest corrections when known and safe. Associate the message with the field and choose one clear notification path. See [error handling](references/A11Y-PATTERNS.md#error-handling).
 
 ### Redundant entry (3.3.7) — new in 2.2
 
-Don't force users to re-enter information they already provided in the same session. Auto-populate from earlier steps, or let users select from previously entered values. Exceptions: security re-confirmation and content that has expired.
+Within a single process, populate required repeat information automatically or let users select values they entered or received earlier. Exceptions apply when repetition is essential, needed for security or the information is no longer valid.
 
 ```html
 <!-- ✅ Auto-fill shipping address from billing -->
@@ -379,14 +342,15 @@ Don't force users to re-enter information they already provided in the same sess
 
 ### Accessible authentication (3.3.8) — new in 2.2
 
-Login flows must not rely on cognitive function tests (e.g., remembering a password, solving a puzzle) unless at least one of:
+Check each authentication step, including one-time codes. If it requires recall, transcription or puzzle solving, verify at least one of the following conditions.
 
-- A copy-paste or autofill mechanism is available
-- An alternative method exists (e.g., passkey, SSO, email link)
-- The test uses object recognition or personal content (AA only; AAA removes this exception)
+- A mechanism such as paste or password manager support actually assists with the test
+- An alternative avoids the cognitive test, such as a passkey
+- The test uses object recognition or non-text content the user supplied (AA only, AAA removes this exception)
 
 ```html
 <!-- ✅ Allow paste in password fields -->
+<label for="password">Password</label>
 <input type="password" id="password" autocomplete="current-password" />
 
 <!-- ✅ Offer passwordless alternatives -->
@@ -401,13 +365,13 @@ Login flows must not rely on cognitive function tests (e.g., remembering a passw
 **Prefer native elements:**
 
 ```html
-<!-- ❌ ARIA role on div -->
+<!-- ❌ Role and focus alone do not implement keyboard activation -->
 <div role="button" tabindex="0">Click me</div>
 
 <!-- ✅ Native button -->
 <button>Click me</button>
 
-<!-- ❌ ARIA checkbox -->
+<!-- ❌ Missing focus and interaction behavior -->
 <div role="checkbox" aria-checked="false">Option</div>
 
 <!-- ✅ Native checkbox -->
@@ -418,60 +382,27 @@ Login flows must not rely on cognitive function tests (e.g., remembering a passw
 
 ### Live regions (4.1.3)
 
-Use `aria-live` regions to announce dynamic content changes without moving focus. See the [live regions pattern](references/A11Y-PATTERNS.md#live-regions-and-notifications) for markup and a `showNotification()` helper.
+Expose status messages such as result counts or save confirmations without moving focus. Use [live regions](references/A11Y-PATTERNS.md#live-regions-and-notifications) selectively and verify announcements with assistive technology.
 
 ## Testing checklist
 
-### Automated testing
+Use the applicable checks for each state, including loading, success, validation failure and recovery.
 
-Prefer a live Lighthouse audit that returns failing rendered nodes directly to the agent. With Chrome DevTools MCP, this is `lighthouse_audit`. Otherwise:
-
-```bash
-# Lighthouse accessibility audit
-npx lighthouse https://example.com --only-categories=accessibility
-
-# axe-core
-npm install @axe-core/cli -g
-axe https://example.com
-```
-
-### Manual testing
-
-- [ ] **Keyboard navigation:** Tab through entire page, use Enter/Space to activate
-- [ ] **Screen reader:** Test with VoiceOver (Mac), NVDA (Windows), or TalkBack (Android)
-- [ ] **Zoom:** Content usable at 200% zoom
-- [ ] **High contrast:** Test with Windows High Contrast Mode
-- [ ] **Reduced motion:** Test with `prefers-reduced-motion: reduce`
-- [ ] **Focus order:** Logical and follows visual order
-- [ ] **Target size:** Interactive elements meet 24×24px minimum
-
-See the [screen reader commands reference](references/A11Y-PATTERNS.md#screen-reader-commands) for VoiceOver and NVDA shortcuts.
+- [ ] **Structure.** Check page title, language, landmarks, headings, table headers, reading order, links and meaningful alternatives.
+- [ ] **Keyboard.** Complete the flow with `Tab`, `Shift+Tab` and control-specific keys. Check bypass navigation, focus order, visible focus, overlays and focus return.
+- [ ] **Screen reader.** Navigate by structure and controls. Verify names, states, instructions, errors and announcements with a supported [screen reader](references/A11Y-PATTERNS.md#screen-reader-commands).
+- [ ] **Presentation.** Check contrast, color-independent cues, forced colors, [text resizing, spacing and reflow](#resize-and-reflow-144-1410-1412).
+- [ ] **Pointer and touch.** Check target spacing, alternatives to dragging and gestures, and whether hover or focus content stays reachable and can be dismissed where required.
+- [ ] **Media and time.** Check alternatives, playback controls, reduced motion, flashing and time limits.
+- [ ] **Input.** Check autocomplete, error recovery, repeated entry, authentication and confirmation of high-impact submissions.
 
 ## Common issues by impact
 
-### Critical (fix immediately)
+Prioritize by the consequence for the user, frequency and available workarounds. Report WCAG level separately from severity.
 
-1. Missing form labels
-2. Missing image alt text
-3. Insufficient color contrast
-4. Keyboard traps
-5. No focus indicators
-
-### Serious (fix before launch)
-
-1. Missing page language
-2. Missing heading structure
-3. Non-descriptive link text
-4. Auto-playing media
-5. Missing skip links
-
-### Moderate (fix soon)
-
-1. Missing ARIA labels on icons
-2. Inconsistent navigation
-3. Missing error identification
-4. Timing without controls
-5. Missing landmark regions
+- **Blocked task.** A keyboard trap prevents checkout or an inaccessible authentication step prevents sign-in.
+- **Major difficulty.** A user has to search the entire form to locate an error.
+- **Extra effort.** Repeated navigation slows access to content despite an available alternative route.
 
 ## References
 
