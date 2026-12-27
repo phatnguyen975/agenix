@@ -87,4 +87,4 @@ Use active voice by default. Label an action with its outcome, such as `Save cha
 
 Explain what went wrong and how to recover. Preserve valid input where possible. Match the next step to the cause of an empty view. Offer `Create your first report` on first use or `Clear filters` when active filters hide all results.
 
-Match the tone to the brand and audience. Prefer plain verbs and sentence case where the language allows. Let each written element do exactly one job.
+Match the tone to the brand and audience. Prefer plain verbs and sentence case. Use title case where brand or platform conventions call for it. Respect the language’s capitalization rules.
