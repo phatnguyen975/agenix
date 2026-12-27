@@ -3,7 +3,7 @@ name: data-impact-analysis
 description: Create, revise, or review a data impact analysis. Assess how changes to schemas, reads, writes, derived values, integrity rules, or retention affect stored data and its consumers.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Data Impact Analysis

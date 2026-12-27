@@ -4,7 +4,7 @@ description: Define the approved specification and applicable contracts for an o
 disable-model-invocation: true
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Agenix Spec

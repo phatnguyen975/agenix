@@ -3,7 +3,7 @@ name: incremental-implementation
 description: Implement scoped changes in small, verifiable increments. Use when the work benefits from frequent feedback and verification of the combined result.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Incremental Implementation

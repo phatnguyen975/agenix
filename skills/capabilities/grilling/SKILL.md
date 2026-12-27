@@ -3,7 +3,7 @@ name: grilling
 description: Interview the user in focused rounds to clarify intent, test consequential assumptions, and resolve open choices in an idea, plan, or decision. Use when asked for an interview or when several unresolved choices could materially change the outcome. Handle isolated clarifications and verifiable facts directly.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Grilling

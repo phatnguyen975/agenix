@@ -3,7 +3,7 @@ name: codebase-design
 description: Design, evolve, or review how a codebase is organized. Use when deciding where code belongs, how its parts fit together, or what structural changes would make it easier to maintain.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Codebase Design

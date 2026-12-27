@@ -3,7 +3,7 @@ name: tdd
 description: Use Red–Green–Refactor for features, fixes, and other changes to executable behavior. Verify behavior-preserving refactors or derive behavior-focused test cases when only test design is requested.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Test-Driven Development

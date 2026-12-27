@@ -3,7 +3,7 @@ name: prd-writing
 description: Create or revise a Product Requirements Document (PRD) for a product or significant feature. Use to clarify product decisions and connect user needs, outcomes, scope, traceable product requirements and success criteria.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # PRD Writing

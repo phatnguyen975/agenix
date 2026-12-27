@@ -3,7 +3,7 @@ name: code-simplification
 description: Simplify code with passing tests for the affected behavior. Use for a focused refactor that makes code easier to understand while preserving observable behavior, or for a read-only assessment of such opportunities. Route bug fixes, feature changes, performance tuning, and architectural rewrites separately.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Code Simplification

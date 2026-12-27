@@ -4,7 +4,7 @@ description: Prepare the approved product foundation and verified project enviro
 disable-model-invocation: true
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Agenix Scaffold

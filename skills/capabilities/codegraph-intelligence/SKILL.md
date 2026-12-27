@@ -3,7 +3,7 @@ name: codegraph-intelligence
 description: Use the colbymchenry/codegraph CLI and a usable project index to map unfamiliar code, trace symbol relationships, assess change impact, or identify candidate tests for changed files.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # CodeGraph Intelligence

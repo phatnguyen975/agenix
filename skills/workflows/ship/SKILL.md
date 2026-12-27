@@ -4,7 +4,7 @@ description: Verify and publish delivery for an approved ticket or feature. Use 
 disable-model-invocation: true
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Agenix Ship

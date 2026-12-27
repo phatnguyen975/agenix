@@ -3,7 +3,7 @@ name: api-contract-design
 description: Design, revise or review API contracts for network and messaging interfaces. Use when choosing a protocol, specifying what consumers can rely on, or assessing compatibility with existing clients and integrations.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # API Contract Design

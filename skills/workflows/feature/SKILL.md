@@ -4,7 +4,7 @@ description: Define demonstrable product features, PRD coverage and delivery dep
 disable-model-invocation: true
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Agenix Feature

@@ -3,7 +3,7 @@ name: code-review
 description: Review a bounded code change against its requirements and relevant quality criteria. Use for a diff, commit, branch, pull request, working tree, or selected files when the goal is evidence-backed findings, coverage, and a verdict.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Code Review

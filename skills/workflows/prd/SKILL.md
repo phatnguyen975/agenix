@@ -4,7 +4,7 @@ description: Establish or amend the product requirements baseline with the expli
 disable-model-invocation: true
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Agenix PRD

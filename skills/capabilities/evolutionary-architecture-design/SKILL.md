@@ -3,7 +3,7 @@ name: evolutionary-architecture-design
 description: Design a new software architecture or evolve an existing one. Use for system blueprints or decisions about boundaries, interactions, deployment, or other choices that materially affect architectural drivers. Compare trade-offs, record significant decisions, and guide incremental change with architectural fitness functions.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Evolutionary Architecture Design

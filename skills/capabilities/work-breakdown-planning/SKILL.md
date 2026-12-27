@@ -3,7 +3,7 @@ name: work-breakdown-planning
 description: Break down scoped work into verifiable slices for handoff or execution. Define what each slice must deliver, how to verify acceptance, and which prerequisites determine execution order.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Work Breakdown Planning

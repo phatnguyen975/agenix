@@ -3,7 +3,7 @@ name: ci-cd-engineering
 description: Build and maintain reliable CI/CD pipelines for automated verification and safe software delivery. Use when deciding how checks should run and which results should block a merge or release.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # CI/CD Engineering

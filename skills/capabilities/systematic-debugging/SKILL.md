@@ -3,7 +3,7 @@ name: systematic-debugging
 description: Investigate unexpected or intermittent failures, incorrect results, and performance regressions. Test hypotheses to identify root causes and verify authorized fixes or mitigations.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Systematic Debugging

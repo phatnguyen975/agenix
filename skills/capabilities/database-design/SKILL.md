@@ -3,7 +3,7 @@ name: database-design
 description: Design an initial relational or document database model for a system or feature. Use for logical data models and for physical table or collection design driven by business rules and access patterns.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Database Design

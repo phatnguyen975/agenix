@@ -3,7 +3,7 @@ name: ideation
 description: Explore or compare materially different directions for an open product, feature, or process idea. Use when the direction choice still matters, or to turn the resulting choice into a concept with explicit trade-offs and a validation plan.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Ideation

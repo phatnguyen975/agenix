@@ -3,7 +3,7 @@ name: spec-writing
 description: Create or revise a specification for a feature. Use to clarify observable behavior and business rules, define applicable state transitions and quality criteria, and trace requirements to concrete acceptance scenarios.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Spec Writing

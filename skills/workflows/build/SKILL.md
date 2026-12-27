@@ -4,7 +4,7 @@ description: Prepare and carry out an approved ticket's work with scoped verific
 disable-model-invocation: true
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Agenix Build

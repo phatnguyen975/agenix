@@ -4,7 +4,7 @@ description: Assess an approved ticket's candidate and evidence before delivery.
 disable-model-invocation: true
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Agenix Review

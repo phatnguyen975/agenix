@@ -4,7 +4,7 @@ description: Choose a delivery strategy and plan verifiable tickets for an appro
 disable-model-invocation: true
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Agenix Plan

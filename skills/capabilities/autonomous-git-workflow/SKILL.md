@@ -3,7 +3,7 @@ name: autonomous-git-workflow
 description: Perform scoped Git work while preserving unrelated changes. Use for repository history, branches, worktrees, commits, synchronization, conflicts, pushes, pull requests, authorized merges, recovery, and releases.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Autonomous Git Workflow

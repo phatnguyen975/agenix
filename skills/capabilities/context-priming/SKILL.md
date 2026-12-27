@@ -3,7 +3,7 @@ name: context-priming
 description: Load and reconcile the context needed to start, resume, or refocus a task. Use for an unfamiliar work area, a resumed or reset session, a material scope change, or signs that current context is stale or incomplete.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Context Priming

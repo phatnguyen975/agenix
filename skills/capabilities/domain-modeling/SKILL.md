@@ -3,7 +3,7 @@ name: domain-modeling
 description: Create or revise domain models. Use when clarifying a domain's concepts, language, responsibilities, rules, behavior, or boundaries. Apply Domain-Driven Design (DDD) patterns where they help explain the domain.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Domain Modeling

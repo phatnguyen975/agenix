@@ -3,7 +3,7 @@ name: test-strategy-design
 description: Design, revise, or assess a risk-based test strategy. Use when deciding what to verify, where and when checks should run, or whether planned or existing checks provide the evidence a decision requires.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Test Strategy Design

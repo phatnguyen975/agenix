@@ -3,7 +3,7 @@ name: guide
 description: Explain how to use Agenix workflows, choose a step, resume work or troubleshoot plugin access. Use when someone asks for Agenix guidance.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Agenix Guide

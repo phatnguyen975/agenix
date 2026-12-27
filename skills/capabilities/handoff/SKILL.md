@@ -3,7 +3,7 @@ name: handoff
 description: Write a Markdown handoff when pausing or transferring unfinished work to another session, agent, or person. Preserve the goal, current state, decisions, evidence, blockers, and the next action so the recipient can resume.
 metadata:
   author: phatnguyen975
-  version: "1.0"
+  version: "1.0.0"
 ---
 
 # Handoff
