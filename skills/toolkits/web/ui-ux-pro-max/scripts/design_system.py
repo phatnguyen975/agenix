@@ -14,18 +14,83 @@ Usage:
     result = generate_design_system("SaaS dashboard", "My Project", persist=True, page="dashboard", output_dir="/path/to/project")
 """
 
+from __future__ import annotations
+
 import csv
 import io
 import json
 import os
 import re
 import sys
-import tempfile
+import unicodedata
 from datetime import datetime
 from pathlib import Path
+from typing import Final, TypedDict, cast
 
-from core import DATA_DIR, search
-from reasoning_contract import apply_decision_rules, parse_decision_rules
+from core import DATA_DIR, Row, Rows, SearchResult, search
+from design_common import (
+    _CHINESE_TYPOGRAPHY,
+    MAX_SLUG_LENGTH,
+    SEMANTIC_COLOR_ENTRIES,
+    Design,
+    DesignDraft,
+    PreviewResult,
+    _button_outline_text_color,
+    _chinese_script,
+    _contrast_ratio,
+    _infer_chinese_lang,
+    _palette_is_dark,
+    _relative_luminance,
+    _write_persisted_file,
+    resolve_preview_locale,
+    safe_slug,
+)
+from reasoning_contract import ActivatedRule, apply_decision_rules, parse_decision_rules
+
+__all__ = [
+    "BOX_WIDTH",
+    "MAX_SLUG_LENGTH",
+    "SEMANTIC_COLOR_ENTRIES",
+    "_HEX6",
+    "DataFileError",
+    "Design",
+    "DesignSystemGenerator",
+    "GenerationResult",
+    "Overrides",
+    "Reasoning",
+    "ResolvedTier",
+    "SavedFiles",
+    "Tier",
+    "Tokens",
+    "_chinese_script",
+    "_contrast_ratio",
+    "_detect_page_type",
+    "_filter_anti_patterns_for_mode",
+    "_infer_chinese_lang",
+    "_light_mode_search_query",
+    "_mode_support_labels",
+    "_palette_is_dark",
+    "_query_wants_dark",
+    "_relative_luminance",
+    "_resolve_color_mode",
+    "_select_palette_for_mode",
+    "_style_is_dark_primary",
+    "ansi_ljust",
+    "build_design_tokens",
+    "display_width",
+    "format_ascii_box",
+    "format_markdown",
+    "format_master_md",
+    "format_page_override_md",
+    "format_tokens_css",
+    "format_tokens_dtcg",
+    "generate_design_system",
+    "hex_to_ansi",
+    "persist_design_system",
+    "resolve_preview_locale",
+    "safe_slug",
+    "section_header",
+]
 
 # Force UTF-8 for stdout/stderr to handle emojis/box-drawing chars on Windows (cp1252 default)
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -35,6 +100,89 @@ if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
 
 
 # ============ CONFIGURATION ============
+class SearchHints(TypedDict):
+    pattern: str
+    color_mood: str
+    typography_mood: str
+    constraints: list[str]
+
+
+class Reasoning(SearchHints):
+    style_priority: list[str]
+    key_effects: str
+    anti_patterns: str
+    decision_rules: dict[str, list[str]]
+    activated_rules: list[ActivatedRule]
+    preferred_mode: str | None
+    is_default: bool
+    severity: str
+
+
+class _DialOptions(TypedDict, total=False):
+    tier: str
+    style_keywords: list[str]
+    spacing: Row
+
+
+class Tier(_DialOptions):
+    label: str
+
+
+class ResolvedTier(Tier):
+    value: int
+
+
+class Overrides(TypedDict):
+    page_type: str
+    layout: Row
+    spacing: Row
+    typography: Row
+    colors: Row
+    components: list[str]
+    unique_components: list[str]
+    recommendations: list[str]
+
+
+TokenGroup = dict[str, Row]
+_BaseTokens = TypedDict(
+    "_BaseTokens",
+    {
+        "$schema": str,
+        "$description": str,
+        "color": TokenGroup,
+        "font": TokenGroup,
+        "semantic": dict[str, TokenGroup],
+    },
+)
+
+
+class Tokens(_BaseTokens, total=False):
+    space: TokenGroup
+
+
+TokenTree = dict[str, "str | TokenTree"]
+
+
+class _SavedPaths(TypedDict):
+    status: str
+    design_system_dir: str
+    created_files: list[str]
+    master_file: str
+
+
+class SavedFiles(_SavedPaths, total=False):
+    message: str
+    page_file: str
+
+
+class GenerationResult(TypedDict):
+    text: str
+    design_system: Design
+    persistence: SavedFiles | None
+    preview: PreviewResult | None
+    tokens: Tokens | None
+
+
 REASONING_FILE = "ui-reasoning.csv"
 
 SEARCH_CONFIG = {
@@ -45,30 +193,10 @@ SEARCH_CONFIG = {
     "typography": {"max_results": 2},
 }
 
-SEMANTIC_COLOR_ENTRIES = (
-    ("Primary", "primary", "--color-primary"),
-    ("On Primary", "on_primary", "--color-on-primary"),
-    ("Secondary", "secondary", "--color-secondary"),
-    ("On Secondary", "on_secondary", "--color-on-secondary"),
-    ("Accent/CTA", "accent", "--color-accent"),
-    ("On Accent/CTA", "on_accent", "--color-on-accent"),
-    ("Background", "background", "--color-background"),
-    ("Foreground", "foreground", "--color-foreground"),
-    ("Card", "card", "--color-card"),
-    ("Card Foreground", "card_foreground", "--color-card-foreground"),
-    ("Muted", "muted", "--color-muted"),
-    ("Muted Foreground", "muted_foreground", "--color-muted-foreground"),
-    ("Border", "border", "--color-border"),
-    ("Destructive", "destructive", "--color-destructive"),
-    ("On Destructive", "on_destructive", "--color-on-destructive"),
-    ("Ring", "ring", "--color-ring"),
-)
-
 # ============ DESIGN DIALS (1-10) ============
-# Inspired by taste-skill's DESIGN_VARIANCE / MOTION_INTENSITY / VISUAL_DENSITY
-# knobs: three optional 1-10 sliders that bias the existing query-based search
+# Three optional 1-10 sliders that bias the existing query-based search
 # instead of replacing it. Each dial buckets into a low/mid/high tier.
-DIAL_TIERS = {
+DIAL_TIERS: dict[str, list[tuple[int, int, Tier]]] = {
     "variance": [
         (
             1,
@@ -164,7 +292,7 @@ DIAL_TIERS = {
 }
 
 
-def _resolve_dial(dial_name: str, value) -> dict:
+def _resolve_dial(dial_name: str, value: int | None) -> ResolvedTier | None:
     """Bucket a 1-10 dial value into its tier config. Returns None if value is None."""
     if value is None:
         return None
@@ -173,6 +301,137 @@ def _resolve_dial(dial_name: str, value) -> dict:
         if lo <= value <= hi:
             return {**info, "value": value}
     return None
+
+
+# ============ DENSE / INTERNAL APP-SHELL COHERENCE ============
+_HIGH_DENSITY_THRESHOLD = 7
+
+_INTERNAL_TOOL_QUERY_MARKERS = (
+    "admin",
+    "back-office",
+    "back office",
+    "backoffice",
+    "operations",
+    "dispatch",
+    "erp",
+    "internal tool",
+    "console",
+    "workbench",
+    "control panel",
+)
+
+_LANDING_QUERY_MARKERS = (
+    "landing",
+    "landing page",
+    "marketing",
+    "homepage",
+    "home page",
+    "waitlist",
+    "coming soon",
+)
+
+_BLUR_HEAVY_STYLE_MARKERS = (
+    "glassmorphism",
+    "liquid glass",
+    "spatial ui",
+    "frosted glass",
+    "backdrop blur",
+    "backdrop-blur",
+    "optical glass",
+)
+
+_DENSE_APP_STYLE_PRIORITY = [
+    "Data-Dense Dashboard",
+    "Flat Design",
+    "Minimalism & Swiss Style",
+    "Real-Time Monitoring",
+]
+
+_LANDING_PATTERN_MARKERS = (
+    "landing",
+    "hero",
+    "cta",
+    "conversion",
+    "funnel",
+    "waitlist",
+    "lead magnet",
+    "webinar",
+    "pricing",
+)
+
+_APP_SHELL_PATTERN = {
+    "Pattern Name": "App Shell (Sidebar + Filterable Data Table + Detail Panel)",
+    "Section Order": (
+        "Sidebar / Top Navigation > Filter & Search Bar > KPI / Status Strip > "
+        "Primary Data Table > Detail Panel"
+    ),
+    "Primary CTA Placement": "Toolbar action buttons (no marketing hero or trial CTA)",
+    "Color Strategy": "High-contrast neutral surfaces, crisp 1px borders, semantic status badges",
+    "Conversion Optimization": (
+        "Internal application workflow — optimize for scan speed, keyboard navigation, "
+        "and data density rather than marketing conversion."
+    ),
+}
+
+
+def _matches_phrase(text: str, markers: tuple[str, ...]) -> bool:
+    if not text:
+        return False
+    lower = text.lower()
+    return any(re.search(r"\b" + re.escape(m) + r"\b", lower) for m in markers)
+
+
+def _query_wants_app_shell(query: str, density: int | None = None) -> bool:
+    """Return True when the density dial (>=7) or internal-tool query terms signal a dense internal app."""
+    if density is not None and density >= _HIGH_DENSITY_THRESHOLD:
+        return True
+    if _matches_phrase(query, _LANDING_QUERY_MARKERS):
+        return False
+    return _matches_phrase(query, _INTERNAL_TOOL_QUERY_MARKERS)
+
+
+def _query_wants_dense_style(query: str, density: int | None = None) -> bool:
+    """Return True when high density (>=7) or internal-tool query terms should exclude blur-heavy styles."""
+    return _query_wants_app_shell(query, density=density)
+
+
+def _style_is_blur_heavy(style: Row) -> bool:
+    """Return True when a style relies on glass/blur translucency unsuitable for dense tables."""
+    if not style:
+        return False
+    haystack = " ".join(
+        str(style.get(field, "") or "")
+        for field in ("Style Category", "Style ID", "Keywords", "Effects & Animation")
+    ).lower()
+    return any(marker in haystack for marker in _BLUR_HEAVY_STYLE_MARKERS)
+
+
+def _pattern_is_landing(pattern_row: Row, fallback_name: str = "") -> bool:
+    """Return True when a pattern row describes a marketing/landing structure."""
+    haystack = " ".join(
+        str(v or "")
+        for v in (
+            (pattern_row or {}).get("Pattern Name", fallback_name),
+            (pattern_row or {}).get("Section Order", ""),
+        )
+    ).lower()
+    return any(marker in haystack for marker in _LANDING_PATTERN_MARKERS)
+
+
+def _collect_dial_conflicts(density_info: ResolvedTier | None, style: Row) -> list[str]:
+    """Report any remaining tension between requested dials and the resolved style."""
+    conflicts: list[str] = []
+    if (
+        density_info
+        and density_info["value"] >= _HIGH_DENSITY_THRESHOLD
+        and _style_is_blur_heavy(style)
+    ):
+        style_name = (style or {}).get("Style Category", "selected style")
+        conflicts.append(
+            f"Density {density_info['value']}/10 ({density_info['label']}) conflicts with "
+            + f"blur-heavy style '{style_name}'; prefer opaque surfaces and crisp 1px borders on dense tables."
+        )
+    return conflicts
 
 
 # ============ COLOR MODE RESOLUTION ============
@@ -204,54 +463,26 @@ _DARK_QUERY_MARKERS = (
     "night mode",
     "midnight",
     "oled",
+    "amoled",
+)
+
+_THEME_QUERY_RE = re.compile(
+    r"\b(?:(?P<negated>no|not|without|avoid)\s+(?:(?:use|using|a)\s+)?)?"
+    + r"(?:(?P<light>light[\s-]+(?:modes?|themes?|ui))|"
+    + r"dark[\s-]*(?:modes?|themes?|ui)|night[\s-]+mode)\b",
+    re.IGNORECASE,
 )
 
 # Anti-pattern clauses that contradict a resolved dark mode.
 _DARK_ANTI_PATTERN_MARKERS = ("dark mode", "dark modes", "dark theme")
-
-# Relative luminance below which a Background hex counts as a dark surface.
-# #1F2937 (the lightest dark background in colors.csv) sits at ~0.026 and
-# #E8ECF1 (the darkest light background) at ~0.79, so the gap is wide.
-_DARK_BACKGROUND_MAX_LUMINANCE = 0.18
-
-
-def _relative_luminance(hex_color: str):
-    """WCAG relative luminance of a #RRGGBB string, or None if unparseable."""
-    if not hex_color:
-        return None
-    value = hex_color.strip().lstrip("#")
-    if len(value) == 3:
-        value = "".join(c * 2 for c in value)
-    if len(value) != 6:
-        return None
-    try:
-        channels = [int(value[i : i + 2], 16) / 255 for i in (0, 2, 4)]
-    except ValueError:
-        return None
-    linear = [
-        c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels
-    ]
-    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+_LIGHT_DEFAULT_ANTI_PATTERNS = {
+    "light mode",
+    "light mode default",
+    "light mode by default",
+}
 
 
-def _palette_is_dark(palette: dict) -> bool:
-    """True when a colors.csv row's Background is a dark surface."""
-    luminance = _relative_luminance((palette or {}).get("Background", ""))
-    return luminance is not None and luminance < _DARK_BACKGROUND_MAX_LUMINANCE
-
-
-def _contrast_ratio(first: str, second: str):
-    """WCAG contrast ratio for two hex colors, or None if either is invalid."""
-    first_luminance = _relative_luminance(first)
-    second_luminance = _relative_luminance(second)
-    if first_luminance is None or second_luminance is None:
-        return None
-    lighter = max(first_luminance, second_luminance)
-    darker = min(first_luminance, second_luminance)
-    return (lighter + 0.05) / (darker + 0.05)
-
-
-def _style_is_dark_primary(style: dict) -> bool:
+def _style_is_dark_primary(style: Row) -> bool:
     """True when a styles.csv row describes itself as dark-first."""
     if not style:
         return False
@@ -269,27 +500,66 @@ def _style_is_dark_primary(style: dict) -> bool:
     return any(marker in declared for marker in _DARK_PRIMARY_MARKERS)
 
 
+def _is_negated_dark(match: re.Match[str]) -> bool:
+    return bool(match["negated"]) and not match["light"]
+
+
+def _strip_negated_dark(query: str) -> str:
+    """Drop "without dark mode"-style phrases so they do not read as a dark request."""
+    if not query or not any(
+        _is_negated_dark(match) for match in _THEME_QUERY_RE.finditer(query)
+    ):
+        return query
+    return " ".join(
+        _THEME_QUERY_RE.sub(
+            lambda match: " " if _is_negated_dark(match) else match.group(0), query
+        ).split()
+    )
+
+
 def _query_wants_dark(query: str) -> bool:
     """True when the query explicitly asks for a dark theme."""
-    lowered = (query or "").lower()
-    return any(marker in lowered for marker in _DARK_QUERY_MARKERS)
+    lowered = (_strip_negated_dark(query) or "").lower()
+    # Anchor at a word start so "homeschooled" or "water-cooled" is not "oled".
+    return any(
+        re.search(r"(?<!\w)" + re.escape(marker), lowered)
+        for marker in _DARK_QUERY_MARKERS
+    )
 
 
-def _resolve_color_mode(query: str, style: dict) -> str:
+def _light_mode_search_query(query: str) -> str | None:
+    """Separate an explicit light-only request from the product search terms."""
+    query = query or ""
+    requests = [
+        match for match in _THEME_QUERY_RE.finditer(query) if not match["negated"]
+    ]
+    if not requests or any(not match["light"] for match in requests):
+        return None
+    return _THEME_QUERY_RE.sub(" ", query).strip()
+
+
+def _style_suits_light_mode(style: Row) -> bool:
+    return (
+        not _style_is_dark_primary(style)
+        and style.get("Light Mode ✓") != "not-recommended"
+    )
+
+
+def _resolve_color_mode(query: str, style: Row) -> str:
     """Resolve the mode the rest of the output has to agree with."""
     if _query_wants_dark(query) or _style_is_dark_primary(style):
         return "dark"
     return "light"
 
 
-def _derive_dark_palette(palette: dict) -> dict:
+def _derive_dark_palette(palette: Row) -> Row:
     """Keep product brand tokens while deriving accessible dark surfaces."""
     derived = dict(palette)
     background = "#0F172A"
     ring_candidates = (
-        palette.get("Ring"),
-        palette.get("Accent"),
-        palette.get("Primary"),
+        palette.get("Ring", ""),
+        palette.get("Accent", ""),
+        palette.get("Primary", ""),
         "#60A5FA",
     )
     ring = next(
@@ -316,11 +586,34 @@ def _derive_dark_palette(palette: dict) -> dict:
     return derived
 
 
-def _select_palette_for_mode(palettes: list, mode: str, category: str = None) -> dict:
+def _derive_light_palette(palette: Row) -> Row:
+    """Keep the product colors and replace dark semantic surfaces with light ones."""
+    return {
+        **palette,
+        "Background": "#F8FAFC",
+        "Foreground": "#0F172A",
+        "Card": "#FFFFFF",
+        "Card Foreground": "#0F172A",
+        "Muted": "#E2E8F0",
+        "Muted Foreground": "#334155",
+        "Border": "#CBD5E1",
+        "Ring": "#2563EB",
+        "Notes": "Light surfaces with the product palette's accent colors",
+        "_mode_derivation": "derived-light",
+    }
+
+
+def _select_palette_for_mode(
+    palettes: Rows,
+    mode: str,
+    category: str | None = None,
+    *,
+    explicit_light: bool = False,
+) -> Row:
     """Pick the highest-ranked palette matching the resolved mode.
 
-    Only the dark case filters. Light is left on the existing "top hit wins"
-    behaviour so queries that never mention a mode keep their current palette.
+    Explicit light requests need light surfaces. Implicit light keeps the
+    existing top-hit behavior.
     Falls back to the top hit when the data has no matching ramp.
     """
     if not palettes:
@@ -329,6 +622,11 @@ def _select_palette_for_mode(palettes: list, mode: str, category: str = None) ->
         (palette for palette in palettes if palette.get("Product Type") == category),
         None,
     )
+    if explicit_light:
+        palette = category_palette or next(
+            (row for row in palettes if not _palette_is_dark(row)), palettes[0]
+        )
+        return _derive_light_palette(palette) if _palette_is_dark(palette) else palette
     if category_palette:
         if mode == "dark" and not _palette_is_dark(category_palette):
             return _derive_dark_palette(category_palette)
@@ -340,8 +638,17 @@ def _select_palette_for_mode(palettes: list, mode: str, category: str = None) ->
     return palettes[0]
 
 
-def _filter_anti_patterns_for_mode(anti_patterns: str, mode: str) -> str:
-    """Drop "avoid dark mode" advice once dark mode is the resolved answer."""
+def _filter_anti_patterns_for_mode(
+    anti_patterns: str, mode: str, *, explicit_light: bool = False
+) -> str:
+    """Drop advice that directly contradicts the chosen color mode."""
+    if explicit_light:
+        return " + ".join(
+            clause.strip()
+            for clause in (anti_patterns or "").split("+")
+            if clause.strip()
+            and clause.strip().lower() not in _LIGHT_DEFAULT_ANTI_PATTERNS
+        )
     if mode != "dark" or not anti_patterns:
         return anti_patterns
     kept = [
@@ -352,7 +659,7 @@ def _filter_anti_patterns_for_mode(anti_patterns: str, mode: str) -> str:
     return " + ".join(clause.strip() for clause in kept if clause.strip())
 
 
-def _mode_support_labels(style: dict, anti_patterns: str):
+def _mode_support_labels(style: Row, anti_patterns: str):
     """Light/dark support labels that agree with the product's anti-patterns.
 
     A light result keeps its "avoid dark mode" clause, so a dark-capable style
@@ -368,13 +675,22 @@ def _mode_support_labels(style: dict, anti_patterns: str):
     return light, dark
 
 
-def _button_outline_text_color(colors: dict) -> str:
-    """Primary for outline-button text when it is readable, else the foreground."""
-    primary = colors.get("primary", "#2563EB")
-    background = colors.get("background", "#FFFFFF")
-    if (_contrast_ratio(primary, background) or 0) >= 4.5:
-        return primary
-    return colors.get("foreground") or primary
+class DataFileError(Exception):
+    """A data file the design system depends on is missing or unreadable."""
+
+
+def _read_csv_rows(filepath: Path) -> Rows:
+    """Read every row of a required CSV, raising DataFileError on failure."""
+    if not filepath.is_file():
+        raise DataFileError(f"Required data file not found: {filepath}")
+    try:
+        with open(filepath, "r", encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+    except (OSError, UnicodeDecodeError, csv.Error) as exc:
+        raise DataFileError(f"Unable to read required data file: {filepath}") from exc
+    if not rows:
+        raise DataFileError(f"Required data file is empty: {filepath}")
+    return rows
 
 
 # ============ DESIGN SYSTEM GENERATOR ============
@@ -382,43 +698,42 @@ class DesignSystemGenerator:
     """Generates design system recommendations from aggregated searches."""
 
     def __init__(self):
-        self.reasoning_data = self._load_reasoning()
-        self.style_data = self._load_styles()
-        self.style_lookup = self._build_style_lookup(self.style_data)
-        self.landing_lookup = self._load_landing_patterns()
+        self.reasoning_data: Rows = self._load_reasoning()
+        self.style_data: Rows = self._load_styles()
+        self.style_lookup: dict[str, Row] = self._build_style_lookup(self.style_data)
+        self.landing_lookup: dict[str, Row] = self._load_landing_patterns()
 
-    def _load_reasoning(self) -> list:
+    def _load_reasoning(self) -> Rows:
         """Load reasoning rules from CSV."""
-        filepath = DATA_DIR / REASONING_FILE
-        if not filepath.exists():
-            return []
-        with open(filepath, "r", encoding="utf-8") as f:
-            return list(csv.DictReader(f))
+        return _read_csv_rows(DATA_DIR / REASONING_FILE)
 
-    def _load_styles(self) -> list:
-        filepath = DATA_DIR / "styles.csv"
-        if not filepath.exists():
-            return []
-        with open(filepath, "r", encoding="utf-8") as f:
-            return list(csv.DictReader(f))
-
-    def _load_landing_patterns(self) -> dict:
-        filepath = DATA_DIR / "landing.csv"
-        if not filepath.exists():
-            return {}
-        with open(filepath, "r", encoding="utf-8") as f:
-            lookup = {}
-            for row in csv.DictReader(f):
-                identities = [row.get("Pattern ID", ""), row.get("Pattern Name", "")]
-                identities.extend(row.get("Aliases", "").split("|"))
-                for identity in identities:
-                    if identity.strip():
-                        lookup[identity.strip().casefold()] = row
-            return lookup
+    def _load_styles(self) -> Rows:
+        return _read_csv_rows(DATA_DIR / "styles.csv")
 
     @staticmethod
-    def _build_style_lookup(styles: list) -> dict:
-        lookup = {}
+    def _typography_row(pairing_name: str) -> Row:
+        """Return the typography.csv row with this Font Pairing Name ({} if absent)."""
+        for row in _read_csv_rows(DATA_DIR / "typography.csv"):
+            if (
+                row.get("Font Pairing Name", "").strip().casefold()
+                == pairing_name.casefold()
+            ):
+                return row
+        return {}
+
+    def _load_landing_patterns(self) -> dict[str, Row]:
+        lookup: dict[str, Row] = {}
+        for row in _read_csv_rows(DATA_DIR / "landing.csv"):
+            identities = [row.get("Pattern ID", ""), row.get("Pattern Name", "")]
+            identities.extend(row.get("Aliases", "").split("|"))
+            for identity in identities:
+                if identity.strip():
+                    lookup[identity.strip().casefold()] = row
+        return lookup
+
+    @staticmethod
+    def _build_style_lookup(styles: Rows) -> dict[str, Row]:
+        lookup: dict[str, Row] = {}
         for style in styles:
             keys = [style.get("Style ID", ""), style.get("Style Category", "")]
             keys.extend(style.get("Aliases", "").split("|"))
@@ -427,9 +742,9 @@ class DesignSystemGenerator:
                     lookup[key.strip().casefold()] = style
         return lookup
 
-    def _resolve_style(self, reference: str) -> dict:
+    def _resolve_style(self, reference: str) -> Row:
         style = self.style_lookup.get(str(reference or "").strip().casefold(), {})
-        seen = set()
+        seen: set[str] = set()
         while style and style.get("Status", "active") == "deprecated":
             style_id = style.get("Style ID", "")
             parent_id = style.get("Parent Style ID", "")
@@ -440,10 +755,14 @@ class DesignSystemGenerator:
         return style
 
     def _multi_domain_search(
-        self, query: str, category: str, reasoning: dict, style_priority: list = None
-    ) -> dict:
+        self,
+        query: str,
+        category: str,
+        reasoning: SearchHints,
+        style_priority: list[str] | None = None,
+    ) -> dict[str, SearchResult]:
         """Execute searches across multiple domains."""
-        results = {}
+        results: dict[str, SearchResult] = {}
         constraints = " ".join(
             item.replace("-", " ") for item in reasoning.get("constraints", [])
         )
@@ -483,9 +802,12 @@ class DesignSystemGenerator:
                 )
             else:
                 results[domain] = search(query, domain, config["max_results"])
+        for result in results.values():
+            if error := result.get("error"):
+                raise DataFileError(error)
         return results
 
-    def _find_reasoning_rule(self, category: str) -> dict:
+    def _find_reasoning_rule(self, category: str) -> Row:
         """Find matching reasoning rule for a category."""
         category_lower = category.strip().casefold()
         for rule in self.reasoning_data:
@@ -493,7 +815,7 @@ class DesignSystemGenerator:
                 return rule
         return {}
 
-    def _apply_reasoning(self, category: str, query: str) -> dict:
+    def _apply_reasoning(self, category: str, query: str) -> Reasoning:
         """Apply reasoning rules to search results."""
         rule = self._find_reasoning_rule(category)
 
@@ -536,13 +858,21 @@ class DesignSystemGenerator:
             "severity": rule.get("Severity", "MEDIUM"),
         }
 
-    def _select_best_match(self, results: list, priority_keywords: list) -> dict:
+    def _select_best_match(
+        self, results: Rows, priority_keywords: list[str], exclude_blur: bool = False
+    ) -> Row:
         """Select best matching result based on priority keywords."""
         if not results:
             return {}
 
+        candidate_results = (
+            [r for r in results if not _style_is_blur_heavy(r)]
+            if exclude_blur
+            else results
+        ) or results
+
         if not priority_keywords:
-            return results[0]
+            return candidate_results[0]
 
         # Canonical reasoning has authority over lexical candidates. Returning
         # the resolved row directly prevents a platform variant in BM25 top-3
@@ -550,15 +880,17 @@ class DesignSystemGenerator:
         for priority in priority_keywords:
             resolved = self._resolve_style(priority)
             if resolved and resolved.get("Status", "active") != "deprecated":
+                if exclude_blur and _style_is_blur_heavy(resolved):
+                    continue
                 return dict(resolved)
 
         # Second: score by keyword match in all fields
-        scored = []
-        for result in results:
+        scored: list[tuple[int, Row]] = []
+        for result in candidate_results:
             result_str = str(result).lower()
             score = 0
             for kw in priority_keywords:
-                kw_tokens = set(re.findall(r"[a-z0-9]+", kw.lower()))
+                kw_tokens = set(cast(list[str], re.findall(r"[a-z0-9]+", kw.lower())))
                 name_tokens = set(
                     re.findall(r"[a-z0-9]+", result.get("Style Category", "").lower())
                 )
@@ -573,20 +905,23 @@ class DesignSystemGenerator:
             scored.append((score, result))
 
         scored.sort(key=lambda x: x[0], reverse=True)
-        return scored[0][1] if scored and scored[0][0] > 0 else results[0]
+        return scored[0][1] if scored and scored[0][0] > 0 else candidate_results[0]
 
-    def _extract_results(self, search_result: dict) -> list:
+    def _extract_results(self, search_result: SearchResult) -> Rows:
         """Extract results list from search result dict."""
         return search_result.get("results", [])
 
     def generate(
         self,
         query: str,
-        project_name: str = None,
-        variance: int = None,
-        motion: int = None,
-        density: int = None,
-    ) -> dict:
+        project_name: str | None = None,
+        variance: int | None = None,
+        motion: int | None = None,
+        density: int | None = None,
+        lang: str | None = None,
+        direction: str | None = None,
+        ui_direction: str | None = None,
+    ) -> Design:
         """Generate complete design system recommendation.
 
         variance/motion/density are optional 1-10 dials (see DIAL_TIERS) that bias
@@ -596,9 +931,16 @@ class DesignSystemGenerator:
         variance_info = _resolve_dial("variance", variance)
         motion_info = _resolve_dial("motion", motion)
         density_info = _resolve_dial("density", density)
+        light_mode_query = _light_mode_search_query(query)
+        explicit_light = light_mode_query is not None
+        search_query = (
+            light_mode_query if explicit_light else _strip_negated_dark(query)
+        )
 
         # Step 1: First search product to get category
-        product_result = search(query, "product", 1)
+        product_result = search(search_query, "product", 1)
+        if error := product_result.get("error"):
+            raise DataFileError(error)
         product_results = product_result.get("results", [])
         category = "General"
         if product_results:
@@ -610,31 +952,85 @@ class DesignSystemGenerator:
 
         # DESIGN_VARIANCE dial: bias style retrieval/selection toward
         # centered-minimal (low) or bold-asymmetric (high) keywords.
-        effective_style_priority = style_priority
+        effective_style_priority = list(style_priority)
         if variance_info:
-            effective_style_priority = variance_info["style_keywords"] + style_priority
+            effective_style_priority = (
+                variance_info.get("style_keywords", []) + effective_style_priority
+            )
+
+        density_value = density_info["value"] if density_info else None
+        dense_app_mode = _query_wants_app_shell(query, density=density_value)
+        exclude_blur_styles = _query_wants_dense_style(query, density=density_value)
+        if exclude_blur_styles:
+            # Exclude blur-heavy priorities while keeping existing non-blur
+            # product priorities ahead of dense/flat/minimal fallbacks.
+            filtered_priority = [
+                kw
+                for kw in effective_style_priority
+                if not _style_is_blur_heavy(
+                    self._resolve_style(kw) or {"Style Category": kw}
+                )
+            ]
+            effective_style_priority = filtered_priority + _DENSE_APP_STYLE_PRIORITY
+        if explicit_light:
+            effective_style_priority = [
+                keyword
+                for keyword in effective_style_priority
+                if _style_suits_light_mode(self._resolve_style(keyword))
+            ]
 
         # Step 3: Multi-domain search with style priority hints
         search_results = self._multi_domain_search(
-            query, category, reasoning, effective_style_priority
+            search_query, category, reasoning, effective_style_priority
         )
         search_results["product"] = product_result  # Reuse product search
 
         # Step 4: Select best matches from each domain using priority
         style_results = self._extract_results(search_results.get("style", {}))
+        if explicit_light:
+            style_results = [
+                style for style in style_results if _style_suits_light_mode(style)
+            ]
+            if not style_results:
+                style_results = [self._resolve_style("minimalism-and-swiss-style")]
         color_results = self._extract_results(search_results.get("color", {}))
         typography_results = self._extract_results(search_results.get("typography", {}))
         landing_results = self._extract_results(search_results.get("landing", {}))
 
-        best_style = self._select_best_match(style_results, effective_style_priority)
+        best_style = self._select_best_match(
+            style_results, effective_style_priority, exclude_blur=exclude_blur_styles
+        )
         # Resolve the mode from the style + query first, then pick a palette that
         # agrees with it. Ranking colors independently is what let a dark-primary
         # style ship with a light background.
-        color_mode = reasoning.get("preferred_mode") or _resolve_color_mode(
-            query, best_style
+        color_mode = (
+            "light"
+            if explicit_light
+            else (
+                reasoning.get("preferred_mode")
+                or _resolve_color_mode(query, best_style)
+            )
         )
-        best_color = _select_palette_for_mode(color_results, color_mode, category)
+        best_color = _select_palette_for_mode(
+            color_results, color_mode, category, explicit_light=explicit_light
+        )
         best_typography = typography_results[0] if typography_results else {}
+
+        preview_lang, preview_direction = resolve_preview_locale(query, lang=lang)
+        if (
+            not (lang and str(lang).strip())
+            and not ui_direction
+            and preview_lang == "en"
+            and project_name
+        ):
+            preview_lang, preview_direction = resolve_preview_locale(project_name)
+        # A Chinese UI needs CJK fonts; the mood-ranked Latin pairing cannot render it.
+        chinese_script = _chinese_script(preview_lang)
+        if chinese_script:
+            best_typography = (
+                self._typography_row(_CHINESE_TYPOGRAPHY[chinese_script])
+                or best_typography
+            )
         best_landing = next(
             (
                 row
@@ -643,18 +1039,28 @@ class DesignSystemGenerator:
             ),
             landing_results[0] if landing_results else {},
         )
+        pattern_derivation = None
+        resolved_pattern = best_landing
+        if dense_app_mode and _pattern_is_landing(
+            best_landing, reasoning.get("pattern", "")
+        ):
+            resolved_pattern = _APP_SHELL_PATTERN
+            pattern_derivation = "app_shell"
+        dial_conflicts = _collect_dial_conflicts(density_info, best_style)
 
         # MOTION_INTENSITY dial: pull a matching GSAP skeleton from motion.csv
         # (domain key is "gsap", not "motion" - PR #296 already owns the "motion"
         # domain for Emil Kowalski's motion-design principles, motion-principles.csv).
-        motion_snippet = {}
+        motion_snippet: Row = {}
         if motion_info:
-            motion_result = search(f"{query} {motion_info['tier']}", "gsap", 5)
+            motion_result = search(f"{query} {motion_info.get('tier', '')}", "gsap", 5)
+            if error := motion_result.get("error"):
+                raise DataFileError(error)
             motion_matches = motion_result.get("results", [])
             tiered = [
                 m
                 for m in motion_matches
-                if m.get("Intensity Tier") == motion_info["tier"]
+                if m.get("Intensity Tier") == motion_info.get("tier")
             ]
             if tiered:
                 motion_snippet = tiered[0]
@@ -667,19 +1073,27 @@ class DesignSystemGenerator:
         reasoning_effects = reasoning.get("key_effects", "")
         combined_effects = style_effects if style_effects else reasoning_effects
 
+        effective_direction = direction or preview_direction
+        effective_ui_direction = ui_direction or effective_direction
+
         return {
             "project_name": project_name or query.upper(),
+            "lang": preview_lang,
+            "direction": effective_direction,
+            "ui_direction": effective_ui_direction,
             "category": category,
             "pattern": {
-                "name": best_landing.get(
+                "name": resolved_pattern.get(
                     "Pattern Name", reasoning.get("pattern", "Hero + Features + CTA")
                 ),
-                "sections": best_landing.get("Section Order", "Hero > Features > CTA"),
-                "cta_placement": best_landing.get(
+                "sections": resolved_pattern.get(
+                    "Section Order", "Hero > Features > CTA"
+                ),
+                "cta_placement": resolved_pattern.get(
                     "Primary CTA Placement", "Above fold"
                 ),
-                "color_strategy": best_landing.get("Color Strategy", ""),
-                "conversion": best_landing.get("Conversion Optimization", ""),
+                "color_strategy": resolved_pattern.get("Color Strategy", ""),
+                "conversion": resolved_pattern.get("Conversion Optimization", ""),
             },
             "style": {
                 "id": best_style.get("Style ID", "minimalism-and-swiss-style"),
@@ -730,7 +1144,9 @@ class DesignSystemGenerator:
             },
             "key_effects": combined_effects,
             "anti_patterns": _filter_anti_patterns_for_mode(
-                reasoning.get("anti_patterns", ""), color_mode
+                reasoning.get("anti_patterns", ""),
+                color_mode,
+                explicit_light=explicit_light,
             ),
             "decision_rules": reasoning.get("decision_rules", {}),
             "activated_rules": reasoning.get("activated_rules", []),
@@ -747,6 +1163,7 @@ class DesignSystemGenerator:
             "color_mode": color_mode,
             "source_derivations": {
                 "color_mode": best_color.get("_mode_derivation"),
+                "pattern": pattern_derivation,
             },
             "severity": reasoning.get("severity", "MEDIUM"),
             "dials": {
@@ -757,16 +1174,24 @@ class DesignSystemGenerator:
                 "density": density_info["value"] if density_info else None,
                 "density_label": density_info["label"] if density_info else None,
             },
+            "dial_conflicts": dial_conflicts,
             "motion_snippet": motion_snippet,
-            "spacing_scale": density_info["spacing"] if density_info else None,
+            "spacing_scale": density_info.get("spacing") if density_info else None,
         }
+
+    # Public entry points for checking individual stages of generation.
+    find_reasoning_rule: Final = _find_reasoning_rule
+    apply_reasoning: Final = _apply_reasoning
+    multi_domain_search: Final = _multi_domain_search
+    resolve_style: Final = _resolve_style
+    select_best_match: Final = _select_best_match
 
 
 # ============ OUTPUT FORMATTERS ============
 BOX_WIDTH = 90  # Wider box for more content
 
 
-def hex_to_ansi(hex_color: str) -> str:
+def hex_to_ansi(hex_color: str | None) -> str:
     """Convert hex color to ANSI True Color swatch (██) with fallback."""
     if not hex_color or not hex_color.startswith("#"):
         return ""
@@ -776,69 +1201,121 @@ def hex_to_ansi(hex_color: str) -> str:
     hex_color = hex_color.lstrip("#")
     if len(hex_color) != 6:
         return ""
-    r, g, b = int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16)
+    try:
+        r, g, b = (
+            int(hex_color[0:2], 16),
+            int(hex_color[2:4], 16),
+            int(hex_color[4:6], 16),
+        )
+    except ValueError:
+        return ""
     return f"\033[38;2;{r};{g};{b}m██\033[0m "
 
 
-def ansi_ljust(s: str, width: int) -> str:
-    """Like str.ljust but accounts for zero-width ANSI escape sequences."""
-    import re
+_ANSI_ESCAPE_RE = re.compile(r"\033\[[0-9;]*[A-Za-z]")
 
-    visible_len = len(re.sub(r"\033\[[0-9;]*m", "", s))
-    pad = width - visible_len
+
+def _char_display_width(ch: str) -> int:
+    """Return terminal display column width for a single Unicode character."""
+    if unicodedata.category(ch) in ("Mn", "Me", "Cf", "Cc"):
+        return 0
+    if unicodedata.east_asian_width(ch) in ("W", "F"):
+        return 2
+    return 1
+
+
+def display_width(text: str) -> int:
+    """Measure terminal display columns, ignoring ANSI escapes and combining marks."""
+    return sum(_char_display_width(ch) for ch in _ANSI_ESCAPE_RE.sub("", text))
+
+
+def ansi_ljust(s: str, width: int) -> str:
+    """Pad string with spaces to terminal display width, ignoring ANSI escapes."""
+    pad = width - display_width(s)
     return s + (" " * max(0, pad))
 
 
 def section_header(name: str, width: int) -> str:
     """Create a Unicode section separator: ├─── NAME ───...┤"""
     label = f"─── {name} "
-    fill = "─" * (width - len(label) - 1)
+    fill = "─" * max(0, width - display_width(label) - 1)
     return f"├{label}{fill}┤"
 
 
-def format_ascii_box(design_system: dict) -> str:
+def _split_word_to_width(word: str, max_width: int) -> list[str]:
+    """Split a long word into display-width-bounded chunks without breaking combining marks."""
+    if max_width <= 0:
+        return [word]
+    chunks: list[str] = []
+    chunk: list[str] = []
+    chunk_width = 0
+    for ch in word:
+        ch_width = _char_display_width(ch)
+        if chunk and chunk_width + ch_width > max_width:
+            chunks.append("".join(chunk))
+            chunk = [ch]
+            chunk_width = ch_width
+        else:
+            chunk.append(ch)
+            chunk_width += ch_width
+    if chunk:
+        chunks.append("".join(chunk))
+    return chunks
+
+
+def format_ascii_box(design_system: Design | DesignDraft) -> str:
     """Format design system as Unicode box with ANSI color swatches."""
     project = design_system.get("project_name", "PROJECT")
     pattern = design_system.get("pattern", {})
     style = design_system.get("style", {})
     colors = design_system.get("colors", {})
-    typography = design_system.get("typography", {})
+    typography: Row = design_system.get("typography", {})
     effects = design_system.get("key_effects", "")
     anti_patterns = design_system.get("anti_patterns", "")
     dials = design_system.get("dials", {})
     motion_snippet = design_system.get("motion_snippet", {})
 
-    def wrap_text(text: str, prefix: str, width: int) -> list:
-        """Wrap long text into multiple lines, splitting tokens (URLs) wider than a line."""
+    def wrap_text(text: str, prefix: str, width: int) -> list[str]:
+        """Wrap long text into multiple lines, splitting tokens wider than a line by display width."""
         if not text:
             return []
-        room = width - 2 - len(prefix)
-        words = []
+        prefix_width = display_width(prefix)
+        room = width - 2 - prefix_width
+        words: list[str] = []
         for word in text.split():
-            words.extend(word[i : i + room] for i in range(0, len(word), room))
-        lines = []
+            if room > 0 and display_width(word) > room:
+                words.extend(_split_word_to_width(word, room))
+            else:
+                words.append(word)
+        lines: list[str] = []
         current_line = prefix
+        current_width = prefix_width
         for word in words:
-            if len(current_line) + len(word) + 1 <= width - 2:
-                current_line += (" " if current_line != prefix else "") + word
+            word_width = display_width(word)
+            sep = " " if current_line != prefix else ""
+            sep_width = 1 if sep else 0
+            if current_width + sep_width + word_width <= width - 2:
+                current_line += sep + word
+                current_width += sep_width + word_width
             else:
                 if current_line != prefix:
                     lines.append(current_line)
                 current_line = prefix + word
+                current_width = prefix_width + word_width
         if current_line != prefix:
             lines.append(current_line)
         return lines
 
     def add_wrapped(text: str, prefix: str = "│     ") -> None:
         for line in wrap_text(text, prefix, BOX_WIDTH):
-            lines.append(line.ljust(BOX_WIDTH) + "│")
+            lines.append(ansi_ljust(line, BOX_WIDTH) + "│")
 
     # Build sections from pattern
     sections = pattern.get("sections", "").split(" > ")
     sections = [s.strip() for s in sections if s.strip()]
 
     # Build output lines
-    lines = []
+    lines: list[str] = []
     w = BOX_WIDTH - 1
 
     # Header with double-line box
@@ -854,25 +1331,30 @@ def format_ascii_box(design_system: dict) -> str:
         lines.append(section_header("DESIGN DIALS", BOX_WIDTH))
         if dials.get("variance") is not None:
             lines.append(
-                f"│  Variance: {dials['variance']}/10 — {dials['variance_label']}".ljust(
-                    BOX_WIDTH
+                ansi_ljust(
+                    f"│  Variance: {dials['variance']}/10 — {dials['variance_label']}",
+                    BOX_WIDTH,
                 )
                 + "│"
             )
         if dials.get("motion") is not None:
             lines.append(
-                f"│  Motion:   {dials['motion']}/10 — {dials['motion_label']}".ljust(
-                    BOX_WIDTH
+                ansi_ljust(
+                    f"│  Motion:   {dials['motion']}/10 — {dials['motion_label']}",
+                    BOX_WIDTH,
                 )
                 + "│"
             )
         if dials.get("density") is not None:
             lines.append(
-                f"│  Density:  {dials['density']}/10 — {dials['density_label']}".ljust(
-                    BOX_WIDTH
+                ansi_ljust(
+                    f"│  Density:  {dials['density']}/10 — {dials['density_label']}",
+                    BOX_WIDTH,
                 )
                 + "│"
             )
+        for conflict in design_system.get("dial_conflicts") or []:
+            add_wrapped(f"Dial Note: {conflict}", "│  ")
 
     # Pattern section
     lines.append(section_header("PATTERN", BOX_WIDTH))
@@ -881,7 +1363,7 @@ def format_ascii_box(design_system: dict) -> str:
         add_wrapped(f"Conversion: {pattern.get('conversion', '')}")
     if pattern.get("cta_placement"):
         add_wrapped(f"CTA: {pattern.get('cta_placement', '')}")
-    lines.append("│     Sections:".ljust(BOX_WIDTH) + "│")
+    lines.append(ansi_ljust("│     Sections:", BOX_WIDTH) + "│")
     for i, section in enumerate(sections, 1):
         add_wrapped(f"{i}. {section}", "│       ")
 
@@ -910,8 +1392,7 @@ def format_ascii_box(design_system: dict) -> str:
         content = f"│     {swatch}{label + ':':18s} {hex_val:10s} ({css_var})"
         lines.append(ansi_ljust(content, BOX_WIDTH) + "│")
     if colors.get("notes"):
-        for line in wrap_text(f"Notes: {colors.get('notes', '')}", "│     ", BOX_WIDTH):
-            lines.append(line.ljust(BOX_WIDTH) + "│")
+        add_wrapped(f"Notes: {colors.get('notes', '')}")
 
     # Typography section
     lines.append(section_header("TYPOGRAPHY", BOX_WIDTH))
@@ -926,8 +1407,9 @@ def format_ascii_box(design_system: dict) -> str:
         add_wrapped(f"Google Fonts: {typography.get('google_fonts_url', '')}")
     if typography.get("css_import"):
         lines.append(
-            f"│     CSS Import: {typography.get('css_import', '')[:67]}...".ljust(
-                BOX_WIDTH
+            ansi_ljust(
+                f"│     CSS Import: {typography.get('css_import', '')[:67]}...",
+                BOX_WIDTH,
             )
             + "│"
         )
@@ -935,8 +1417,7 @@ def format_ascii_box(design_system: dict) -> str:
     # Key Effects section
     if effects:
         lines.append(section_header("KEY EFFECTS", BOX_WIDTH))
-        for line in wrap_text(effects, "│     ", BOX_WIDTH):
-            lines.append(line.ljust(BOX_WIDTH) + "│")
+        add_wrapped(effects)
 
     # Motion section (GSAP skeleton, only if --motion dial was set)
     if motion_snippet:
@@ -948,23 +1429,14 @@ def format_ascii_box(design_system: dict) -> str:
         add_wrapped(
             f"Trigger: {motion_snippet.get('Trigger', '')} | Duration: {motion_snippet.get('Duration', '')} | Easing: {motion_snippet.get('Easing', '')}"
         )
-        for line in wrap_text(
-            f"GSAP: {motion_snippet.get('GSAP Snippet', '')}", "│     ", BOX_WIDTH
-        ):
-            lines.append(line.ljust(BOX_WIDTH) + "│")
+        add_wrapped(f"GSAP: {motion_snippet.get('GSAP Snippet', '')}")
         if motion_snippet.get("Framework Notes"):
-            for line in wrap_text(
-                f"Framework: {motion_snippet.get('Framework Notes', '')}",
-                "│     ",
-                BOX_WIDTH,
-            ):
-                lines.append(line.ljust(BOX_WIDTH) + "│")
+            add_wrapped(f"Framework: {motion_snippet.get('Framework Notes', '')}")
 
     # Anti-patterns section
     if anti_patterns:
         lines.append(section_header("AVOID", BOX_WIDTH))
-        for line in wrap_text(anti_patterns, "│     ", BOX_WIDTH):
-            lines.append(line.ljust(BOX_WIDTH) + "│")
+        add_wrapped(anti_patterns)
 
     # Pre-Delivery Checklist section
     lines.append(section_header("PRE-DELIVERY CHECKLIST", BOX_WIDTH))
@@ -978,14 +1450,14 @@ def format_ascii_box(design_system: dict) -> str:
         "[ ] Responsive: 375px, 768px, 1024px, 1440px",
     ]
     for item in checklist_items:
-        lines.append(f"│     {item}".ljust(BOX_WIDTH) + "│")
+        lines.append(ansi_ljust(f"│     {item}", BOX_WIDTH) + "│")
 
     lines.append("└" + "─" * w + "┘")
 
     return "\n".join(lines)
 
 
-def format_markdown(design_system: dict) -> str:
+def format_markdown(design_system: Design) -> str:
     """Format design system as markdown."""
     project = design_system.get("project_name", "PROJECT")
     pattern = design_system.get("pattern", {})
@@ -997,7 +1469,7 @@ def format_markdown(design_system: dict) -> str:
     dials = design_system.get("dials", {})
     motion_snippet = design_system.get("motion_snippet", {})
 
-    lines = []
+    lines: list[str] = []
     lines.append(f"## Design System: {project}")
     lines.append("")
 
@@ -1016,6 +1488,8 @@ def format_markdown(design_system: dict) -> str:
             lines.append(
                 f"- **Density:** {dials['density']}/10 — {dials['density_label']}"
             )
+        for conflict in design_system.get("dial_conflicts") or []:
+            lines.append(f"- **Dial Note:** {conflict}")
         lines.append("")
 
     # Pattern section
@@ -1069,10 +1543,10 @@ def format_markdown(design_system: dict) -> str:
     if typography.get("google_fonts_url"):
         lines.append(f"- **Google Fonts:** {typography.get('google_fonts_url', '')}")
     if typography.get("css_import"):
-        lines.append(f"- **CSS Import:**")
-        lines.append(f"```css")
+        lines.append("- **CSS Import:**")
+        lines.append("```css")
         lines.append(f"{typography.get('css_import', '')}")
-        lines.append(f"```")
+        lines.append("```")
     lines.append("")
 
     # Key Effects section
@@ -1124,8 +1598,7 @@ def format_markdown(design_system: dict) -> str:
 
 
 # ============ DESIGN TOKENS (DTCG / CSS) ============
-# Token names follow SEMANTIC_COLOR_ENTRIES CSS variables so --tokens css
-# and cli/assets/skills/design-system/scripts/generate-tokens.cjs agree:
+# Semantic tokens map to CSS custom properties.
 # semantic.color.primary -> --color-primary.
 TOKEN_SCHEMA = "https://design-tokens.org/schema.json"
 _HEX6 = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -1138,7 +1611,9 @@ def _css_font_family(font_name: str, tailwind_config: str = "") -> str:
     if not name:
         return ""
     generic = "sans-serif"
-    for listed_name, fallback in _TW_FONT_PAIR.findall(tailwind_config or ""):
+    for listed_name, fallback in cast(
+        list[tuple[str, str]], _TW_FONT_PAIR.findall(tailwind_config or "")
+    ):
         if listed_name == name and fallback:
             generic = fallback
             break
@@ -1146,7 +1621,7 @@ def _css_font_family(font_name: str, tailwind_config: str = "") -> str:
     return f"{quoted}, {generic}"
 
 
-def _token_color_entries(colors: dict):
+def _token_color_entries(colors: Row):
     """Yield (kebab-name, hex) for 6-digit palette roles the design system actually has."""
     for _label, key, _css_var in SEMANTIC_COLOR_ENTRIES:
         hex_val = (colors or {}).get(key, "")
@@ -1157,15 +1632,15 @@ def _token_color_entries(colors: dict):
             yield key.replace("_", "-"), value
 
 
-def _resolve_token_reference(value, tokens):
-    """Resolve DTCG `{group.token}` references the same way generate-tokens.cjs does."""
+def _resolve_token_reference(value: object, tokens: Tokens) -> object:
+    """Resolve DTCG `{group.token}` references recursively."""
     if (
         not isinstance(value, str)
         or not value.startswith("{")
         or not value.endswith("}")
     ):
         return value
-    node = tokens
+    node: TokenTree | str | None = cast(TokenTree, cast(object, tokens))
     for key in value[1:-1].split("."):
         if not isinstance(node, dict):
             return value
@@ -1175,13 +1650,18 @@ def _resolve_token_reference(value, tokens):
     return value if node is None else node
 
 
-def _flatten_tokens(obj, tokens, prefix=None, result=None):
-    """Flatten a DTCG group into CSS custom properties (generate-tokens.cjs flattenTokens)."""
+def _flatten_tokens(
+    obj: object,
+    tokens: Tokens,
+    prefix: list[str] | None = None,
+    result: dict[str, object] | None = None,
+) -> dict[str, object]:
+    """Flatten a DTCG group into CSS custom properties."""
     prefix = prefix or []
     result = {} if result is None else result
     if not isinstance(obj, dict):
         return result
-    for key, value in obj.items():
+    for key, value in cast(TokenTree, obj).items():
         if not isinstance(value, dict):
             continue
         current = prefix + [key]
@@ -1189,17 +1669,17 @@ def _flatten_tokens(obj, tokens, prefix=None, result=None):
             css_var = "--" + "-".join(current).replace(".", "-")
             result[css_var] = _resolve_token_reference(value["$value"], tokens)
         else:
-            _flatten_tokens(value, tokens, current, result)
+            _ = _flatten_tokens(value, tokens, current, result)
     return result
 
 
-def _root_block(mapping: dict) -> str:
+def _root_block(mapping: dict[str, object]) -> str:
     body = "\n".join(f"  {name}: {value};" for name, value in mapping.items())
     return f":root {{\n{body}\n}}"
 
 
-def build_design_tokens(design_system: dict) -> dict:
-    """W3C DTCG document for a generated design system. Invents nothing beyond CSS generic fallbacks."""
+def build_design_tokens(design_system: Design) -> Tokens:
+    """DTCG-style document for a generated design system. Invents nothing beyond CSS generic fallbacks."""
     colors = design_system.get("colors") or {}
     typography = design_system.get("typography") or {}
     mode = design_system.get("color_mode") or "light"
@@ -1211,15 +1691,15 @@ def build_design_tokens(design_system: dict) -> dict:
             " Surface colors were derived for dark mode from the product palette."
         )
 
-    color_group = {}
-    semantic_color = {}
+    color_group: TokenGroup = {}
+    semantic_color: TokenGroup = {}
     for name, hex_val in _token_color_entries(colors):
         color_group[name] = {"$value": hex_val, "$type": "color"}
         semantic_color[name] = {"$value": f"{{color.{name}}}", "$type": "color"}
 
     tailwind_config = typography.get("tailwind_config", "")
-    font_group = {}
-    semantic_font = {}
+    font_group: TokenGroup = {}
+    semantic_font: TokenGroup = {}
     for role in ("heading", "body"):
         stack = _css_font_family(typography.get(role, ""), tailwind_config)
         if not stack:
@@ -1227,7 +1707,7 @@ def build_design_tokens(design_system: dict) -> dict:
         font_group[role] = {"$value": stack, "$type": "fontFamily"}
         semantic_font[role] = {"$value": f"{{font.{role}}}", "$type": "fontFamily"}
 
-    tokens = {
+    tokens: Tokens = {
         "$schema": TOKEN_SCHEMA,
         "$description": description,
         "color": color_group,
@@ -1241,8 +1721,8 @@ def build_design_tokens(design_system: dict) -> dict:
 
     spacing_scale = design_system.get("spacing_scale")
     if spacing_scale:
-        space_group = {}
-        semantic_space = {}
+        space_group: TokenGroup = {}
+        semantic_space: TokenGroup = {}
         for token, px_value in spacing_scale.items():
             if not px_value:
                 continue
@@ -1258,18 +1738,19 @@ def build_design_tokens(design_system: dict) -> dict:
     return tokens
 
 
-def format_tokens_dtcg(tokens: dict) -> str:
+def format_tokens_dtcg(tokens: Tokens) -> str:
     """Pretty-print a DTCG document as JSON."""
     return json.dumps(tokens, indent=2, ensure_ascii=False) + "\n"
 
 
-def format_tokens_css(tokens: dict) -> str:
-    """CSS custom properties matching generate-tokens.cjs generateCSS()."""
-    primitive = _flatten_tokens(tokens.get("primitive") or {}, tokens, ["primitive"])
+def format_tokens_css(tokens: Tokens) -> str:
+    """CSS custom properties for the generated token document."""
+    tree = cast(TokenTree, cast(object, tokens))
+    primitive = _flatten_tokens(tree.get("primitive") or {}, tokens, ["primitive"])
     semantic = _flatten_tokens(tokens.get("semantic") or {}, tokens, [])
-    component = _flatten_tokens(tokens.get("component") or {}, tokens, [])
+    component = _flatten_tokens(tree.get("component") or {}, tokens, [])
     dark_semantic = _flatten_tokens(
-        (tokens.get("dark") or {}).get("semantic") or {}, tokens, []
+        cast(TokenTree, tree.get("dark") or {}).get("semantic") or {}, tokens, []
     )
     css = (
         "/* Design Tokens - Auto-generated */\n"
@@ -1295,18 +1776,21 @@ def format_tokens_css(tokens: dict) -> str:
 # ============ MAIN ENTRY POINT ============
 def generate_design_system(
     query: str,
-    project_name: str = None,
+    project_name: str | None = None,
     output_format: str = "ascii",
     persist: bool = False,
-    page: str = None,
-    output_dir: str = None,
-    variance: int = None,
-    motion: int = None,
-    density: int = None,
+    page: str | None = None,
+    output_dir: str | None = None,
+    variance: int | None = None,
+    motion: int | None = None,
+    density: int | None = None,
     force: bool = False,
     preview: bool = False,
-    token_format: str = None,
-) -> dict:
+    token_format: str | None = None,
+    lang: str | None = None,
+    direction: str | None = None,
+    ui_direction: str | None = None,
+) -> GenerationResult:
     """
     Main entry point for design system generation.
 
@@ -1320,9 +1804,12 @@ def generate_design_system(
         variance: Optional 1-10 DESIGN_VARIANCE dial (1=centered/minimal, 10=bold/asymmetric)
         motion: Optional 1-10 MOTION_INTENSITY dial, pulls a matching GSAP snippet from motion.csv
         density: Optional 1-10 VISUAL_DENSITY dial, overrides the spacing scale (1=spacious, 10=dense)
-        force: If True, overwrite an existing MASTER.md; otherwise persistence
-               is skipped (with a status message) when one already exists
-        preview: If True, write a self-contained preview.html of this system
+        force: Overwrite requested output files. Existing files are skipped individually by default.
+        preview: If True, write preview.html for this system
+        lang: Optional preview language tag (for example, "ar", "he" or "zh-Hant")
+        direction: Optional preview text direction ("ltr" or "rtl")
+        ui_direction: Optional preview UI chrome direction ("ltr" or "rtl"),
+               independent of mixed-script project titles
         token_format: Optional "dtcg" or "css". When set, "text" is the token
                document and persist writes tokens.json (and tokens.css for css)
                next to MASTER.md. Tokens are master-level only; --page does not
@@ -1337,7 +1824,14 @@ def generate_design_system(
     """
     generator = DesignSystemGenerator()
     design_system = generator.generate(
-        query, project_name, variance=variance, motion=motion, density=density
+        query,
+        project_name,
+        variance=variance,
+        motion=motion,
+        density=density,
+        lang=lang,
+        direction=direction,
+        ui_direction=ui_direction,
     )
 
     tokens = build_design_tokens(design_system) if token_format else None
@@ -1363,8 +1857,10 @@ def generate_design_system(
         )
 
     if token_format == "css":
+        assert tokens is not None
         text = format_tokens_css(tokens)
     elif token_format == "dtcg":
+        assert tokens is not None
         text = format_tokens_dtcg(tokens)
     elif output_format == "markdown":
         text = format_markdown(design_system)
@@ -1381,54 +1877,15 @@ def generate_design_system(
 
 
 # ============ PERSISTENCE FUNCTIONS ============
-def safe_slug(name, fallback: str = "default") -> str:
-    """Slugify a name into a single safe path segment.
-
-    Only [a-z0-9_-] survives; every other character (including '/', '\\' and
-    '.') collapses into '-'. This makes path traversal via project/page names
-    (e.g. "../../etc") impossible — the slug can never leave its parent dir.
-    """
-    slug = re.sub(r"[^a-z0-9_-]+", "-", str(name).lower()).strip("-")
-    return slug or fallback
-
-
-def _write_persisted_file(path: Path, content: str, force: bool) -> None:
-    """Write fully to a temp file, then publish atomically."""
-    temp_name = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=path.parent,
-            prefix=f".{path.name}.",
-            suffix=".tmp",
-            delete=False,
-        ) as handle:
-            temp_name = handle.name
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        if force:
-            os.replace(temp_name, path)
-            temp_name = None
-        else:
-            # A same-filesystem hard link atomically publishes only if the
-            # destination is absent. Losing writers get FileExistsError.
-            os.link(temp_name, path)
-    finally:
-        if temp_name and os.path.exists(temp_name):
-            os.unlink(temp_name)
-
-
 def persist_design_system(
-    design_system: dict,
-    page: str = None,
-    output_dir: str = None,
-    page_query: str = None,
+    design_system: Design,
+    page: str | None = None,
+    output_dir: str | None = None,
+    page_query: str | None = None,
     force: bool = False,
-    token_format: str = None,
-    tokens: dict = None,
-) -> dict:
+    token_format: str | None = None,
+    tokens: Tokens | None = None,
+) -> SavedFiles:
     """
     Persist design system to design-system/<project>/ folder using Master + Overrides pattern.
 
@@ -1437,9 +1894,7 @@ def persist_design_system(
         page: Optional page name for page-specific override file
         output_dir: Optional output directory (defaults to current working directory)
         page_query: Optional query string for intelligent page override generation
-        force: If True, overwrite an existing MASTER.md. If False (default) and
-               MASTER.md already exists, persistence is skipped so prior design
-               decisions aren't silently discarded.
+        force: Overwrite requested output files. Existing files are skipped individually by default.
         token_format: Optional "dtcg" or "css". When set, also write tokens.json
                next to MASTER.md (and tokens.css when css). Token files are
                master-level only; --page does not emit page-specific tokens.
@@ -1461,7 +1916,7 @@ def persist_design_system(
 
     master_file = design_system_dir / "MASTER.md"
 
-    created_files = []
+    created_files: list[str] = []
 
     # Create directories
     design_system_dir.mkdir(parents=True, exist_ok=True)
@@ -1524,7 +1979,7 @@ def persist_design_system(
     }
 
 
-def format_master_md(design_system: dict, token_format: str = None) -> str:
+def format_master_md(design_system: Design, token_format: str | None = None) -> str:
     """Format design system as MASTER.md with hierarchical override logic."""
     project = design_system.get("project_name", "PROJECT")
     pattern = design_system.get("pattern", {})
@@ -1539,7 +1994,7 @@ def format_master_md(design_system: dict, token_format: str = None) -> str:
 
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    lines = []
+    lines: list[str] = []
 
     # Logic header
     lines.append("# Design System Master File")
@@ -1565,7 +2020,7 @@ def format_master_md(design_system: dict, token_format: str = None) -> str:
             "Token files are master-level only; `--page` overrides do not emit tokens."
         )
     if any(dials.get(k) is not None for k in ("variance", "motion", "density")):
-        dial_parts = []
+        dial_parts: list[str] = []
         if dials.get("variance") is not None:
             dial_parts.append(
                 f"Variance {dials['variance']}/10 ({dials['variance_label']})"
@@ -1619,9 +2074,9 @@ def format_master_md(design_system: dict, token_format: str = None) -> str:
         lines.append("")
 
     # Spacing Variables (overridden by the VISUAL_DENSITY dial when set)
-    default_spacing = DIAL_TIERS["density"][1][2][
-        "spacing"
-    ]  # mid-tier = the historical defaults
+    default_spacing = DIAL_TIERS["density"][1][2].get(
+        "spacing", {}
+    )  # mid-tier = the historical defaults
     scale = spacing_scale or default_spacing
     spacing_usage = {
         "xs": "Tight gaps",
@@ -1692,7 +2147,7 @@ def format_master_md(design_system: dict, token_format: str = None) -> str:
     lines.append("")
     lines.append("/* Secondary Button */")
     lines.append(".btn-secondary {")
-    lines.append(f"  background: transparent;")
+    lines.append("  background: transparent;")
     lines.append(f"  color: {_button_outline_text_color(colors)};")
     lines.append(f"  border: 2px solid {colors.get('primary', '#2563EB')};")
     lines.append("  padding: 12px 24px;")
@@ -1874,7 +2329,7 @@ def format_master_md(design_system: dict, token_format: str = None) -> str:
 
 
 def format_page_override_md(
-    design_system: dict, page_name: str, page_query: str = None
+    design_system: Design, page_name: str, page_query: str | None = None
 ) -> str:
     """Format a page-specific override file with intelligent AI-generated content."""
     project = design_system.get("project_name", "PROJECT")
@@ -1886,7 +2341,7 @@ def format_page_override_md(
         page_name, page_query, design_system
     )
 
-    lines = []
+    lines: list[str] = []
 
     lines.append(f"# {page_title} Page Overrides")
     lines.append("")
@@ -1911,7 +2366,7 @@ def format_page_override_md(
     # Layout Overrides
     lines.append("### Layout Overrides")
     lines.append("")
-    layout = page_overrides.get("layout", {})
+    layout: Row = page_overrides.get("layout", {})
     if layout:
         for key, value in layout.items():
             lines.append(f"- **{key}:** {value}")
@@ -1922,7 +2377,7 @@ def format_page_override_md(
     # Spacing Overrides
     lines.append("### Spacing Overrides")
     lines.append("")
-    spacing = page_overrides.get("spacing", {})
+    spacing: Row = page_overrides.get("spacing", {})
     if spacing:
         for key, value in spacing.items():
             lines.append(f"- **{key}:** {value}")
@@ -1955,7 +2410,7 @@ def format_page_override_md(
     # Component Overrides
     lines.append("### Component Overrides")
     lines.append("")
-    components = page_overrides.get("components", [])
+    components: list[str] = page_overrides.get("components", [])
     if components:
         for comp in components:
             lines.append(f"- {comp}")
@@ -1968,7 +2423,7 @@ def format_page_override_md(
     lines.append("")
     lines.append("## Page-Specific Components")
     lines.append("")
-    unique_components = page_overrides.get("unique_components", [])
+    unique_components: list[str] = page_overrides.get("unique_components", [])
     if unique_components:
         for comp in unique_components:
             lines.append(f"- {comp}")
@@ -1981,7 +2436,7 @@ def format_page_override_md(
     lines.append("")
     lines.append("## Recommendations")
     lines.append("")
-    recommendations = page_overrides.get("recommendations", [])
+    recommendations: list[str] = page_overrides.get("recommendations", [])
     if recommendations:
         for rec in recommendations:
             lines.append(f"- {rec}")
@@ -1991,14 +2446,16 @@ def format_page_override_md(
 
 
 def _generate_intelligent_overrides(
-    page_name: str, page_query: str, design_system: dict
-) -> dict:
+    page_name: str, page_query: str | None, design_system: Design
+) -> Overrides:
     """
     Generate intelligent overrides based on page type using layered search.
 
     Uses the existing search infrastructure to find relevant style, UX, and layout
     data instead of hardcoded page types.
     """
+    # Page recommendations use the page query independently of the master.
+    del design_system
     from core import search
 
     page_lower = page_name.lower()
@@ -2019,20 +2476,18 @@ def _generate_intelligent_overrides(
     page_type = _detect_page_type(combined_context, style_results)
 
     # Build overrides from search results
-    layout = {}
-    spacing = {}
-    typography = {}
-    colors = {}
-    components = []
-    unique_components = []
-    recommendations = []
+    layout: Row = {}
+    spacing: Row = {}
+    typography: Row = {}
+    colors: Row = {}
+    components: list[str] = []
+    unique_components: list[str] = []
+    recommendations: list[str] = []
 
     # Extract style-based overrides
     if style_results:
         style = style_results[0]
-        style_name = style.get("Style Category", "")
         keywords = style.get("Keywords", "")
-        best_for = style.get("Best For", "")
         effects = style.get("Effects & Animation", "")
 
         # Infer layout from style keywords
@@ -2100,7 +2555,7 @@ def _generate_intelligent_overrides(
     }
 
 
-def _detect_page_type(context: str, style_results: list) -> str:
+def _detect_page_type(context: str, style_results: Rows) -> str:
     """Detect page type from context and search results."""
     context_lower = context.lower()
 
@@ -2146,12 +2601,14 @@ def _detect_page_type(context: str, style_results: list) -> str:
     ]
 
     for keywords, page_type in page_patterns:
-        if any(kw in context_lower for kw in keywords):
+        if any(
+            re.search(r"(?<!\w)" + re.escape(kw) + r"s?(?!\w)", context_lower)
+            for kw in keywords
+        ):
             return page_type
 
     # Fallback: try to infer from style results
     if style_results:
-        style_name = style_results[0].get("Style Category", "").lower()
         best_for = style_results[0].get("Best For", "").lower()
 
         if "dashboard" in best_for or "data" in best_for:
@@ -2167,11 +2624,11 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description="Generate Design System")
-    parser.add_argument("query", help="Search query (e.g., 'SaaS dashboard')")
-    parser.add_argument(
+    _ = parser.add_argument("query", help="Search query (e.g., 'SaaS dashboard')")
+    _ = parser.add_argument(
         "--project-name", "-p", type=str, default=None, help="Project name"
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--format",
         "-f",
         choices=["ascii", "markdown"],
@@ -2179,7 +2636,12 @@ if __name__ == "__main__":
         help="Output format",
     )
 
-    args = parser.parse_args()
+    class _Options(argparse.Namespace):
+        query: str = ""
+        project_name: str | None = None
+        format: str = "ascii"
+
+    args = parser.parse_args(namespace=_Options())
 
     result = generate_design_system(args.query, args.project_name, args.format)
     print(result["text"])

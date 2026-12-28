@@ -3,12 +3,50 @@
 UI/UX Pro Max Core - BM25 search engine for UI/UX style guides
 """
 
+from __future__ import annotations
+
 import csv
 import difflib
 import re
 from collections import defaultdict
+from collections.abc import Callable, Sequence
+from itertools import islice
 from math import log
 from pathlib import Path
+from typing import Literal, TypedDict, cast, overload
+
+__all__ = [
+    "AVAILABLE_STACKS",
+    "BM25",
+    "CSV_CONFIG",
+    "DATA_DIR",
+    "MAX_RESULTS",
+    "RTL_LEVELS",
+    "RTL_LEVEL_CHOICES",
+    "STACK_CONFIG",
+    "STACK_CURRENT_APPLICABILITY",
+    "UNTRUNCATED_COLS",
+    "WEB_STACKS",
+    "_DOMAIN_QUERY_REWRITES",
+    "_STACK_COLS",
+    "_SYNONYMS",
+    "DomainConfig",
+    "Row",
+    "Rows",
+    "SearchResult",
+    "Signature",
+    "_domain_keywords",
+    "_get_bm25",
+    "_load_csv",
+    "_normalize",
+    "_search_csv",
+    "_search_csv_detailed",
+    "_style_identity",
+    "_synonym_rule",
+    "detect_domain",
+    "search",
+    "search_stack",
+]
 
 # ============ CONFIGURATION ============
 DATA_DIR = Path(__file__).parent.parent / "data"
@@ -23,7 +61,35 @@ RTL_LEVELS = ("full", "partial", "caveats")
 RTL_LEVEL_CHOICES = ("all",) + RTL_LEVELS
 RTL_DOMAINS = frozenset({"style", "product"})
 
-CSV_CONFIG = {
+Row = dict[str, str]
+Rows = list[Row]
+Signature = tuple[int, int]
+RowFilter = Callable[[Row], bool]
+Diagnostic = dict[str, object]
+
+
+class DomainConfig(TypedDict):
+    file: str
+    search_cols: list[str]
+    output_cols: list[str]
+
+
+class SearchResult(TypedDict, total=False):
+    domain: str | None
+    stack: str
+    file: str
+    query: str
+    count: int
+    results: Rows
+    error: str
+    auto_detected: bool
+    runner_up_domain: str
+    suggestions: list[str]
+    diagnostics: Diagnostic
+    redirect: Row
+
+
+CSV_CONFIG: dict[str, DomainConfig] = {
     "style": {
         "file": "styles.csv",
         "search_cols": [
@@ -314,6 +380,7 @@ STACK_CONFIG = {
     "avalonia": {"file": "stacks/avalonia.csv"},
     "uno": {"file": "stacks/uno.csv"},
     "uwp": {"file": "stacks/uwp.csv"},
+    "pyside6-qss": {"file": "stacks/pyside6-qss.csv"},
 }
 
 # Common columns for all stacks
@@ -356,7 +423,7 @@ WEB_STACK_CURRENT_MAJORS = {
 }
 WEB_STACKS = frozenset(WEB_STACK_CURRENT_MAJORS) | {"shadcn"}
 
-STACK_CURRENT_VERSIONS = {
+STACK_CURRENT_VERSIONS: dict[str, tuple[int, ...]] = {
     **{stack: (major,) for stack, major in WEB_STACK_CURRENT_MAJORS.items()},
     "react-native": (0, 86),
     "flutter": (3, 44),
@@ -367,6 +434,7 @@ STACK_CURRENT_VERSIONS = {
     "javafx": (26,),
     "threejs": (0, 185),
     "laravel": (13,),
+    "pyside6-qss": (6, 12),
 }
 LEGACY_ONLY_STACKS = frozenset({"uwp"})
 STACK_CURRENT_APPLICABILITY = {
@@ -379,7 +447,7 @@ STACK_CURRENT_APPLICABILITY = {
     "html-tailwind": "html-tailwind 4.3",
     "shadcn": "shadcn cli 4",
     "nuxtjs": "nuxtjs 4.5",
-    "nuxt-ui": "nuxt-ui 4.12.0",
+    "nuxt-ui": "nuxt-ui 4.13.3",
     "react-native": "react-native 0.86.x",
     "flutter": "flutter 3.44.x",
     "swiftui": "swiftui current",
@@ -392,6 +460,7 @@ STACK_CURRENT_APPLICABILITY = {
     "javafx": "javafx 26",
     "threejs": "threejs 0.185.1",
     "laravel": "laravel 13.x",
+    "pyside6-qss": "pyside6-qss 6.12",
 }
 
 _STACK_QUERY_NAMES = {
@@ -413,6 +482,7 @@ _STACK_QUERY_NAMES = {
     "javafx": r"javafx",
     "threejs": r"three(?:\.js|js)?",
     "laravel": r"laravel",
+    "pyside6-qss": r"(?:pyside6|pyqt6|qfluentwidgets|qt\s*qml)",
 }
 
 AVAILABLE_STACKS = list(STACK_CONFIG.keys())
@@ -539,20 +609,298 @@ _SYNONYMS = {
     "organisation": "organization",
     "behaviour": "behavior",
     "ux/ui": "ux ui",
+    "drug store": "drug store pharmacy",
+    "medical store": "medical store pharmacy",
+    # Arabic & MENA bilingual domain/style/product synonyms
+    "تداول": "trading crypto fintech",
+    "مالية": "fintech finance banking",
+    "مالي": "fintech finance banking",
+    "بنك": "banking fintech finance",
+    "مصرف": "banking fintech finance",
+    "ذكاء اصطناعي": "ai artificial intelligence",
+    "عيادة": "healthcare medical clinic",
+    "طبي": "healthcare medical clinic",
+    "طبية": "healthcare medical clinic",
+    "مستشفى": "healthcare hospital medical",
+    "متجر": "ecommerce store shopping",
+    "تجارة إلكترونية": "ecommerce shopping retail",
+    "لوحة تحكم": "dashboard analytics saas",
+    "تحليلات": "analytics dashboard data",
+    "عقارات": "real estate property",
+    "تعليم": "education learning course",
+    "أكاديمية": "education learning academy",
+    "تدريب": "education learning training",
+    "فندق": "hotel hospitality booking",
+    "سياحة": "travel hospitality booking",
+    "مطعم": "restaurant food delivery",
+    "أمن سيبراني": "cybersecurity security",
+    "ألعاب": "gaming game",
+    "معرض أعمال": "portfolio agency creative",
+    "داكن": "dark mode",
+    "مظلم": "dark mode",
+    "زجاجي": "glassmorphism glass",
+    "بسيط": "minimalism clean",
+    # Chinese & Japanese high-signal product/UI aliases
+    "电子商务": "ecommerce store shopping retail",
+    "电商": "ecommerce store shopping retail",
+    "网店": "ecommerce store shopping retail",
+    "商城": "ecommerce store shopping retail",
+    "分析仪表盘": "analytics dashboard kpi metric",
+    "数据分析": "analytics dashboard data metric",
+    "仪表盘": "dashboard analytics saas",
+    "管理后台": "admin dashboard panel saas",
+    "后台管理": "admin dashboard panel saas",
+    "金融科技": "fintech finance banking",
+    "金融": "fintech finance banking",
+    "银行": "banking fintech finance",
+    "医疗": "healthcare medical clinic",
+    "诊所": "healthcare medical clinic",
+    "医院": "healthcare hospital medical",
+    "在线教育": "education learning course",
+    "教育": "education learning course",
+    "人工智能": "ai artificial intelligence chatbot",
+    "聊天机器人": "ai chatbot automation",
+    "社交媒体": "social media community app",
+    "房地产": "real estate property housing",
+    "房产": "real estate property housing",
+    "旅游": "travel tourism booking hotel",
+    "酒店": "hotel hospitality booking",
+    "餐饮": "restaurant food delivery menu",
+    "餐厅": "restaurant food delivery menu",
+    "外卖": "restaurant food delivery order",
+    "健身": "fitness gym workout health",
+    "游戏": "gaming esports game",
+    "作品集": "portfolio personal showcase creative",
+    "网络安全": "cybersecurity security",
+    "项目管理": "productivity project task workflow",
+    "知识库": "knowledge base documentation",
+    "美容": "beauty spa salon wellness",
+    # Traditional Chinese (Taiwan / Hong Kong) spellings and regional terms
+    "電子商務": "ecommerce store shopping retail",
+    "電商": "ecommerce store shopping retail",
+    "網店": "ecommerce store shopping retail",
+    "網購": "ecommerce store shopping retail",
+    "購物網站": "ecommerce store shopping retail",
+    "分析儀表板": "analytics dashboard kpi metric",
+    "數據分析": "analytics dashboard data metric",
+    "資料分析": "analytics dashboard data metric",
+    "儀表板": "dashboard analytics saas",
+    "儀表盤": "dashboard analytics saas",
+    "管理後台": "admin dashboard panel saas",
+    "後台管理": "admin dashboard panel saas",
+    "醫療": "healthcare medical clinic",
+    "診所": "healthcare medical clinic",
+    "醫院": "healthcare hospital medical",
+    "線上教育": "education learning course",
+    "線上課程": "education learning course",
+    "人工智慧": "ai artificial intelligence chatbot",
+    "聊天機器人": "ai chatbot automation",
+    "社群媒體": "social media community app",
+    "社交媒體": "social media community app",
+    "房地產": "real estate property housing",
+    "房產": "real estate property housing",
+    "旅遊": "travel tourism booking hotel",
+    "飯店": "hotel hospitality booking",
+    "餐廳": "restaurant food delivery menu",
+    "外送": "restaurant food delivery order",
+    "遊戲": "gaming esports game",
+    "資安": "cybersecurity security",
+    "網路安全": "cybersecurity security",
+    "資訊安全": "cybersecurity security",
+    "專案管理": "productivity project task workflow",
+    "知識庫": "knowledge base documentation",
+    # Script names, so "繁體中文網站" / "简体中文" reach the Chinese font pairings
+    "繁體中文": "chinese traditional",
+    "正體中文": "chinese traditional",
+    "繁体中文": "chinese traditional",
+    "简体中文": "chinese simplified",
+    "簡體中文": "chinese simplified",
+    "ecサイト": "ecommerce store shopping retail",
+    "ネットショップ": "ecommerce store shopping retail",
+    "通販": "ecommerce store shopping retail",
+    "分析ダッシュボード": "analytics dashboard kpi metric",
+    "ダッシュボード": "dashboard analytics saas",
+    "管理画面": "admin dashboard panel saas",
+    "フィンテック": "fintech finance banking",
+    "銀行": "banking fintech finance",
+    "クリニック": "healthcare medical clinic",
+    "ヘルスケア": "healthcare health medical app",
+    "不動産": "real estate property housing",
+    "旅行": "travel tourism booking hotel",
+    "ホテル": "hotel hospitality booking",
+    "レストラン": "restaurant food delivery menu",
+    "飲食店": "restaurant food delivery menu",
+    "フィットネス": "fitness gym workout health",
+    "ゲーム": "gaming esports game",
+    "ポートフォリオ": "portfolio personal showcase creative",
+    "チャットボット": "ai chatbot automation",
+    "ソーシャルメディア": "social media community app",
+    "プロジェクト管理": "productivity project task workflow",
+    # Brazilian Portuguese product/UI aliases. Accented and unaccented spellings
+    # are both listed, since many users type without accents. Words that are
+    # also English ("portfolio", "hospital", "delivery") or mean something else
+    # in English ("academia" alone) are left out so English queries and the
+    # English data are never rewritten.
+    "loja virtual": "ecommerce store shopping retail",
+    "loja online": "ecommerce store shopping retail",
+    "comércio eletrônico": "ecommerce store shopping retail",
+    "comercio eletronico": "ecommerce store shopping retail",
+    "painel administrativo": "admin dashboard panel saas",
+    "painel de controle": "dashboard analytics saas",
+    "análise de dados": "analytics dashboard data metric",
+    "analise de dados": "analytics dashboard data metric",
+    "banco de dados": "database",
+    "banco digital": "banking fintech finance",
+    "banco": "banking fintech finance",
+    "finanças pessoais": "personal finance tracker budget expense",
+    "financas pessoais": "personal finance tracker budget expense",
+    "finanças": "finance fintech banking",
+    "financas": "finance fintech banking",
+    "contabilidade": "accounting invoice billing finance",
+    "nota fiscal": "invoice billing receipt",
+    "notas fiscais": "invoice billing receipt",
+    "faturamento": "invoice billing payment",
+    "controle de estoque": "inventory stock management",
+    "estoque": "inventory stock management",
+    "saúde mental": "mental health therapy",
+    "saude mental": "mental health therapy",
+    "saúde": "healthcare health medical app",
+    "saude": "healthcare health medical app",
+    "clínica médica": "medical clinic",
+    "clinica medica": "medical clinic",
+    "clínica veterinária": "veterinary clinic pet",
+    "clinica veterinaria": "veterinary clinic pet",
+    "veterinária": "veterinary clinic pet",
+    "veterinaria": "veterinary clinic pet",
+    "veterinário": "veterinary clinic pet",
+    "veterinario": "veterinary clinic pet",
+    "clínica": "healthcare medical clinic",
+    "clinica": "healthcare medical clinic",
+    "consultório odontológico": "dental practice dentist clinic",
+    "consultorio odontologico": "dental practice dentist clinic",
+    "odontologia": "dental practice dentist clinic",
+    "dentista": "dental practice dentist clinic",
+    "farmácia": "pharmacy drug store",
+    "farmacia": "pharmacy drug store",
+    "drogaria": "pharmacy drug store",
+    "telemedicina": "telemedicine telehealth",
+    "escritório de advocacia": "legal law firm attorney",
+    "escritorio de advocacia": "legal law firm attorney",
+    "advocacia": "legal law firm attorney",
+    "advogado": "legal law firm attorney",
+    "seguradora": "insurance policy",
+    "seguros": "insurance policy",
+    "imobiliária": "real estate property housing",
+    "imobiliaria": "real estate property housing",
+    "imóveis": "real estate property housing",
+    "imoveis": "real estate property housing",
+    "agência de viagens": "travel tourism vacation",
+    "agencia de viagens": "travel tourism vacation",
+    "viagens": "travel tourism vacation",
+    "viagem": "travel tourism vacation",
+    "turismo": "travel tourism vacation",
+    "pousada": "hotel hospitality booking",
+    "hospedagem": "hotel hospitality booking",
+    "restaurante": "restaurant food dining menu",
+    "lanchonete": "restaurant food dining menu",
+    "padaria": "bakery cafe",
+    "confeitaria": "bakery cafe",
+    "entrega de comida": "food delivery order takeout",
+    "academia de ginástica": "fitness gym workout",
+    "academia de ginastica": "fitness gym workout",
+    "salão de beleza": "beauty spa salon wellness",
+    "salao de beleza": "beauty spa salon wellness",
+    "estética": "beauty spa salon wellness",
+    "estetica": "beauty spa salon wellness",
+    "barbearia": "beauty spa salon wellness",
+    "curso online": "online course learning education",
+    "cursos online": "online course learning education",
+    "ensino a distância": "online course learning education",
+    "ensino a distancia": "online course learning education",
+    "educação": "education learning school",
+    "educacao": "education learning school",
+    "escola": "education learning school",
+    "inteligência artificial": "ai artificial intelligence chatbot",
+    "inteligencia artificial": "ai artificial intelligence chatbot",
+    "rede social": "social media community app",
+    "redes sociais": "social media community app",
+    "jogos": "gaming game",
+    "jogo": "gaming game",
+    "portfólio": "portfolio personal showcase creative",
+    "cibersegurança": "cybersecurity security",
+    "ciberseguranca": "cybersecurity security",
+    "segurança da informação": "cybersecurity security",
+    "seguranca da informacao": "cybersecurity security",
+    "gestão de projetos": "productivity project task workflow",
+    "gestao de projetos": "productivity project task workflow",
+    "gerenciamento de projetos": "productivity project task workflow",
+    "base de conhecimento": "knowledge base documentation",
+    "casamento": "wedding event planning",
+    "igreja": "church religious organization",
+    "vagas de emprego": "job board recruitment",
+    "recrutamento": "job board recruitment",
+    "concessionária": "automotive car dealership",
+    "concessionaria": "automotive car dealership",
+    "estúdio de fotografia": "photography studio",
+    "estudio de fotografia": "photography studio",
+    "fotografia": "photography studio",
+    "agendamento": "booking appointment schedule",
+    "organização sem fins lucrativos": "non profit charity",
+    "organizacao sem fins lucrativos": "non profit charity",
+    "ong": "non profit charity",
+    "modo escuro": "dark mode",
+    "tema escuro": "dark mode",
+    "modo claro": "light mode",
+    "tema claro": "light mode",
+    "acessibilidade": "accessibility",
+    "minimalista": "minimalism clean",
 }
 
-_SYNONYM_PATTERNS = [
-    (re.compile(r"(?<!\w)" + re.escape(variant) + r"(?!\w)", re.IGNORECASE), canonical)
-    for variant, canonical in sorted(
-        _SYNONYMS.items(), key=lambda item: len(item[0]), reverse=True
-    )
+# Arabic-scoped diacritics (harakat/tashkeel) and tatweel; no-op on non-Arabic text.
+_ARABIC_DIACRITICS_RE = re.compile(r"[\u0617-\u061A\u064B-\u0652\u0640]")
+# Covers BMP CJK ideographs and Japanese kana only; Ext-B+ ideographs fall back to the default \w boundary path.
+_CJK_CHAR_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]")
+_ASCII_WORD_RE = re.compile(r"[A-Za-z0-9_]")
+
+
+def _synonym_rule(variant: str, canonical: str):
+    """Build boundary-aware regex and replacement string for a synonym entry."""
+    if _CJK_CHAR_RE.search(variant):
+        left = r"(?<![A-Za-z0-9_])" if _ASCII_WORD_RE.match(variant[0]) else ""
+        right = r"(?![A-Za-z0-9_])" if _ASCII_WORD_RE.match(variant[-1]) else ""
+        if variant in ("电商", "電商"):
+            # 供电商/供電商 means power supplier; 提供电商/提供電商 is valid e-commerce context.
+            left = r"(?:(?<!供)|(?<=提供))"
+        pattern_str = f"{left}{re.escape(variant)}{right}"
+        return pattern_str, f" {canonical} "
+    return r"(?<!\w)" + re.escape(variant) + r"(?!\w)", canonical
+
+
+_SORTED_SYNONYMS = sorted(
+    _SYNONYMS.items(), key=lambda item: len(item[0]), reverse=True
+)
+_SYNONYM_RULES = [
+    (re.compile(pattern_str, re.IGNORECASE), replacement)
+    for variant, canonical in _SORTED_SYNONYMS
+    for pattern_str, replacement in [_synonym_rule(variant, canonical)]
 ]
 
+_SYNONYM_CANDIDATE_RE = re.compile(
+    "(?:"
+    + "|".join(
+        _synonym_rule(variant, canonical)[0] for variant, canonical in _SORTED_SYNONYMS
+    )
+    + ")",
+    re.IGNORECASE,
+)
 
-def _normalize(text):
-    """Apply longest-first synonym substitution at token boundaries."""
-    normalized = str(text)
-    for pattern, canonical in _SYNONYM_PATTERNS:
+
+def _normalize(text: object):
+    """Apply Arabic diacritic stripping and longest-first synonym substitution at token boundaries."""
+    normalized = _ARABIC_DIACRITICS_RE.sub("", str(text))
+    if not _SYNONYM_CANDIDATE_RE.search(normalized):
+        return normalized
+    for pattern, canonical in _SYNONYM_RULES:
         normalized = pattern.sub(canonical, normalized)
     return normalized
 
@@ -561,27 +909,37 @@ def _normalize(text):
 class BM25:
     """BM25 ranking algorithm for text search"""
 
-    def __init__(self, k1=1.5, b=0.75):
-        self.k1 = k1
-        self.b = b
-        self.corpus = []
-        self.doc_lengths = []
-        self.avgdl = 0
-        self.idf = {}
-        self.doc_freqs = defaultdict(int)
-        self.N = 0
-        self._term_freqs = []  # precomputed per-doc term frequencies
+    def __init__(self, k1: float = 1.5, b: float = 0.75):
+        self.k1: float = k1
+        self.b: float = b
+        self.corpus: list[list[str]] = []
+        self.doc_lengths: list[int] = []
+        self.avgdl: float = 0
+        self.idf: dict[str, float] = {}
+        self.doc_freqs: defaultdict[str, int] = defaultdict(int)
+        self.document_count: int = 0
+        self._term_freqs: list[
+            defaultdict[str, int]
+        ] = []  # precomputed per-doc term frequencies
 
-    def tokenize(self, text):
+    @property
+    def N(self) -> int:
+        return self.document_count
+
+    @N.setter
+    def N(self, value: int) -> None:
+        self.document_count = value
+
+    def tokenize(self, text: object) -> list[str]:
         """Lowercase, normalize synonyms, split, remove punctuation, filter stopwords"""
         text = _normalize(str(text).lower())
         text = re.sub(r"[^\w\s]", " ", text)
         return [w for w in text.split() if len(w) >= 2 and w not in _STOPWORDS]
 
-    def fit(self, documents):
+    def fit(self, documents: Sequence[str]):
         """Build BM25 index from documents"""
         self.corpus = [self.tokenize(doc) for doc in documents]
-        self.N = len(self.corpus)
+        self.document_count = len(self.corpus)
         if self.N == 0:
             return
         self.doc_lengths = [len(doc) for doc in self.corpus]
@@ -589,7 +947,7 @@ class BM25:
 
         self._term_freqs = []
         for doc in self.corpus:
-            tf = defaultdict(int)
+            tf: defaultdict[str, int] = defaultdict(int)
             for word in doc:
                 tf[word] += 1
             self._term_freqs.append(tf)
@@ -599,10 +957,10 @@ class BM25:
         for word, freq in self.doc_freqs.items():
             self.idf[word] = log((self.N - freq + 0.5) / (freq + 0.5) + 1)
 
-    def score(self, query):
+    def score(self, query: str):
         """Score all documents against query"""
         query_tokens = self.tokenize(query)
-        scores = []
+        scores: list[tuple[int, float]] = []
 
         for idx in range(self.N):
             score = 0
@@ -623,7 +981,7 @@ class BM25:
 
         return sorted(scores, key=lambda x: x[1], reverse=True)
 
-    def vocabulary(self):
+    def vocabulary(self) -> list[str]:
         """All indexed terms, for suggestion/typo-recovery purposes."""
         return list(self.idf.keys())
 
@@ -632,16 +990,18 @@ class BM25:
 # Data files are small and reused across multiple domain searches within a
 # single --design-system run; avoid re-reading + re-indexing the same file
 # repeatedly in one process.
-_csv_cache = {}  # filepath -> (signature, rows)
-_bm25_cache = {}  # (path, fields, scorer version) -> (file signature, index)
+_csv_cache: dict[Path, tuple[Signature, Rows]] = {}  # filepath -> (signature, rows)
+_bm25_cache: dict[
+    tuple[Path, tuple[str, ...], int, str], tuple[Signature, BM25]
+] = {}  # (path, fields, scorer version) -> (file signature, index)
 
 
-def _file_signature(filepath):
+def _file_signature(filepath: Path):
     stat = filepath.stat()
     return stat.st_mtime_ns, stat.st_size
 
 
-def _load_csv_snapshot(filepath, attempts=3):
+def _load_csv_snapshot(filepath: Path, attempts: int = 3):
     """Return rows and the verified signature of the bytes they came from."""
     signature = _file_signature(filepath)
     cached = _csv_cache.get(filepath)
@@ -651,7 +1011,7 @@ def _load_csv_snapshot(filepath, attempts=3):
     for _ in range(attempts):
         before = _file_signature(filepath)
         with open(filepath, "r", encoding="utf-8") as f:
-            rows = list(csv.DictReader(f))
+            rows = cast(Rows, list(csv.DictReader(f)))
         after = _file_signature(filepath)
         if before == after:
             _csv_cache[filepath] = (after, rows)
@@ -659,12 +1019,18 @@ def _load_csv_snapshot(filepath, attempts=3):
     raise OSError(f"File changed while reading: {filepath}")
 
 
-def _load_csv(filepath):
+def _load_csv(filepath: Path) -> Rows:
     """Load CSV rows from a stable, signature-verified snapshot."""
     return _load_csv_snapshot(filepath)[0]
 
 
-def _get_bm25(filepath, search_cols, data, signature=None, cache_variant=""):
+def _get_bm25(
+    filepath: Path,
+    search_cols: Sequence[str],
+    data: Rows,
+    signature: Signature | None = None,
+    cache_variant: str = "",
+):
     """Fitted index with cache identity covering fields and scorer version."""
     key = (filepath, tuple(search_cols), _INDEX_VERSION, cache_variant)
     if signature is None:
@@ -688,7 +1054,7 @@ def _get_bm25(filepath, search_cols, data, signature=None, cache_variant=""):
 
 
 # ============ SEARCH FUNCTIONS ============
-def _query_coverage(index, query):
+def _query_coverage(index: BM25, query: str):
     tokens = set(index.tokenize(query))
     if not tokens:
         return 0.0
@@ -697,17 +1063,17 @@ def _query_coverage(index, query):
 
 
 def _search_csv_detailed(
-    filepath,
-    search_cols,
-    output_cols,
-    query,
-    max_results,
-    threshold=None,
-    routing_domain=None,
-    row_filter=None,
-    ranked_filter=None,
-    cache_variant="",
-):
+    filepath: Path,
+    search_cols: Sequence[str],
+    output_cols: Sequence[str],
+    query: str,
+    max_results: int,
+    threshold: dict[str, float] | None = None,
+    routing_domain: str | None = None,
+    row_filter: RowFilter | None = None,
+    ranked_filter: RowFilter | None = None,
+    cache_variant: str = "",
+) -> tuple[Rows, BM25 | None, Diagnostic]:
     """Calibrated search returning results, index, and internal diagnostics.
 
     row_filter drops rows before the index is fitted (corpus-level exclusion,
@@ -737,11 +1103,35 @@ def _search_csv_detailed(
         if not data:
             return [], None, {"reason": "empty-data"}
 
+    if routing_domain == "color" and re.fullmatch(
+        r"#(?:[0-9a-fA-F]{3}){1,2}", query.strip()
+    ):
+        hex_value = query.strip().lower()
+        if len(hex_value) == 4:  # CSS shorthand: #abc means #aabbcc.
+            hex_value = "#" + "".join(digit * 2 for digit in hex_value[1:])
+        color_columns = [
+            col for col in output_cols if col not in ("Product Type", "Notes")
+        ]
+        matches = (
+            row
+            for row in data
+            if any(
+                (row.get(col) or "").strip().lower() == hex_value
+                for col in color_columns
+            )
+        )
+        results = [
+            _project_row(row, output_cols) for row in islice(matches, max_results)
+        ]
+        reason = "exact-color" if results else "no-exact-color"
+        diagnostic = _exact_match_diagnostic(query, reason)
+        if not results:
+            diagnostic.update(abstained=True, token_coverage=0.0)
+        return results, None, diagnostic
+
     bm25 = _get_bm25(filepath, search_cols, data, signature, cache_variant)
     search_query, rewrites = _rewrite_query_for_domain(query, routing_domain, bm25)
     ranked = bm25.score(search_query)
-    if ranked_filter is not None:
-        ranked = [(idx, score) for idx, score in ranked if ranked_filter(data[idx])]
     threshold = threshold or _NO_THRESHOLD
     top_score = ranked[0][1] if ranked else 0.0
     runner_up_score = ranked[1][1] if len(ranked) > 1 else 0.0
@@ -754,8 +1144,10 @@ def _search_csv_detailed(
             and top_score - runner_up_score < threshold["min_margin"]
         )
     )
+    if ranked_filter is not None:
+        ranked = [(idx, score) for idx, score in ranked if ranked_filter(data[idx])]
 
-    results = []
+    results: Rows = []
     if not abstain:
         for idx, score in ranked[:max_results]:
             if score <= 0:
@@ -763,7 +1155,7 @@ def _search_csv_detailed(
             row = data[idx]
             results.append({col: row.get(col, "") for col in output_cols if col in row})
 
-    diagnostic = {
+    diagnostic: Diagnostic = {
         "normalized_query": _normalize(query),
         "search_query": search_query,
         "query_rewrites": rewrites,
@@ -778,7 +1170,13 @@ def _search_csv_detailed(
     return results, bm25, diagnostic
 
 
-def _search_csv(filepath, search_cols, output_cols, query, max_results):
+def _search_csv(
+    filepath: Path,
+    search_cols: Sequence[str],
+    output_cols: Sequence[str],
+    query: str,
+    max_results: int,
+):
     """Backward-compatible internal search tuple used by existing callers/tests."""
     results, index, _ = _search_csv_detailed(
         filepath, search_cols, output_cols, query, max_results
@@ -786,7 +1184,7 @@ def _search_csv(filepath, search_cols, output_cols, query, max_results):
     return results, index
 
 
-def _passes_threshold(index, query, threshold):
+def _passes_threshold(index: BM25, query: str, threshold: dict[str, float]):
     ranked = index.score(query)
     top_score = ranked[0][1] if ranked else 0.0
     runner_up_score = ranked[1][1] if len(ranked) > 1 else 0.0
@@ -800,7 +1198,12 @@ def _passes_threshold(index, query, threshold):
     )
 
 
-def _suggest_terms(bm25, query, limit=6, threshold=None):
+def _suggest_terms(
+    bm25: BM25 | None,
+    query: str,
+    limit: int = 6,
+    threshold: dict[str, float] | None = None,
+) -> list[str]:
     """Nearest known vocabulary terms for a query that returned 0 hits,
     so the caller can retry instead of silently reporting nothing."""
     if bm25 is None:
@@ -809,7 +1212,7 @@ def _suggest_terms(bm25, query, limit=6, threshold=None):
     if not query_tokens:
         return []
 
-    candidates = []
+    candidates: list[tuple[float, int, str]] = []
     for term in bm25.vocabulary():
         if term in query_tokens:
             continue
@@ -823,13 +1226,15 @@ def _suggest_terms(bm25, query, limit=6, threshold=None):
     return [term for _, _, term in sorted(candidates)[:limit]]
 
 
-def _suggest_identities(rows, query, fields, limit=6):
+def _suggest_identities(
+    rows: Rows, query: str, fields: Sequence[str], limit: int = 6
+) -> list[str]:
     """Suggest complete public identities so a retry can bypass score thresholds."""
     tokenizer = BM25()
     query_tokens = set(tokenizer.tokenize(query))
     if not query_tokens:
         return []
-    candidates = []
+    candidates: list[tuple[float, int, str]] = []
     for row in rows:
         for identity in _row_identities(row, fields):
             identity_tokens = set(tokenizer.tokenize(identity))
@@ -848,9 +1253,9 @@ def _suggest_identities(rows, query, fields, limit=6):
     return [identity for _, _, identity in sorted(set(candidates))[:limit]]
 
 
-def _row_identities(row, fields):
+def _row_identities(row: Row, fields: Sequence[str]) -> list[str]:
     """Return non-empty public identities from ordinary and alias fields."""
-    identities = []
+    identities: list[str] = []
     for field in fields:
         values = (
             row.get(field, "").split("|")
@@ -865,7 +1270,7 @@ def _row_identities(row, fields):
 # it stays in sync with the data instead of needing manual updates to a
 # hardcoded list. Falls back to a small built-in seed if the file is
 # missing (e.g. package built without data/).
-def _load_product_keywords():
+def _load_product_keywords() -> list[str]:
     """Return high-signal product labels/aliases, never every corpus keyword."""
     seed = [
         "saas",
@@ -906,18 +1311,18 @@ def _load_product_keywords():
     return sorted(keywords, key=len, reverse=True)
 
 
-_DOMAIN_KEYWORDS = None
-_DOMAIN_KEYWORDS_SIGNATURE = None
+_domain_keyword_cache: dict[str, list[str]] | None = None
+_domain_keyword_signature: Signature | None = None
 
 
-def _domain_keywords():
-    global _DOMAIN_KEYWORDS, _DOMAIN_KEYWORDS_SIGNATURE
+def _domain_keywords() -> dict[str, list[str]]:
+    global _domain_keyword_cache, _domain_keyword_signature
     product_path = DATA_DIR / CSV_CONFIG["product"]["file"]
     signature = _file_signature(product_path) if product_path.exists() else None
-    if _DOMAIN_KEYWORDS is not None and _DOMAIN_KEYWORDS_SIGNATURE == signature:
-        return _DOMAIN_KEYWORDS
+    if _domain_keyword_cache is not None and _domain_keyword_signature == signature:
+        return _domain_keyword_cache
 
-    _DOMAIN_KEYWORDS = {
+    _domain_keyword_cache = {
         "color": [
             "color",
             "palette",
@@ -1069,24 +1474,26 @@ def _domain_keywords():
             "native accessibility",
         ],
     }
-    _DOMAIN_KEYWORDS_SIGNATURE = signature
-    return _DOMAIN_KEYWORDS
+    _domain_keyword_signature = signature
+    return _domain_keyword_cache
 
 
-def _contains_phrase(text, phrase):
+def _contains_phrase(text: str, phrase: str):
     if re.search(r"\w", phrase):
         return bool(re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", text))
     return phrase in text
 
 
-def _rewrite_query_for_domain(query, domain, index):
+def _rewrite_query_for_domain(
+    query: str, domain: str | None, index: BM25
+) -> tuple[str, list[str]]:
     """Apply only explicit, semantic rewrites for routing-only vocabulary."""
     if not domain or domain not in _domain_keywords():
         return query, []
     normalized = _normalize(query.lower())
     vocabulary = set(index.vocabulary())
-    rewrites = []
-    replacement_terms = []
+    rewrites: list[str] = []
+    replacement_terms: list[str] = []
     for keyword in _domain_keywords()[domain]:
         if not _contains_phrase(normalized, keyword):
             continue
@@ -1122,7 +1529,19 @@ _DOMAIN_TIEBREAK_RANK = {
 }
 
 
-def detect_domain(query, return_scores=False):
+@overload
+def detect_domain(query: str, return_scores: Literal[False] = False) -> str: ...
+
+
+@overload
+def detect_domain(
+    query: str, return_scores: Literal[True]
+) -> tuple[str, str | None]: ...
+
+
+def detect_domain(
+    query: str, return_scores: bool = False
+) -> tuple[str, str | None] | str:
     """Auto-detect the most relevant domain from query.
 
     Matches are weighted by keyword length (multi-word/longer phrases are
@@ -1132,7 +1551,7 @@ def detect_domain(query, return_scores=False):
     query_lower = _normalize(query.lower())
     domain_keywords = _domain_keywords()
 
-    scores = {}
+    scores: dict[str, float] = {}
     for domain, keywords in domain_keywords.items():
         total = 0.0
         for kw in keywords:
@@ -1158,12 +1577,14 @@ def detect_domain(query, return_scores=False):
     return result
 
 
-def _style_identity(rows, query, allow_contained=True):
+def _style_identity(rows: Rows, query: str, allow_contained: bool = True):
     """Resolve an explicit style identity without opening generic variant ranking."""
     folded = str(query or "").strip().casefold()
-    query_tokens = set(re.findall(r"\w+", _normalize(folded), re.UNICODE))
+    query_tokens = set(
+        cast(list[str], re.findall(r"\w+", _normalize(folded), re.UNICODE))
+    )
     generic_tokens = {"app", "design", "interface", "style", "system", "ui"}
-    candidates = []
+    candidates: list[tuple[int, int, int, Row]] = []
     for row in rows:
         identities = _row_identities(row, _STYLE_IDENTITY_FIELDS)
         if folded in {identity.casefold() for identity in identities}:
@@ -1172,7 +1593,10 @@ def _style_identity(rows, query, allow_contained=True):
             continue
         for identity in identities:
             identity_tokens = set(
-                re.findall(r"\w+", _normalize(identity.casefold()), re.UNICODE)
+                cast(
+                    list[str],
+                    re.findall(r"\w+", _normalize(identity.casefold()), re.UNICODE),
+                )
             )
             if (
                 identity_tokens
@@ -1186,26 +1610,26 @@ def _style_identity(rows, query, allow_contained=True):
     if not candidates:
         return None
     candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    best_score = candidates[0][:3]
+    best_score = candidates[0][:2]
     best_rows = {
         candidate[3].get("Style ID", ""): candidate[3]
         for candidate in candidates
-        if candidate[:3] == best_score
+        if candidate[:2] == best_score
     }
     return next(iter(best_rows.values())) if len(best_rows) == 1 else None
 
 
-def _exact_row_identity(rows, query, fields):
+def _exact_row_identity(rows: Rows, query: str, fields: Sequence[str]):
     """Return one row whose stable public identity exactly matches the query."""
     folded = str(query or "").strip().casefold()
-    matches = []
+    matches: Rows = []
     for row in rows:
         if folded in {identity.casefold() for identity in _row_identities(row, fields)}:
             matches.append(row)
     return matches[0] if len(matches) == 1 else None
 
 
-def _load_rows_or_empty(filepath):
+def _load_rows_or_empty(filepath: Path) -> Rows:
     """Load rows for optional identity routing, leaving search to report I/O errors."""
     try:
         return _load_csv(filepath)
@@ -1213,15 +1637,15 @@ def _load_rows_or_empty(filepath):
         return []
 
 
-def _project_row(row, columns):
+def _project_row(row: Row, columns: Sequence[str]):
     return {column: row.get(column, "") for column in columns if column in row}
 
 
-def _valid_max_results(value):
+def _valid_max_results(value: object):
     return not isinstance(value, bool) and isinstance(value, int) and 1 <= value <= 20
 
 
-def _exact_match_diagnostic(query, reason):
+def _exact_match_diagnostic(query: str, reason: str) -> Diagnostic:
     return {
         "normalized_query": _normalize(query),
         "search_query": query,
@@ -1236,7 +1660,9 @@ def _exact_match_diagnostic(query, reason):
     }
 
 
-def _style_search_destination(rows, matched):
+def _style_search_destination(
+    rows: Rows, matched: Row | None
+) -> tuple[Row | None, Row | None]:
     """Resolve a deprecated in-domain alias, or expose a cross-domain redirect."""
     if not matched or matched.get("Status", "active") != "deprecated":
         return matched, None
@@ -1256,7 +1682,7 @@ def _style_search_destination(rows, matched):
     return None, None
 
 
-def _normalize_rtl_level(rtl, domain):
+def _normalize_rtl_level(rtl: str | None, domain: str | None):
     """Validate an rtl request. Returns None when RTL filtering is off."""
     if rtl is None:
         return None
@@ -1264,24 +1690,30 @@ def _normalize_rtl_level(rtl, domain):
     if level not in RTL_LEVEL_CHOICES:
         raise ValueError(
             f"unsupported rtl level {rtl!r}; expected one of "
-            f"{', '.join(RTL_LEVEL_CHOICES)}"
+            + f"{', '.join(RTL_LEVEL_CHOICES)}"
         )
     if domain not in RTL_DOMAINS:
         raise ValueError(
             "--rtl is only supported with --domain style or --domain product; "
-            f"got {domain or 'no explicit domain'}"
+            + f"got {domain or 'no explicit domain'}"
         )
     return level
 
 
-def _rtl_row_filter(level):
+def _rtl_row_filter(level: str) -> RowFilter:
     """Row predicate for a validated rtl level ('all' accepts every level)."""
     if level == "all":
         return lambda row: row.get("rtl_level") in RTL_LEVELS
     return lambda row: row.get("rtl_level") == level
 
 
-def search(query, domain=None, max_results=MAX_RESULTS, diagnostics=False, rtl=None):
+def search(
+    query: str,
+    domain: str | None = None,
+    max_results: int = MAX_RESULTS,
+    diagnostics: bool = False,
+    rtl: str | None = None,
+) -> SearchResult:
     """Main search function with auto-domain detection.
 
     rtl: None (off) or one of "all", "full", "partial", "caveats". When set,
@@ -1289,6 +1721,8 @@ def search(query, domain=None, max_results=MAX_RESULTS, diagnostics=False, rtl=N
     filter runs before max_results truncation, so a narrow level cannot mask
     matching rows. Requires an explicit style/product domain.
     """
+    diagnostic: Diagnostic
+    results: Rows
     if not _valid_max_results(max_results):
         return {
             "error": "max_results must be an integer from 1 to 20",
@@ -1297,6 +1731,7 @@ def search(query, domain=None, max_results=MAX_RESULTS, diagnostics=False, rtl=N
     rtl_level = _normalize_rtl_level(rtl, domain)
     auto_detected = domain is None
     runner_up = None
+    landing_rows: Rows = []
     style_rows = None
     exact_style = None
     redirect = None
@@ -1327,11 +1762,13 @@ def search(query, domain=None, max_results=MAX_RESULTS, diagnostics=False, rtl=N
         landing_rows = _load_rows_or_empty(filepath)
         exact_style = _exact_row_identity(landing_rows, query, _LANDING_IDENTITY_FIELDS)
 
-    if rtl_level is not None and exact_style is not None:
-        # An explicit identity lookup still has to respect the RTL filter;
-        # otherwise --rtl=full could return a caveats row.
-        if not _rtl_row_filter(rtl_level)(exact_style):
-            exact_style = None
+    # An explicit identity lookup still has to respect the RTL filter.
+    if (
+        rtl_level is not None
+        and exact_style is not None
+        and not _rtl_row_filter(rtl_level)(exact_style)
+    ):
+        exact_style = None
 
     if exact_style is not None:
         results = [_project_row(exact_style, config["output_cols"])]
@@ -1375,7 +1812,7 @@ def search(query, domain=None, max_results=MAX_RESULTS, diagnostics=False, rtl=N
         results = []
         diagnostic.update({"abstained": True, "reason": "unsupported-library"})
 
-    out = {
+    out: SearchResult = {
         "domain": domain,
         "query": query,
         "file": config["file"],
@@ -1389,7 +1826,7 @@ def search(query, domain=None, max_results=MAX_RESULTS, diagnostics=False, rtl=N
     if redirect is not None:
         out["redirect"] = redirect
     if diagnostic.get("error"):
-        out["error"] = diagnostic["error"]
+        out["error"] = cast(str, diagnostic["error"])
     if not results:
         if search_domain == "landing":
             out["suggestions"] = _suggest_identities(
@@ -1404,7 +1841,7 @@ def search(query, domain=None, max_results=MAX_RESULTS, diagnostics=False, rtl=N
     return out
 
 
-def _stack_query_requests_legacy(query, stack):
+def _stack_query_requests_legacy(query: str, stack: str):
     """Whether a stack query explicitly targets an older framework generation."""
     normalized = _normalize(str(query or "").casefold())
     if stack in LEGACY_ONLY_STACKS:
@@ -1415,7 +1852,7 @@ def _stack_query_requests_legacy(query, stack):
     if current_version is not None and stack_name is not None:
         matches = re.finditer(
             rf"\b(?:{stack_name})\s*(?:sdk|ui)?\s*(?:[@(]\s*)?(?:v(?:ersion)?\s*)?"
-            rf"(\d+)(?:\.(\d+))?(?!\w)\s*\)?",
+            + r"(\d+)(?:\.(\d+))?(?!\w)\s*\)?",
             normalized,
         )
         requested_versions = [
@@ -1424,7 +1861,8 @@ def _stack_query_requests_legacy(query, stack):
         ]
         if stack == "threejs":
             requested_versions.extend(
-                (0, int(release)) for release in re.findall(r"\br(\d+)\b", normalized)
+                (0, int(release))
+                for release in cast(list[str], re.findall(r"\br(\d+)\b", normalized))
             )
         migration_intent = bool(
             re.search(
@@ -1449,11 +1887,12 @@ def _stack_query_requests_legacy(query, stack):
     return bool(re.search(r"\b(?:legacy|deprecated)\b", normalized))
 
 
-def _stack_row_filter(rows, query, stack):
+def _stack_row_filter(rows: Rows, query: str, stack: str) -> tuple[RowFilter, str]:
     """Choose one coherent applicability generation for stack retrieval."""
     statuses = {row.get("Status", "unverified") for row in rows}
     has_legacy = "deprecated" in statuses
     requests_legacy = _stack_query_requests_legacy(query, stack)
+    status_filter: RowFilter
     if has_legacy and requests_legacy:
         status_filter = lambda row: row.get("Status") == "deprecated"
         variant = "legacy-only"
@@ -1478,7 +1917,7 @@ def _stack_row_filter(rows, query, stack):
     else:
         return status_filter, variant
 
-    def matches_base(row):
+    def matches_base(row: Row):
         match = re.search(r"\bbase=([^;]+)", row.get("Applies To", "").casefold())
         bases = match.group(1).split("|") if match else []
         return status_filter(row) and requested_base in bases
@@ -1486,13 +1925,13 @@ def _stack_row_filter(rows, query, stack):
     return matches_base, f"{variant};base={requested_base}"
 
 
-def _exact_stack_identifier(rows, query, row_filter):
+def _exact_stack_identifier(rows: Rows, query: str, row_filter: RowFilter):
     """Resolve a standalone API identifier even when its BM25 IDF is low."""
     identifier = str(query or "").strip()
     if len(identifier) < 6 or re.search(r"\s", identifier):
         return None
     pattern = re.compile(
-        rf"(?<![A-Za-z0-9_]){re.escape(identifier)}(?![A-Za-z0-9_])", re.I
+        rf"(?<![A-Za-z0-9_]){re.escape(identifier)}(?![A-Za-z0-9_])", re.IGNORECASE
     )
     fields = ("Guideline", "Description", "Do", "Don't", "Code Good", "Code Bad")
     matches = [
@@ -1504,7 +1943,9 @@ def _exact_stack_identifier(rows, query, row_filter):
     return matches[0] if len(matches) == 1 else None
 
 
-def _legacy_successor_guidance(rows, query, stack, row_filter):
+def _legacy_successor_guidance(
+    rows: Rows, query: str, stack: str, row_filter: RowFilter
+):
     """Prefer the explicit successor row for a brand-new app on legacy-only stacks."""
     normalized = _normalize(str(query or "").casefold())
     if stack not in LEGACY_ONLY_STACKS or not re.search(
@@ -1529,8 +1970,12 @@ def _legacy_successor_guidance(rows, query, stack, row_filter):
     return matches[0] if len(matches) == 1 else None
 
 
-def search_stack(query, stack, max_results=MAX_RESULTS, diagnostics=False):
+def search_stack(
+    query: str, stack: str, max_results: int = MAX_RESULTS, diagnostics: bool = False
+) -> SearchResult:
     """Search stack-specific guidelines"""
+    diagnostic: Diagnostic
+    results: Rows
     if not _valid_max_results(max_results):
         return {"error": "max_results must be an integer from 1 to 20", "stack": stack}
     if stack not in STACK_CONFIG:
@@ -1565,7 +2010,7 @@ def search_stack(query, stack, max_results=MAX_RESULTS, diagnostics=False):
             cache_variant=cache_variant,
         )
 
-    out = {
+    out: SearchResult = {
         "domain": "stack",
         "stack": stack,
         "query": query,
@@ -1574,7 +2019,7 @@ def search_stack(query, stack, max_results=MAX_RESULTS, diagnostics=False):
         "results": results,
     }
     if diagnostic.get("error"):
-        out["error"] = diagnostic["error"]
+        out["error"] = cast(str, diagnostic["error"])
     if not results:
         out["suggestions"] = _suggest_terms(bm25, query, threshold=threshold)
     if diagnostics:

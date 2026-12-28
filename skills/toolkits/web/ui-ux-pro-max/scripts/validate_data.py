@@ -16,6 +16,8 @@ on failure (fail-fast is the wrong call here -- a data change can break
 several files at once, so we want the full list in one run).
 """
 
+from __future__ import annotations
+
 import csv
 import hashlib
 import json
@@ -23,8 +25,10 @@ import math
 import re
 import statistics
 import sys
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
+from typing import cast
 from urllib.parse import parse_qs, quote_plus, urlsplit
 
 from core import (
@@ -33,8 +37,38 @@ from core import (
     DATA_DIR,
     STACK_CONFIG,
     STACK_CURRENT_APPLICABILITY,
+    Row,
+    Rows,
 )
 from reasoning_contract import parse_decision_rules
+
+__all__ = [
+    "CHART_NON_COLOR_GUIDANCE",
+    "CHART_RISKS",
+    "CHART_TEXT_FALLBACK",
+    "COLOR_CONTRAST_PAIRS",
+    "CSS_IMPORT",
+    "ICON_CONTEXTS",
+    "ICON_ROLES",
+    "ICON_USAGE_REQUIREMENTS",
+    "STACK_OFFICIAL_HOSTS",
+    "WCAG_GRADE",
+    "_check_catalog_summary",
+    "_check_chart_contract",
+    "_check_font_catalog",
+    "_check_icon_contract",
+    "_check_phosphor_catalog",
+    "_check_provenance",
+    "_check_reasoning_contract",
+    "_check_typography_contract",
+    "_configured_font_names",
+    "_font_families",
+    "_font_names",
+    "_valid_dataset_source_key",
+    "contrast_ratio",
+    "main",
+    "validate",
+]
 
 # REASONING_FILE lives in design_system.py, not core.py -- redeclared here to
 # avoid a circular import (design_system.py imports core.py).
@@ -45,24 +79,24 @@ HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
 STYLE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 WCAG_CONFORMANCE = re.compile(
     r"\bWCAG\s+A{2,3}\+?\b|\bWCAG\b.{0,40}\b(?:compliant|compliance)\b",
-    re.I,
+    re.IGNORECASE,
 )
-WCAG_GRADE = re.compile(r"\bWCAG\s+A{1,3}\b", re.I)
+WCAG_GRADE = re.compile(r"\bWCAG\s+A{1,3}\b", re.IGNORECASE)
 CHART_TEXT_FALLBACK = re.compile(r"table|list|summary|text")
 CHART_NON_COLOR_GUIDANCE = re.compile(
     r"color alone|hue alone|alone is insufficient|only distinction|only carriers?|"
-    r"supplementary|pattern|symbol|outline|direct (?:series |group )?label|"
-    r"marker shape|label every"
+    + r"supplementary|pattern|symbol|outline|direct (?:series |group )?label|"
+    + r"marker shape|label every"
 )
 CSS_IMPORT = re.compile(
     r"\s*@import\s+url\((['\"])(https://fonts\.googleapis\.com/css2\?[^'\"]+)\1\);\s*",
-    re.I,
+    re.IGNORECASE,
 )
 FONT_WEIGHT = re.compile(r"(?<!\d)(?:[1-9]00)(?!\d)")
 ICON_IMPORT = re.compile(
     r"import\s*\{\s*[A-Z][A-Za-z0-9]*(?:\s*,\s*[A-Z][A-Za-z0-9]*)*\s*\}"
-    r"\s*from\s*['\"](?:@phosphor-icons/react|phosphor-react-native|"
-    r"@heroicons/react/24/(?:outline|solid))['\"]"
+    + r"\s*from\s*['\"](?:@phosphor-icons/react|phosphor-react-native|"
+    + r"@heroicons/react/24/(?:outline|solid))['\"]"
 )
 ICON_USAGE_REQUIREMENTS = (
     r"aria-hidden",
@@ -72,8 +106,8 @@ ICON_USAGE_REQUIREMENTS = (
 )
 LANDING_QUANTIFIED_CLAIM = re.compile(
     r"\b\d+(?:\.\d+)?x\b|"
-    r"\b(?:increases?|reduces?)\s+(?:engagement|conversion|returns?)\b",
-    re.I,
+    + r"\b(?:increases?|reduces?)\s+(?:engagement|conversion|returns?)\b",
+    re.IGNORECASE,
 )
 CHART_RISKS = {"risk:low", "risk:conditional", "risk:high"}
 ICON_ROLES = {"decorative", "meaningful", "interactive", "guideline"}
@@ -131,7 +165,7 @@ OFFICIAL_SOURCE_HOSTS = {
     "m3.material.io",
     "opensource.adobe.com",
     "react.dev",
-    "s2.spectrum.adobe.com",
+    "spectrum.adobe.com",
     "shopify.dev",
     "design-system.service.gov.uk",
     "tailwindcss.com",
@@ -144,6 +178,11 @@ OFFICIAL_SOURCE_HOSTS = {
     "maplibre.org",
     "osmfoundation.org",
     "pro.arcgis.com",
+    # UX research publishers and a government design system cited by the
+    # form error-handling guidelines.
+    "baymard.com",
+    "designsystem.ontario.ca",
+    "www.nngroup.com",
 }
 STACK_OFFICIAL_HOSTS = {
     "react": {"react.dev"},
@@ -168,6 +207,7 @@ STACK_OFFICIAL_HOSTS = {
     "javafx": {"openjfx.io", "mkpaz.github.io", "www.w3.org"},
     "threejs": {"threejs.org", "github.com", "www.npmjs.com", "www.w3.org"},
     "laravel": {"laravel.com"},
+    "pyside6-qss": {"doc.qt.io", "qfluentwidgets.com"},
 }
 REQUIRED_UX_GUIDANCE = {
     "Focus Not Obscured (Minimum)": "Web",
@@ -182,7 +222,11 @@ REQUIRED_UX_GUIDANCE = {
 }
 
 
-def _relative_luminance(value):
+Catalog = dict[str, object]
+Identity = tuple["str | None", "str | None"]
+
+
+def _relative_luminance(value: str):
     if not HEX_COLOR.fullmatch(value or ""):
         raise ValueError(f"invalid hex color '{value}'")
     channels = [int(value[index : index + 2], 16) / 255 for index in (1, 3, 5)]
@@ -193,19 +237,25 @@ def _relative_luminance(value):
     return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
 
-def contrast_ratio(foreground, background):
+def contrast_ratio(foreground: str, background: str):
     """Return WCAG contrast for two opaque six-digit sRGB colors."""
     first, second = _relative_luminance(foreground), _relative_luminance(background)
     return (max(first, second) + 0.05) / (min(first, second) + 0.05)
 
 
-def _read_rows(filepath):
+def _read_rows(filepath: Path) -> tuple[Sequence[str], Rows]:
     with open(filepath, "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         return reader.fieldnames or [], list(reader)
 
 
-def _check_file(label, filepath, search_cols, output_cols, problems):
+def _check_file(
+    label: str,
+    filepath: Path,
+    search_cols: Sequence[str],
+    output_cols: Sequence[str],
+    problems: list[str],
+) -> tuple[Sequence[str], Rows] | None:
     if not filepath.exists():
         problems.append(f"[{label}] missing file: {filepath}")
         return
@@ -228,7 +278,7 @@ def _check_file(label, filepath, search_cols, output_cols, problems):
     # CSV column is not reliably a unique key -- e.g. stack files use
     # "Category", which legitimately repeats across many guideline rows.
     if "No" in header_set:
-        seen = {}
+        seen: dict[str, int] = {}
         for i, row in enumerate(rows, start=2):  # +1 header, +1 to be 1-indexed
             key = row.get("No", "")
             if key in seen:
@@ -240,24 +290,24 @@ def _check_file(label, filepath, search_cols, output_cols, problems):
     elif label.startswith("stack:"):
         problems.append(
             f"[{label}] {filepath.name}: missing 'No' index column present in other stack files "
-            "(schema drift -- harmless for search, but inconsistent with the rest of data/stacks/)"
+            + "(schema drift -- harmless for search, but inconsistent with the rest of data/stacks/)"
         )
 
     return headers, rows
 
 
-def _split(value, delimiter):
+def _split(value: str, delimiter: str) -> list[str]:
     return [part.strip() for part in value.split(delimiter) if part.strip()]
 
 
-def _valid_date(value):
+def _valid_date(value: object) -> bool:
     try:
-        return date.fromisoformat(value) <= date.today()
+        return date.fromisoformat(cast(str, value)) <= date.today()
     except (TypeError, ValueError):
         return False
 
 
-def _valid_confidence(value):
+def _valid_confidence(value: object) -> bool:
     return value is None or (
         not isinstance(value, bool)
         and isinstance(value, (int, float))
@@ -267,10 +317,17 @@ def _valid_confidence(value):
 
 
 def _check_style_contract(
-    styles, products, reasoning, problems, replacement_targets=None
-):
+    styles: Rows,
+    products: Rows,
+    reasoning: Rows,
+    problems: list[str],
+    replacement_targets: dict[str, set[str]] | None = None,
+) -> set[str]:
     replacement_targets = replacement_targets or {}
-    ids, lookup, parents, by_id = set(), {}, {}, {}
+    ids: set[str] = set()
+    lookup: Row = {}
+    parents: Row = {}
+    by_id: dict[str, Row] = {}
     for row in styles:
         style_id = row.get("Style ID", "")
         if not STYLE_ID.fullmatch(style_id):
@@ -327,7 +384,7 @@ def _check_style_contract(
             current = parents.get(current, "")
         if parent and by_id.get(parent, {}).get("Status") != "active":
             problems.append(f"[style:{style_id}] parent must target an active style")
-    references = []
+    references: list[str] = []
     for row in products:
         references += _split(row.get("Primary Style Recommendation", ""), "+")
         references += _split(row.get("Secondary Styles", ""), ",")
@@ -348,7 +405,7 @@ def _check_style_contract(
     performance_levels = {"cost:low", "cost:moderate", "cost:high"}
     accessibility_levels = {"risk:low", "risk:conditional", "risk:high"}
     mode_levels = {"supported", "conditional", "not-recommended"}
-    prompt_lengths = {}
+    prompt_lengths: dict[str, list[int]] = {}
     for row in styles:
         style_id = row.get("Style ID", "")
         if row.get("Performance", "").split("|", 1)[0] not in performance_levels:
@@ -383,7 +440,12 @@ def _check_style_contract(
 
 
 def _check_reasoning_contract(
-    products, colors, reasoning, style_ids, patterns, problems
+    products: Rows,
+    colors: Rows,
+    reasoning: Rows,
+    style_ids: set[str],
+    patterns: set[str],
+    problems: list[str],
 ):
     semantic_sets = (
         ("products", products, "Product Type"),
@@ -391,7 +453,7 @@ def _check_reasoning_contract(
         ("reasoning", reasoning, "UI_Category"),
     )
     for label, rows, key in semantic_sets:
-        counts = {}
+        counts: dict[str, int] = {}
         for row in rows:
             value = row.get(key, "")
             counts[value] = counts.get(value, 0) + 1
@@ -451,10 +513,10 @@ def _check_reasoning_contract(
                 )
 
 
-def _check_color_contract(rows, problems):
+def _check_color_contract(rows: Rows, problems: list[str]):
     for row in rows:
         product = row.get("Product Type", "")
-        ratios = {}
+        ratios: dict[str, float] = {}
         for foreground, (background, role, minimum) in COLOR_CONTRAST_PAIRS.items():
             try:
                 ratio = contrast_ratio(row.get(foreground, ""), row.get(background, ""))
@@ -464,7 +526,7 @@ def _check_color_contract(rows, problems):
             if ratio + 1e-9 < minimum:
                 problems.append(
                     f"[color:{product}] {role} {foreground}/{background} contrast "
-                    f"{ratio:.2f}:1 is below {minimum:.1f}:1"
+                    + f"{ratio:.2f}:1 is below {minimum:.1f}:1"
                 )
             ratios[foreground] = ratio
         if (
@@ -486,7 +548,7 @@ def _check_color_contract(rows, problems):
             pass
 
 
-def _check_chart_contract(rows, problems):
+def _check_chart_contract(rows: Rows, problems: list[str]):
     for row in rows:
         data_type = row.get("Data Type", "")
         if row.get("Accessibility Grade") != "deprecated: use Accessibility Risk":
@@ -512,23 +574,23 @@ def _check_chart_contract(rows, problems):
             problems.append(f"[chart:{data_type}] fallback claims WCAG conformance")
 
 
-def _font_families(url):
+def _font_families(url: str) -> list[str]:
     return parse_qs(urlsplit(url).query).get("family", [])
 
 
-def _font_names(family_declarations):
+def _font_names(family_declarations: list[str]) -> set[str]:
     return {
         declaration.split(":", 1)[0].replace("+", " ")
         for declaration in family_declarations
     }
 
 
-def _configured_font_names(config):
+def _configured_font_names(config: str) -> set[str]:
     return set(re.findall(r"'([^']+)'", config))
 
 
-def _imported_weights(family_declarations):
-    weights = set()
+def _imported_weights(family_declarations: list[str]) -> set[str]:
+    weights: set[str] = set()
     for declaration in family_declarations:
         if ":" not in declaration or "@" not in declaration:
             continue
@@ -539,14 +601,16 @@ def _imported_weights(family_declarations):
     return weights
 
 
-def _declared_weights(notes):
-    weights = set()
-    for match in re.finditer(r"(?:weights?|strictly)[^.;]{0,100}", notes, re.I):
+def _declared_weights(notes: str) -> set[str]:
+    weights: set[str] = set()
+    for match in re.finditer(
+        r"(?:weights?|strictly)[^.;]{0,100}", notes, re.IGNORECASE
+    ):
         weights.update(FONT_WEIGHT.findall(match.group()))
     return weights
 
 
-def _check_typography_contract(rows, problems):
+def _check_typography_contract(rows: Rows, problems: list[str]):
     for row in rows:
         pairing = row.get("Font Pairing Name", "")
         font_url = row.get("Google Fonts URL", "")
@@ -574,9 +638,11 @@ def _check_typography_contract(rows, problems):
             )
 
 
-def _load_catalog_json(name, problems):
+def _load_catalog_json(name: str, problems: list[str]) -> Catalog:
     try:
-        payload = json.loads((DATA_DIR / name).read_text(encoding="utf-8"))
+        payload = cast(
+            "Catalog | None", json.loads((DATA_DIR / name).read_text(encoding="utf-8"))
+        )
     except (OSError, json.JSONDecodeError) as error:
         problems.append(f"[catalog:{name}] invalid JSON: {error}")
         return {}
@@ -586,15 +652,15 @@ def _load_catalog_json(name, problems):
     return payload
 
 
-def _catalog_date(value):
+def _catalog_date(value: object) -> bool:
     try:
-        parsed = date.fromisoformat(value)
+        parsed = date.fromisoformat(cast(str, value))
         return parsed.year > 1970 and parsed <= date.today()
     except (TypeError, ValueError):
         return False
 
 
-def _valid_google_fonts_exclusion_source(value):
+def _valid_google_fonts_exclusion_source(value: object) -> bool:
     if not isinstance(value, str):
         return False
     try:
@@ -613,14 +679,16 @@ def _valid_google_fonts_exclusion_source(value):
     )
 
 
-def _check_font_catalog(rows, licenses, typography, problems):
+def _check_font_catalog(
+    rows: Rows, licenses: Catalog, typography: Rows, problems: list[str]
+):
     families = [row.get("Family", "") for row in rows]
     family_set = set(families)
     if not families or len(family_set) != len(families) or "" in family_set:
         problems.append(
             "[catalog:google-fonts] Family values must be non-empty and unique"
         )
-    available = {}
+    available: dict[str, set[str]] = {}
     for row in rows:
         family = row.get("Family", "")
         if not _catalog_date(row.get("Date Added")) or not _catalog_date(
@@ -637,7 +705,7 @@ def _check_font_catalog(rows, licenses, typography, problems):
             problems.append(f"[catalog:google-fonts:{family}] Styles cannot be empty")
         available[family] = {style.removesuffix("i") for style in styles}
 
-    source = licenses.get("source")
+    source = cast("Row | None", licenses.get("source"))
     if (
         not isinstance(source, dict)
         or source.get("repository") != "https://github.com/google/fonts"
@@ -645,8 +713,8 @@ def _check_font_catalog(rows, licenses, typography, problems):
         or not GOOGLE_FONTS_REVISION.fullmatch(source.get("revision", ""))
     ):
         problems.append("[catalog:google-font-licenses] invalid source revision")
-    entries = licenses.get("families")
-    excluded = licenses.get("excludedFamilies")
+    entries = cast("list[Row | None] | None", licenses.get("families"))
+    excluded = cast("list[Row | None] | None", licenses.get("excludedFamilies"))
     if (
         licenses.get("familyCount") != len(rows)
         or not isinstance(entries, list)
@@ -654,7 +722,7 @@ def _check_font_catalog(rows, licenses, typography, problems):
     ):
         problems.append("[catalog:google-font-licenses] invalid counts or arrays")
         return
-    licensed_names = set()
+    licensed_names: set[str | None] = set()
     for item in entries:
         if not isinstance(item, dict):
             problems.append(
@@ -679,19 +747,20 @@ def _check_font_catalog(rows, licenses, typography, problems):
         problems.append(
             "[catalog:google-font-licenses] active families must match google-fonts.csv"
         )
-    excluded_names = set()
+    excluded_names: set[str | None] = set()
     for item in excluded:
         name = item.get("name") if isinstance(item, dict) else None
-        source = item.get("source") if isinstance(item, dict) else None
+        exclusion_source = item.get("source") if isinstance(item, dict) else None
         if (
             not isinstance(name, str)
             or not name
+            or item is None
             or name in excluded_names
             or name in family_set
             or item.get("status") != "needs-review"
             or not isinstance(item.get("reason"), str)
             or not item.get("reason")
-            or not _valid_google_fonts_exclusion_source(source)
+            or not _valid_google_fonts_exclusion_source(exclusion_source)
             or not _catalog_date(item.get("verifiedAt"))
         ):
             problems.append(f"[catalog:google-font-licenses:{name}] invalid exclusion")
@@ -715,14 +784,18 @@ def _check_font_catalog(rows, licenses, typography, problems):
                 )
 
 
-def _check_phosphor_catalog(curated, manifest, problems):
-    source = manifest.get("source") if isinstance(manifest.get("source"), dict) else {}
+def _check_phosphor_catalog(curated: Rows, manifest: Catalog, problems: list[str]):
+    source = (
+        cast(Catalog, manifest.get("source"))
+        if isinstance(manifest.get("source"), dict)
+        else {}
+    )
     imports = (
-        manifest.get("reactImports")
+        cast(Catalog, manifest.get("reactImports"))
         if isinstance(manifest.get("reactImports"), dict)
         else {}
     )
-    icons = manifest.get("icons")
+    icons = cast("list[Row | None] | None", manifest.get("icons"))
     if (source.get("package"), source.get("version")) != (
         "@phosphor-icons/core",
         "2.1.1",
@@ -736,7 +809,7 @@ def _check_phosphor_catalog(curated, manifest, problems):
     if (
         manifest.get("status") != "active"
         or not _catalog_date(manifest.get("verifiedAt"))
-        or set(manifest.get("weights", [])) != PHOSPHOR_WEIGHTS
+        or set(cast(list[str], manifest.get("weights", []))) != PHOSPHOR_WEIGHTS
         or imports
         != {
             "clientModule": "@phosphor-icons/react",
@@ -747,12 +820,14 @@ def _check_phosphor_catalog(curated, manifest, problems):
     ):
         problems.append("[catalog:phosphor] invalid snapshot metadata")
         return
-    names, components = {}, set()
+    names: dict[str | None, str | None] = {}
+    components: set[str | None] = set()
     for item in icons:
         name = item.get("name") if isinstance(item, dict) else None
         component = item.get("component") if isinstance(item, dict) else None
         if (
             not name
+            or item is None
             or name in names
             or not component
             or component in components
@@ -779,10 +854,16 @@ def _check_phosphor_catalog(curated, manifest, problems):
             )
 
 
-def _check_catalog_summary(summary, licenses, phosphor, problems):
+def _check_catalog_summary(
+    summary: Catalog, licenses: Catalog, phosphor: Catalog, problems: list[str]
+):
     if not _catalog_date(summary.get("verifiedAt")):
         problems.append("[catalog:summary] invalid verifiedAt")
-    counts = summary.get("counts") if isinstance(summary.get("counts"), dict) else {}
+    counts = (
+        cast(Catalog, summary.get("counts"))
+        if isinstance(summary.get("counts"), dict)
+        else {}
+    )
     styles = _read_rows(DATA_DIR / "styles.csv")[1]
     expected = {
         "styles": {
@@ -812,7 +893,9 @@ def _check_catalog_summary(summary, licenses, phosphor, problems):
         if counts.get(key) != value:
             problems.append(f"[catalog:summary] stale count for {key}")
     snapshots = (
-        summary.get("snapshots") if isinstance(summary.get("snapshots"), dict) else {}
+        cast(Catalog, summary.get("snapshots"))
+        if isinstance(summary.get("snapshots"), dict)
+        else {}
     )
     for name in (
         "google-fonts.csv",
@@ -820,8 +903,7 @@ def _check_catalog_summary(summary, licenses, phosphor, problems):
         "icons.csv",
         "phosphor-icons-upstream.json",
     ):
-        # Line endings are normalized so the check matches
-        # generate-catalog-summary.py on CRLF checkouts too.
+        # Compare the same bytes on LF and CRLF checkouts.
         digest = hashlib.sha256(
             (DATA_DIR / name).read_bytes().replace(b"\r\n", b"\n")
         ).hexdigest()
@@ -837,7 +919,7 @@ def _check_catalog_summary(summary, licenses, phosphor, problems):
     pending = sorted(
         (
             {"family": item.get("name"), "reason": item.get("reason")}
-            for item in licenses.get("excludedFamilies", [])
+            for item in cast("list[Row | None]", licenses.get("excludedFamilies", []))
             if isinstance(item, dict)
         ),
         key=lambda item: (item.get("family") or "").casefold(),
@@ -846,7 +928,7 @@ def _check_catalog_summary(summary, licenses, phosphor, problems):
         problems.append("[catalog:summary] pending candidates do not match exclusions")
 
 
-def _check_catalog_contract(domain_rows, problems):
+def _check_catalog_contract(domain_rows: dict[str, Rows], problems: list[str]):
     if (DATA_DIR / ".google-font-refresh.incomplete.json").exists():
         problems.append(
             "[catalog:google-fonts] incomplete refresh marker requires review"
@@ -867,7 +949,7 @@ def _check_catalog_contract(domain_rows, problems):
         _check_catalog_summary(summary, licenses, phosphor, problems)
 
 
-def _check_icon_contract(rows, problems):
+def _check_icon_contract(rows: Rows, problems: list[str]):
     for row in rows:
         icon = row.get("Icon Name", "")
         role = row.get("Semantic Role", "")
@@ -883,14 +965,15 @@ def _check_icon_contract(rows, problems):
         if "IconName" in imports or not ICON_IMPORT.search(imports):
             problems.append(f"[icons:{icon}] invalid or placeholder icon import")
         if any(
-            not re.search(pattern, usage, re.I) for pattern in ICON_USAGE_REQUIREMENTS
+            not re.search(pattern, usage, re.IGNORECASE)
+            for pattern in ICON_USAGE_REQUIREMENTS
         ):
             problems.append(
                 f"[icons:{icon}] incomplete contextual accessibility guidance"
             )
 
 
-def _check_ux_contract(rows, problems):
+def _check_ux_contract(rows: Rows, problems: list[str]):
     ux_by_issue = {row.get("Issue", ""): row for row in rows}
     for issue in sorted(set(REQUIRED_UX_GUIDANCE) - set(ux_by_issue)):
         problems.append(f"[ux] missing WCAG 2.2 guidance '{issue}'")
@@ -903,16 +986,16 @@ def _check_ux_contract(rows, problems):
             problems.append(f"[ux:{issue}] shifted or invalid semantic fields")
 
 
-def _check_motion_contract(rows, problems):
+def _check_motion_contract(rows: Rows, problems: list[str]):
     for row in rows:
         text = " ".join(row.values()).casefold()
         if "reduced-motion" not in text and "user-controlled" not in text:
             problems.append(f"[motion:{row.get('No')}] missing explicit motion opt-out")
 
 
-def _check_app_interface_contract(rows, problems):
+def _check_app_interface_contract(rows: Rows, problems: list[str]):
     native_target = next(
-        (row for row in rows if row.get("Issue") == "Touch Target Size"), {}
+        (row for row in rows if row.get("Issue") == "Touch Target Size"), Row()
     )
     if not {"44pt", "48dp"} <= set(
         re.findall(r"44pt|48dp", " ".join(native_target.values()))
@@ -922,14 +1005,14 @@ def _check_app_interface_contract(rows, problems):
         )
 
 
-def _check_react_contract(rows, problems):
+def _check_react_contract(rows: Rows, problems: list[str]):
     react_text = "\n".join(" ".join(row.values()) for row in rows)
     if "useLatest" in react_text:
         problems.append(
             "[react] unqualified community useLatest guidance is not allowed"
         )
     effect_event = next(
-        (row for row in rows if row.get("Issue") == "Effect Events"), {}
+        (row for row in rows if row.get("Issue") == "Effect Events"), Row()
     )
     effect_text = " ".join(effect_event.values()).casefold()
     if not all(phrase in effect_text for phrase in ("inside effects", "dependencies")):
@@ -938,7 +1021,7 @@ def _check_react_contract(rows, problems):
         )
 
 
-def _check_landing_claims(rows, problems):
+def _check_landing_claims(rows: Rows, problems: list[str]):
     for row in rows:
         optimization = row.get("Conversion Optimization", "")
         if (
@@ -951,7 +1034,7 @@ def _check_landing_claims(rows, problems):
             )
 
 
-def _check_core_data_contract(domain_rows, problems):
+def _check_core_data_contract(domain_rows: dict[str, Rows], problems: list[str]):
     _check_color_contract(domain_rows.get("color", []), problems)
     _check_chart_contract(domain_rows.get("chart", []), problems)
     _check_typography_contract(domain_rows.get("typography", []), problems)
@@ -963,7 +1046,9 @@ def _check_core_data_contract(domain_rows, problems):
     _check_landing_claims(domain_rows.get("landing", []), problems)
 
 
-def _valid_provenance_source(source, source_index, identity, problems):
+def _valid_provenance_source(
+    source: Row | None, source_index: int, identity: Identity, problems: list[str]
+) -> bool:
     if not isinstance(source, dict):
         problems.append(
             f"[provenance] source {source_index} for {identity} must be an object"
@@ -987,7 +1072,7 @@ def _valid_provenance_source(source, source_index, identity, problems):
     return True
 
 
-def _check_stack_freshness_contract(stack, rows, problems):
+def _check_stack_freshness_contract(stack: str, rows: Rows, problems: list[str]):
     """Validate curated-stack applicability and official high-impact sources."""
     if stack not in STACK_OFFICIAL_HOSTS:
         return
@@ -1029,7 +1114,12 @@ def _check_stack_freshness_contract(stack, rows, problems):
         problems.append(f"[stack:{stack}] requires at least one active current row")
 
 
-def _valid_dataset_source_key(source_file, source_key, identity, problems):
+def _valid_dataset_source_key(
+    source_file: str | None,
+    source_key: Catalog | None,
+    identity: Identity,
+    problems: list[str],
+) -> bool:
     if source_file not in CORE_PROVENANCE_FILES:
         problems.append(
             f"[provenance] unknown dataset-contract sourceFile for {identity}"
@@ -1046,8 +1136,12 @@ def _valid_dataset_source_key(source_file, source_key, identity, problems):
         problems.append(f"[provenance] dataset scope must bind rows for {identity}")
         return False
     row_part = scope.split(";", 1)[0]
-    referenced = {int(value) for value in re.findall(r"\b\d+\b", row_part)}
-    for start, end in re.findall(r"(\d+)\s*-\s*(\d+)", row_part):
+    referenced = {
+        int(value) for value in cast(list[str], re.findall(r"\b\d+\b", row_part))
+    }
+    for start, end in cast(
+        list[tuple[str, str]], re.findall(r"(\d+)\s*-\s*(\d+)", row_part)
+    ):
         referenced.update(range(int(start), int(end) + 1))
     row_ids = {int(row["No"]) for row in rows if row.get("No", "").isdigit()}
     if not referenced or not referenced <= row_ids:
@@ -1057,7 +1151,7 @@ def _valid_dataset_source_key(source_file, source_key, identity, problems):
         return False
     semantic_headers = [header for header in headers if header != "No"]
     if not any(
-        re.search(rf"\b{re.escape(header)}\b", scope, re.I)
+        re.search(rf"\b{re.escape(header)}\b", scope, re.IGNORECASE)
         for header in semantic_headers
     ):
         problems.append(
@@ -1067,7 +1161,12 @@ def _valid_dataset_source_key(source_file, source_key, identity, problems):
     return True
 
 
-def _valid_catalog_source_key(source_file, source_key, identity, problems):
+def _valid_catalog_source_key(
+    source_file: str | None,
+    source_key: Catalog | None,
+    identity: Identity,
+    problems: list[str],
+) -> bool:
     if source_file not in CATALOG_PROVENANCE_FILES:
         problems.append(f"[provenance] unknown catalog sourceFile for {identity}")
         return False
@@ -1090,7 +1189,10 @@ def _valid_catalog_source_key(source_file, source_key, identity, problems):
         if source_file.endswith(".csv"):
             expected_count = len(_read_rows(DATA_DIR / source_file)[1])
         else:
-            payload = json.loads((DATA_DIR / source_file).read_text(encoding="utf-8"))
+            payload = cast(
+                Catalog,
+                json.loads((DATA_DIR / source_file).read_text(encoding="utf-8")),
+            )
             expected_count = payload.get("iconCount")
     except (csv.Error, json.JSONDecodeError, OSError, UnicodeDecodeError):
         problems.append(f"[provenance] unreadable catalog sourceFile for {identity}")
@@ -1101,10 +1203,10 @@ def _valid_catalog_source_key(source_file, source_key, identity, problems):
     return True
 
 
-def _check_provenance(reasoning, styles, problems):
+def _check_provenance(reasoning: Rows, styles: Rows, problems: list[str]):
     path = DATA_DIR / "data-provenance.json"
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = cast("Catalog | None", json.loads(path.read_text(encoding="utf-8")))
     except (OSError, json.JSONDecodeError) as error:
         problems.append(f"[provenance] invalid data-provenance.json: {error}")
         return
@@ -1115,13 +1217,15 @@ def _check_provenance(reasoning, styles, problems):
     ):
         problems.append("[provenance] schemaVersion 1 and records array are required")
         return
-    covered, covered_styles, identities = set(), set(), set()
-    valid_records = []
-    for index, record in enumerate(payload["records"]):
+    covered: set[str] = set()
+    covered_styles: set[str] = set()
+    identities: set[Identity] = set()
+    valid_records: list[Catalog] = []
+    for index, record in enumerate(cast("list[Catalog | None]", payload["records"])):
         if not isinstance(record, dict):
             problems.append(f"[provenance] record {index} must be an object")
             continue
-        identity = (record.get("entityKind"), record.get("entityId"))
+        identity = cast(Identity, (record.get("entityKind"), record.get("entityId")))
         if (
             identity[0] not in PROVENANCE_KINDS
             or not isinstance(identity[1], str)
@@ -1144,7 +1248,7 @@ def _check_provenance(reasoning, styles, problems):
             problems.append(f"[provenance] sourceFile required for {identity}")
         if not isinstance(record.get("sourceKey"), dict) or not record.get("sourceKey"):
             problems.append(f"[provenance] sourceKey object required for {identity}")
-        applies_to = record.get("appliesTo")
+        applies_to = cast("list[str] | None", record.get("appliesTo"))
         if (
             not isinstance(applies_to, list)
             or not applies_to
@@ -1154,7 +1258,7 @@ def _check_provenance(reasoning, styles, problems):
         confidence = record.get("confidence")
         if not _valid_confidence(confidence):
             problems.append(f"[provenance] invalid confidence for {identity}")
-        sources = record.get("sources")
+        sources = cast("list[Row | None] | None", record.get("sources"))
         if not isinstance(sources, list) or not sources:
             problems.append(f"[provenance] sources required for {identity}")
             sources = []
@@ -1163,25 +1267,31 @@ def _check_provenance(reasoning, styles, problems):
             for source_index, source in enumerate(sources)
             if _valid_provenance_source(source, source_index, identity, problems)
         ]
-        source_types = {source["type"] for source in valid_sources}
+        source_types = {cast(Row, source)["type"] for source in valid_sources}
         if record.get("sla") == "manual-verified" and source_types <= {"derived"}:
             problems.append(
                 f"[provenance] {identity} cannot be manual-verified from derived sources only"
             )
-        source_key = record.get("sourceKey")
+        source_key = cast("Catalog | None", record.get("sourceKey"))
         source_key = source_key if isinstance(source_key, dict) else {}
         if identity[0] == "reasoning" and source_key.get("UI_Category"):
-            covered.add(source_key["UI_Category"])
+            covered.add(cast(str, source_key["UI_Category"]))
         if identity[0] == "style" and source_key.get("Style ID"):
-            covered_styles.add(source_key["Style ID"])
+            covered_styles.add(cast(str, source_key["Style ID"]))
         source_key_valid = True
         if identity[0] == "dataset-contract":
             source_key_valid = _valid_dataset_source_key(
-                record.get("sourceFile"), source_key, identity, problems
+                cast("str | None", record.get("sourceFile")),
+                source_key,
+                identity,
+                problems,
             )
         elif identity[0] == "catalog-snapshot":
             source_key_valid = _valid_catalog_source_key(
-                record.get("sourceFile"), source_key, identity, problems
+                cast("str | None", record.get("sourceFile")),
+                source_key,
+                identity,
+                problems,
             )
         if valid_sources and source_key_valid:
             valid_records.append(record)
@@ -1201,7 +1311,7 @@ def _check_provenance(reasoning, styles, problems):
         if record.get("entityKind") == "dataset-contract"
         and any(
             isinstance(source, dict) and source.get("type") == "official"
-            for source in record.get("sources", [])
+            for source in cast("list[Row | None]", record.get("sources", []))
         )
     }
     if CORE_PROVENANCE_FILES - core_files:
@@ -1215,7 +1325,7 @@ def _check_provenance(reasoning, styles, problems):
         if record.get("entityKind") == "catalog-snapshot"
         and any(
             isinstance(source, dict) and source.get("type") == "official"
-            for source in record.get("sources", [])
+            for source in cast("list[Row | None]", record.get("sources", []))
         )
     }
     if CATALOG_PROVENANCE_IDS - catalog_ids:
@@ -1225,9 +1335,10 @@ def _check_provenance(reasoning, styles, problems):
         )
 
 
-def validate():
+def validate() -> list[str]:
     """Return every semantic data problem without terminating the process."""
-    problems, domain_rows = [], {}
+    problems: list[str] = []
+    domain_rows: dict[str, Rows] = {}
 
     for domain, config in CSV_CONFIG.items():
         _, rows = _check_file(
@@ -1283,7 +1394,7 @@ def validate():
     pattern_ids = {row.get("Pattern ID", "") for row in landing}
     if len(pattern_ids) != len(landing) or "" in pattern_ids:
         problems.append("[landing] Pattern ID values must be non-empty and unique")
-    landing_identities = {}
+    landing_identities: dict[str, str | None] = {}
     for row in landing:
         identities = [row.get("Pattern ID", ""), row.get("Pattern Name", "")]
         identities.extend(_split(row.get("Aliases", ""), "|"))
@@ -1295,7 +1406,7 @@ def validate():
             elif owner and owner != row.get("Pattern ID"):
                 problems.append(
                     f"[landing] ambiguous identity '{identity}' -> {owner}, "
-                    f"{row.get('Pattern ID')}"
+                    + f"{row.get('Pattern ID')}"
                 )
             else:
                 landing_identities[folded] = row.get("Pattern ID")

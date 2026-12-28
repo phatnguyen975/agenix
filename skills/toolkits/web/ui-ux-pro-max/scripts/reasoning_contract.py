@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Closed, non-executable grammar for design-system decision rules."""
 
+from __future__ import annotations
+
 import json
 import re
+from typing import TypedDict, cast
 
 CONDITION_SIGNALS = {
     "if_booking": ("booking", "appointment", "calendar"),
@@ -54,55 +57,73 @@ CONDITION_PATTERNS = {
 }
 
 
-def _object_without_duplicates(pairs):
-    result = {}
+class ActivatedRule(TypedDict):
+    condition: str
+    actions: list[str]
+
+
+class Decisions(TypedDict):
+    activated: list[ActivatedRule]
+    style_ids: list[str]
+    constraints: list[str]
+    pattern: str | None
+    mode: str | None
+
+
+def _object_without_duplicates(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError("duplicate decision-rule key: {}".format(key))
+            raise ValueError(f"duplicate decision-rule key: {key}")
         result[key] = value
     return result
 
 
-def parse_decision_rules(raw):
+def parse_decision_rules(raw: str) -> dict[str, list[str]]:
     """Parse the canonical condition -> action-array representation."""
     try:
-        rules = json.loads(raw or "{}", object_pairs_hook=_object_without_duplicates)
+        rules = cast(
+            "dict[str, list[str]] | None",
+            json.loads(raw or "{}", object_pairs_hook=_object_without_duplicates),
+        )
     except json.JSONDecodeError as error:
-        raise ValueError("invalid decision-rule JSON: {}".format(error)) from error
-    if not isinstance(rules, dict):
-        raise ValueError("decision rules must be a JSON object")
+        raise ValueError(f"invalid decision-rule JSON: {error}") from error
+    if isinstance(rules, dict):
+        _validate_rules(rules)
+        return rules
+    raise ValueError("decision rules must be a JSON object")
+
+
+def _validate_rules(rules: dict[str, list[str]]) -> None:
     for condition, actions in rules.items():
         if condition not in ALLOWED_CONDITIONS:
-            raise ValueError("unknown decision-rule condition: {}".format(condition))
-        if not isinstance(actions, list) or not actions:
-            raise ValueError(
-                "{} must map to a non-empty action array".format(condition)
-            )
+            raise ValueError(f"unknown decision-rule condition: {condition}")
+        if not isinstance(cast(object, actions), list) or not actions:
+            raise ValueError(f"{condition} must map to a non-empty action array")
         for action in actions:
             _validate_action(action)
         if len(actions) != len(set(actions)):
-            raise ValueError("{} contains duplicate actions".format(condition))
-    return rules
+            raise ValueError(f"{condition} contains duplicate actions")
 
 
-def _validate_action(action):
+def _validate_action(action: object) -> None:
     if not isinstance(action, str) or ":" not in action:
-        raise ValueError("action must use a known prefix: {}".format(action))
+        raise ValueError(f"action must use a known prefix: {action}")
     prefix, value = action.split(":", 1)
     if prefix not in ACTION_PREFIXES:
-        raise ValueError("unknown decision-rule action: {}".format(action))
+        raise ValueError(f"unknown decision-rule action: {action}")
     if prefix in TOKEN_ACTION_PREFIXES and not TOKEN_RE.fullmatch(value):
-        raise ValueError("invalid {} action value: {}".format(prefix, value))
+        raise ValueError(f"invalid {prefix} action value: {value}")
     if prefix == "pattern" and not value.strip():
         raise ValueError("pattern action must name a pattern")
     if prefix == "mode" and value not in {"dark", "light"}:
         raise ValueError("mode action must be dark or light")
 
 
-def apply_decision_rules(rules, query):
+def apply_decision_rules(rules: dict[str, list[str]], query: str) -> Decisions:
     """Return deterministic mutations and an audit trail; never execute data."""
     normalized = str(query or "").casefold()
-    result = {
+    result: Decisions = {
         "activated": [],
         "style_ids": [],
         "constraints": [],
