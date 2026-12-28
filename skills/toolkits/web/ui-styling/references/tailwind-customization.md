@@ -2,9 +2,9 @@
 
 Config file structure, custom utilities, plugins, and theme extensions.
 
-## @theme Directive
+## `@theme` Directive
 
-Modern approach to customize Tailwind using CSS:
+Use CSS-first configuration in Tailwind v4. The JavaScript configuration examples below cover existing projects.
 
 ```css
 @import "tailwindcss";
@@ -42,7 +42,7 @@ Modern approach to customize Tailwind using CSS:
   Custom themed element
 </div>
 
-<div class="tablet:grid-cols-2 3xl:grid-cols-6">Custom breakpoints</div>
+<div class="grid tablet:grid-cols-2 3xl:grid-cols-6">Custom breakpoints</div>
 ```
 
 ## Color Customization
@@ -70,7 +70,7 @@ Modern approach to customize Tailwind using CSS:
 
 ```css
 @theme {
-  --color-success: oklch(0.65 0.18 145);
+  --color-success: oklch(0.45 0.12 145);
   --color-warning: oklch(0.75 0.15 85);
   --color-error: oklch(0.6 0.22 25);
   --color-info: oklch(0.65 0.18 240);
@@ -79,7 +79,7 @@ Modern approach to customize Tailwind using CSS:
 
 ```html
 <div class="bg-success text-white">Success message</div>
-<div class="border-error">Error state</div>
+<div class="border border-error">Error state</div>
 ```
 
 ## Typography Customization
@@ -105,16 +105,8 @@ Modern approach to customize Tailwind using CSS:
 
 ```css
 @theme {
-  --font-size-xs: 0.75rem;
-  --font-size-sm: 0.875rem;
-  --font-size-base: 1rem;
-  --font-size-lg: 1.125rem;
-  --font-size-xl: 1.25rem;
-  --font-size-2xl: 1.5rem;
-  --font-size-3xl: 1.875rem;
-  --font-size-4xl: 2.25rem;
-  --font-size-5xl: 3rem;
-  --font-size-jumbo: 4rem;
+  --text-jumbo: 4rem;
+  --text-jumbo--line-height: 1.1;
 }
 ```
 
@@ -149,7 +141,7 @@ Create reusable utility classes:
 }
 
 @utility tab-* {
-  tab-size: var(--tab-size-*);
+  tab-size: --value(integer);
 }
 
 @utility glass {
@@ -173,18 +165,21 @@ Create custom state variants:
 
 ```css
 @custom-variant theme-midnight (&:where([data-theme="midnight"] *));
-@custom-variant aria-checked (&[aria-checked="true"]);
-@custom-variant required (&:required);
 ```
 
 **Usage:**
 
 ```html
 <div data-theme="midnight">
-  <div class="theme-midnight:bg-navy-900">Applies in midnight theme</div>
+  <div class="theme-midnight:bg-slate-900 theme-midnight:text-white">
+    Applies in the midnight theme
+  </div>
 </div>
 
-<input class="required:border-red-500" required />
+<!-- required and aria-checked are built in. -->
+<label
+  >Email <input class="required:border-red-500" type="email" required
+/></label>
 ```
 
 ## Layer Organization
@@ -206,7 +201,7 @@ Organize CSS into layers:
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-white text-gray-950 antialiased;
   }
 }
 
@@ -231,23 +226,9 @@ Organize CSS into layers:
     @apply w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent;
   }
 }
-
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
-
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
-}
 ```
 
-## @apply Directive
+## `@apply` Directive
 
 Extract repeated utility patterns:
 
@@ -269,27 +250,23 @@ Extract repeated utility patterns:
 
 ```html
 <button class="btn-primary">Click me</button>
-<input class="input-field" />
+<label>Name <input class="input-field" /></label>
 <div class="section-container">Content</div>
 ```
 
 ## Plugins
 
+In Tailwind v4, load legacy configuration explicitly with `@config` after `@import "tailwindcss"`. Resolve the path from the stylesheet. Options such as `safelist`, `corePlugins`, and `separator` are unsupported in v4.
+
 ### Official Plugins
 
 ```bash
-npm install -D @tailwindcss/typography @tailwindcss/forms @tailwindcss/container-queries
+npm install -D @tailwindcss/typography @tailwindcss/forms
 ```
 
-```javascript
-// tailwind.config.js
-export default {
-  plugins: [
-    require("@tailwindcss/typography"),
-    require("@tailwindcss/forms"),
-    require("@tailwindcss/container-queries"),
-  ],
-};
+```css
+@plugin "@tailwindcss/typography";
+@plugin "@tailwindcss/forms";
 ```
 
 **Typography plugin:**
@@ -304,19 +281,23 @@ export default {
 **Forms plugin:**
 
 ```html
-<!-- Automatically styled form elements -->
-<input type="text" />
-<select></select>
-<textarea></textarea>
+<label>Name <input type="text" /></label>
+<label
+  >Role
+  <select>
+    <option>Editor</option>
+  </select></label
+>
+<label>Message <textarea></textarea></label>
 ```
 
 ### Custom Plugin
 
 ```javascript
-// tailwind.config.js
+// Tailwind v3 CommonJS configuration
 const plugin = require("tailwindcss/plugin");
 
-export default {
+module.exports = {
   plugins: [
     plugin(function ({ addUtilities, addComponents, theme }) {
       // Add utilities
@@ -345,18 +326,20 @@ export default {
 
 ## Configuration Examples
 
-### Complete Tailwind Config
+### Tailwind v3 Configuration
 
-```javascript
+This example uses HSL channel variables and the optional `tailwindcss-animate` plugin. Adjust the paths and install the plugin only if needed. Tailwind v4 includes container queries and uses `@utility container` for custom container styles.
+
+```ts
 // tailwind.config.ts
-import type { Config } from 'tailwindcss'
+import type { Config } from "tailwindcss";
 
 const config: Config = {
-  darkMode: ["class"],
+  darkMode: "class",
   content: [
-    './pages/**/*.{ts,tsx}',
-    './components/**/*.{ts,tsx}',
-    './app/**/*.{ts,tsx}',
+    "./pages/**/*.{ts,tsx}",
+    "./components/**/*.{ts,tsx}",
+    "./app/**/*.{ts,tsx}",
   ],
   theme: {
     container: {
@@ -378,19 +361,19 @@ const config: Config = {
           foreground: "hsl(var(--primary-foreground))",
         },
         brand: {
-          50: '#f0f9ff',
-          500: '#3b82f6',
-          900: '#1e3a8a',
+          50: "#f0f9ff",
+          500: "#3b82f6",
+          900: "#1e3a8a",
         },
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Playfair Display', 'serif'],
+        sans: ["Inter", "system-ui", "sans-serif"],
+        display: ["Playfair Display", "serif"],
       },
       spacing: {
-        '18': '4.5rem',
-        '88': '22rem',
-        '128': '32rem',
+        "18": "4.5rem",
+        "88": "22rem",
+        "128": "32rem",
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -409,38 +392,31 @@ const config: Config = {
     },
   },
   plugins: [require("tailwindcss-animate")],
-}
+};
 
-export default config
+export default config;
 ```
 
 ## Dark Mode Configuration
 
-```javascript
-// tailwind.config.js
-export default {
-  darkMode: ["class"], // or "media" for automatic
-  // ...
-};
+Tailwind v4 uses the system preference by default. To control the `dark:` variant with a class, add this rule to the main stylesheet. In v3, use `darkMode: "class"` as shown above.
+
+```css
+@custom-variant dark (&:where(.dark, .dark *));
 ```
 
 **Usage:**
 
 ```html
-<!-- Class-based -->
-<html class="dark">
-  <div class="bg-white dark:bg-gray-900">Responds to .dark class</div>
-</html>
-
-<!-- Media query-based -->
-<div class="bg-white dark:bg-gray-900">
-  Responds to system preference automatically
+<!-- Class-based dark mode -->
+<div class="dark">
+  <div class="bg-white dark:bg-gray-900 dark:text-white">Class-based theme</div>
 </div>
 ```
 
 ## Content Configuration
 
-Specify files to scan for classes:
+Tailwind v4 detects source files automatically. Add `@source` for locations outside the scan. In v3, specify the files to scan explicitly.
 
 ```javascript
 // tailwind.config.js
@@ -457,7 +433,7 @@ export default {
 
 ### Safelist
 
-Preserve dynamic classes:
+Use complete class names in source. When classes come from external data, use `@source inline("bg-red-500 bg-green-500 bg-blue-500");` in v4.1+ or `safelist` in v3.
 
 ```javascript
 export default {
@@ -466,7 +442,7 @@ export default {
     "bg-green-500",
     "bg-blue-500",
     {
-      pattern: /bg-(red|green|blue)-(100|500|900)/,
+      pattern: /^bg-(red|green|blue)-(100|500|900)$/,
     },
   ],
 };
@@ -474,11 +450,8 @@ export default {
 
 ## Best Practices
 
-1. **Use @theme for simple customizations**: Prefer CSS-based customization
-2. **Extract components sparingly**: Use @apply only for truly repeated patterns
-3. **Leverage design tokens**: Define custom tokens in @theme
-4. **Layer organization**: Keep base, components, and utilities separate
-5. **Plugin for complex logic**: Use plugins for advanced customizations
-6. **Test dark mode**: Ensure custom colors work in both themes
-7. **Document custom utilities**: Add comments explaining custom classes
-8. **Semantic naming**: Use descriptive names (primary not blue)
+1. Define reusable tokens with `@theme` in v4. Use semantic names for application roles.
+2. Extract repeated patterns into components. Use `@apply` when a shared CSS rule fits the project.
+3. Keep base styles, components, and utilities in the appropriate layers.
+4. Document custom utilities and introduce plugins only when needed.
+5. Check custom colors and focus styles in each theme.

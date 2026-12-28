@@ -20,15 +20,15 @@ Tailwind uses mobile-first responsive design. Base styles apply to all screen si
 
 ## Breakpoint System
 
-**Default breakpoints:**
+Tailwind v4 uses minimum widths in `rem`. Pixel equivalents assume a 16px browser default. Choose breakpoints by content fit.
 
-| Prefix | Min Width | CSS Media Query              |
-| ------ | --------- | ---------------------------- |
-| `sm:`  | 640px     | `@media (min-width: 640px)`  |
-| `md:`  | 768px     | `@media (min-width: 768px)`  |
-| `lg:`  | 1024px    | `@media (min-width: 1024px)` |
-| `xl:`  | 1280px    | `@media (min-width: 1280px)` |
-| `2xl:` | 1536px    | `@media (min-width: 1536px)` |
+| Prefix | Minimum width | Equivalent |
+| ------ | ------------- | ---------- |
+| `sm:`  | 40rem         | 640px      |
+| `md:`  | 48rem         | 768px      |
+| `lg:`  | 64rem         | 1024px     |
+| `xl:`  | 80rem         | 1280px     |
+| `2xl:` | 96rem         | 1536px     |
 
 ## Responsive Patterns
 
@@ -106,10 +106,10 @@ Tailwind uses mobile-first responsive design. Base styles apply to all screen si
 ```html
 <div class="flex flex-col lg:flex-row min-h-screen">
   <!-- Sidebar: Full width on mobile, fixed on desktop -->
-  <aside class="w-full lg:w-64 bg-gray-100 p-4">Sidebar</aside>
+  <aside class="w-full lg:w-64 lg:shrink-0 bg-gray-100 p-4">Sidebar</aside>
 
   <!-- Main content -->
-  <main class="flex-1 p-4 md:p-8">Main content</main>
+  <main class="min-w-0 flex-1 p-4 md:p-8">Main content</main>
 </div>
 ```
 
@@ -140,7 +140,7 @@ Tailwind uses mobile-first responsive design. Base styles apply to all screen si
         <button class="px-6 py-3 md:px-8 md:py-4">CTA Button</button>
       </div>
       <div class="flex-1">
-        <img src="hero.jpg" class="w-full rounded-lg" />
+        <img src="hero.jpg" alt="" class="w-full rounded-lg" />
       </div>
     </div>
   </div>
@@ -155,18 +155,17 @@ Tailwind uses mobile-first responsive design. Base styles apply to all screen si
     <div class="flex items-center justify-between h-16">
       <div class="text-xl font-bold">Logo</div>
 
-      <!-- Desktop navigation -->
       <div class="hidden md:flex gap-6">
-        <a href="#">Home</a>
-        <a href="#">About</a>
-        <a href="#">Services</a>
-        <a href="#">Contact</a>
+        <a href="/">Home</a>
+        <a href="/about">About</a>
       </div>
-
-      <!-- Mobile menu button -->
-      <button class="md:hidden">
-        <svg class="w-6 h-6">...</svg>
-      </button>
+      <details class="relative md:hidden">
+        <summary>Menu</summary>
+        <div class="absolute right-0 grid gap-2 bg-white p-4 shadow-md">
+          <a href="/">Home</a>
+          <a href="/about">About</a>
+        </div>
+      </details>
     </div>
   </div>
 </nav>
@@ -193,12 +192,12 @@ Available: `max-sm:` `max-md:` `max-lg:` `max-xl:` `max-2xl:`
 Apply styles between breakpoints:
 
 ```html
-<!-- Only on tablets (between md and lg) -->
-<div class="md:block lg:hidden">Visible only on tablets</div>
+<!-- From md up to, but excluding, lg -->
+<div class="hidden md:max-lg:block">Visible in this range</div>
 
-<!-- Between sm and xl -->
-<div class="sm:grid-cols-2 xl:grid-cols-4">
-  2 columns on tablet, 4 on extra large
+<div class="grid sm:max-xl:grid-cols-2 xl:grid-cols-4">
+  <div>First</div>
+  <div>Second</div>
 </div>
 ```
 
@@ -208,13 +207,15 @@ Style elements based on parent container width:
 
 ```html
 <div class="@container">
-  <div class="@md:grid-cols-2 @lg:grid-cols-3">
-    Responds to parent width, not viewport
+  <div class="grid @md:grid-cols-2 @lg:grid-cols-3">
+    <div>First</div>
+    <div>Second</div>
+    <div>Third</div>
   </div>
 </div>
 ```
 
-Container query breakpoints: `@sm:` `@md:` `@lg:` `@xl:` `@2xl:`
+Container variants use their own scale. For example, `@md:` starts at 28rem of container width, while `md:` starts at 48rem of viewport width.
 
 ## Custom Breakpoints
 
@@ -228,7 +229,9 @@ Define custom breakpoints in theme:
 ```
 
 ```html
-<div class="tablet:grid-cols-2 3xl:grid-cols-6">Uses custom breakpoints</div>
+<div class="grid tablet:grid-cols-2 3xl:grid-cols-6">
+  Uses custom breakpoints
+</div>
 ```
 
 ## Responsive State Variants
@@ -240,7 +243,7 @@ Combine responsive with hover/focus:
 <button class="lg:hover:scale-105">Scale on hover (desktop only)</button>
 
 <!-- Different hover colors per breakpoint -->
-<a class="hover:text-blue-600 lg:hover:text-purple-600"> Link </a>
+<a href="/about" class="hover:text-blue-600 lg:hover:text-purple-600">About</a>
 ```
 
 ## Best Practices
@@ -250,11 +253,7 @@ Combine responsive with hover/focus:
 Start with mobile styles, add complexity at larger breakpoints:
 
 ```html
-<!-- Good: Mobile first -->
-<div class="text-base md:text-lg lg:text-xl">
-  <!-- Avoid: Desktop first -->
-  <div class="text-xl lg:text-base"></div>
-</div>
+<div class="text-base md:text-lg lg:text-xl">Responsive text</div>
 ```
 
 ### 2. Consistent Breakpoint Usage
@@ -271,7 +270,7 @@ Use same breakpoints across related elements:
 
 ### 3. Test at Breakpoint Boundaries
 
-Test at exact breakpoint widths (640px, 768px, 1024px, etc.) to catch edge cases.
+Test just below, at, and above each active breakpoint. Include long text and zoomed layouts.
 
 ### 4. Use Container for Content Width
 
@@ -286,24 +285,16 @@ Test at exact breakpoint widths (640px, 768px, 1024px, etc.) to catch edge cases
 Ensure core functionality works on mobile, enhance for larger screens:
 
 ```html
-<!-- Core layout works on mobile -->
-<div class="p-4">
-  <!-- Enhanced spacing on desktop -->
-  <div class="lg:p-8">Content</div>
-</div>
+<div class="p-4 lg:p-8">Content</div>
 ```
 
 ### 6. Avoid Too Many Breakpoints
 
-Use 2-3 breakpoints per element for maintainability:
+Add a breakpoint only when the content needs a layout change.
 
 ```html
-<!-- Good: 2 breakpoints -->
-<div class="grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
-  <!-- Avoid: Too many breakpoints -->
-  <div
-    class="grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
-  ></div>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
+  Responsive grid
 </div>
 ```
 
@@ -322,6 +313,8 @@ Use 2-3 breakpoints per element for maintainability:
 ```
 
 ### Responsive Order
+
+Keep DOM order logical for reading and keyboard navigation. CSS order only changes the visual arrangement.
 
 ```html
 <div class="flex flex-col">
@@ -346,7 +339,7 @@ Use 2-3 breakpoints per element for maintainability:
 - [ ] Test at 1024px (desktop breakpoint)
 - [ ] Test at 1280px (large desktop breakpoint)
 - [ ] Test landscape orientation
-- [ ] Verify touch targets (min 44x44px)
+- [ ] Check pointer target size against WCAG 2.2. The minimum is 24 × 24 CSS pixels at level AA and 44 × 44 CSS pixels at level AAA, subject to each criterion's exceptions.
 - [ ] Check text readability at all sizes
 - [ ] Verify navigation works on mobile
 - [ ] Test with browser zoom

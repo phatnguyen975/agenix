@@ -1,6 +1,6 @@
 # Tailwind CSS Utility Reference
 
-Core utility classes for layout, spacing, typography, colors, borders, and shadows.
+Core Tailwind v4 utilities. Pixel equivalents assume the default theme and a 16px root font size.
 
 ## Layout Utilities
 
@@ -52,7 +52,7 @@ Core utility classes for layout, spacing, typography, colors, borders, and shado
 **Gap:**
 
 ```html
-<div class="flex gap-4">All sides</div>
+<div class="flex gap-4">Space between items</div>
 <div class="flex gap-x-6 gap-y-2">X and Y</div>
 ```
 
@@ -93,7 +93,7 @@ Core utility classes for layout, spacing, typography, colors, borders, and shado
 **Gap:**
 
 ```html
-<div class="grid gap-4">All sides</div>
+<div class="grid gap-4">Space between rows and columns</div>
 <div class="grid gap-x-8 gap-y-4">X and Y</div>
 ```
 
@@ -212,7 +212,7 @@ Core utility classes for layout, spacing, typography, colors, borders, and shado
 <p class="leading-none">1</p>
 <p class="leading-tight">1.25</p>
 <p class="leading-normal">1.5</p>
-<p class="leading-relaxed">1.75</p>
+<p class="leading-relaxed">1.625</p>
 <p class="leading-loose">2</p>
 ```
 
@@ -244,7 +244,7 @@ Core utility classes for layout, spacing, typography, colors, borders, and shado
 ```html
 <p class="truncate">Truncate with ellipsis...</p>
 <p class="line-clamp-3">Clamp to 3 lines...</p>
-<p class="text-ellipsis overflow-hidden">Ellipsis</p>
+<p class="text-ellipsis overflow-hidden whitespace-nowrap">Ellipsis</p>
 ```
 
 ## Colors
@@ -271,12 +271,12 @@ Core utility classes for layout, spacing, typography, colors, borders, and shado
 
 ### Color Scale
 
-Each color has 11 shades (50-950):
+Default color families such as slate and blue have 11 shades from 50 to 950.
 
 - `50`: Lightest
 - `100-400`: Light variations
 - `500`: Base color
-- `600-800`: Dark variations
+- `600-900`: Dark variations
 - `950`: Darkest
 
 ### Opacity Modifiers
@@ -290,10 +290,10 @@ Each color has 11 shades (50-950):
 ### Gradients
 
 ```html
-<div class="bg-gradient-to-r from-blue-500 to-purple-600">
+<div class="bg-linear-to-r from-blue-500 to-purple-600">
   Left to right gradient
 </div>
-<div class="bg-gradient-to-br from-pink-500 via-red-500 to-yellow-500">
+<div class="bg-linear-to-br from-pink-500 via-red-500 to-yellow-500">
   With via color
 </div>
 ```
@@ -325,12 +325,12 @@ Directions: `to-t | to-tr | to-r | to-br | to-b | to-bl | to-l | to-tl`
 ### Border Radius
 
 ```html
-<div class="rounded">0.25rem</div>
+<div class="rounded-sm">0.25rem</div>
 <div class="rounded-md">0.375rem</div>
 <div class="rounded-lg">0.5rem</div>
 <div class="rounded-xl">0.75rem</div>
 <div class="rounded-2xl">1rem</div>
-<div class="rounded-full">9999px</div>
+<div class="rounded-full">Pill or circle</div>
 
 <!-- Individual corners -->
 <div class="rounded-t-lg">Top corners</div>
@@ -348,8 +348,8 @@ Directions: `to-t | to-tr | to-r | to-br | to-b | to-bl | to-l | to-tl`
 ## Shadows
 
 ```html
+<div class="shadow-xs">Extra small</div>
 <div class="shadow-sm">Small</div>
-<div class="shadow">Default</div>
 <div class="shadow-md">Medium</div>
 <div class="shadow-lg">Large</div>
 <div class="shadow-xl">Extra large</div>
@@ -378,7 +378,7 @@ Directions: `to-t | to-tr | to-r | to-br | to-b | to-bl | to-l | to-tl`
 <!-- Min/Max width -->
 <div class="min-w-0">min-width: 0</div>
 <div class="max-w-md">max-width: 28rem</div>
-<div class="max-w-screen-xl">max-width: 1280px</div>
+<div class="max-w-[80rem]">max-width: 80rem</div>
 ```
 
 ### Height
@@ -401,7 +401,7 @@ Use square brackets for custom values:
 ```html
 <!-- Spacing -->
 <div class="p-[17px]">Custom padding</div>
-<div class="top-[117px]">Custom position</div>
+<div class="relative top-[117px]">Custom position</div>
 
 <!-- Colors -->
 <div class="bg-[#bada55]">Hex color</div>
@@ -415,7 +415,7 @@ Use square brackets for custom values:
 <div class="bg-[var(--brand-color)]">CSS var</div>
 
 <!-- Complex values -->
-<div class="grid-cols-[1fr_500px_2fr]">Custom grid</div>
+<div class="grid grid-cols-[1fr_500px_2fr]">Custom grid</div>
 ```
 
 ## Aspect Ratio

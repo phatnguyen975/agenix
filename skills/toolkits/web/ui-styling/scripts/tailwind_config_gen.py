@@ -11,7 +11,39 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import TypedDict
+
+
+class _Options(argparse.Namespace):
+    framework: str = "react"
+    js: bool = False
+    output: Path | None = None
+    colors: list[str] | None = None
+    fonts: list[str] | None = None
+    spacing: list[str] | None = None
+    breakpoints: list[str] | None = None
+    plugins: bool = False
+    validate_only: bool = False
+    force: bool = False
+
+
+class _Extensions(TypedDict, total=False):
+    colors: dict[str, str | dict[str, str]]
+    fontFamily: dict[str, list[str]]
+    spacing: dict[str, str]
+    screens: dict[str, str]
+
+
+class _Theme(TypedDict):
+    extend: _Extensions
+
+
+class _Config(TypedDict):
+    darkMode: str
+    content: list[str]
+    theme: _Theme
+    plugins: list[str]
+
 
 # Valid npm package name pattern: optional @scope/, then package name with
 # optional subpath. Only allows alphanumeric, hyphens, dots, underscores,
@@ -24,6 +56,8 @@ _TAILWIND_CONFIG_NAMES = (
     "tailwind.config.cjs",
     "tailwind.config.mjs",
     "tailwind.config.ts",
+    "tailwind.config.cts",
+    "tailwind.config.mts",
 )
 
 
@@ -34,7 +68,7 @@ class TailwindConfigGenerator:
         self,
         typescript: bool = True,
         framework: str = "react",
-        output_path: Optional[Path] = None,
+        output_path: Path | None = None,
         force: bool = False,
     ):
         """
@@ -46,27 +80,27 @@ class TailwindConfigGenerator:
             output_path: Output file path (default: auto-detect)
             force: If True, allow replacing an existing output file
         """
-        self.typescript = typescript
-        self.framework = framework
-        self.output_path = output_path or self._default_output_path()
-        self.force = force
-        self.config: Dict[str, Any] = self._base_config()
+        self.typescript: bool = typescript
+        self.framework: str = framework
+        self.output_path: Path = output_path or self._default_output_path()
+        self.force: bool = force
+        self.config: _Config = self._base_config()
 
     def _default_output_path(self) -> Path:
         """Determine default output path."""
         ext = "ts" if self.typescript else "js"
         return Path.cwd() / f"tailwind.config.{ext}"
 
-    def _base_config(self) -> Dict[str, Any]:
+    def _base_config(self) -> _Config:
         """Create base configuration structure."""
         return {
-            "darkMode": ["class"],
+            "darkMode": "class",
             "content": self._default_content_paths(),
             "theme": {"extend": {}},
             "plugins": [],
         }
 
-    def _default_content_paths(self) -> List[str]:
+    def _default_content_paths(self) -> list[str]:
         """Get default content paths for framework."""
         paths = {
             "react": [
@@ -82,14 +116,15 @@ class TailwindConfigGenerator:
                 "./src/app.html",
             ],
             "nextjs": [
-                "./app/**/*.{js,ts,jsx,tsx}",
-                "./pages/**/*.{js,ts,jsx,tsx}",
-                "./components/**/*.{js,ts,jsx,tsx}",
+                "./src/**/*.{js,ts,jsx,tsx,mdx}",
+                "./app/**/*.{js,ts,jsx,tsx,mdx}",
+                "./pages/**/*.{js,ts,jsx,tsx,mdx}",
+                "./components/**/*.{js,ts,jsx,tsx,mdx}",
             ],
         }
         return paths.get(self.framework, paths["react"])
 
-    def add_colors(self, colors: Dict[str, str]) -> None:
+    def add_colors(self, colors: dict[str, str]) -> None:
         """
         Add custom colors to theme.
 
@@ -104,7 +139,7 @@ class TailwindConfigGenerator:
 
     def add_color_palette(self, name: str, base_color: str) -> None:
         """
-        Add full color palette (50-950 shades) for a base color.
+        Reference CSS palette variables and use the base color as the 500 fallback.
 
         Args:
             name: Color name (e.g., 'brand', 'primary')
@@ -120,7 +155,7 @@ class TailwindConfigGenerator:
             "200": f"var(--color-{name}-200)",
             "300": f"var(--color-{name}-300)",
             "400": f"var(--color-{name}-400)",
-            "500": f"var(--color-{name}-500)",
+            "500": f"var(--color-{name}-500, {base_color})",
             "600": f"var(--color-{name}-600)",
             "700": f"var(--color-{name}-700)",
             "800": f"var(--color-{name}-800)",
@@ -128,7 +163,7 @@ class TailwindConfigGenerator:
             "950": f"var(--color-{name}-950)",
         }
 
-    def add_fonts(self, fonts: Dict[str, List[str]]) -> None:
+    def add_fonts(self, fonts: dict[str, list[str]]) -> None:
         """
         Add custom font families.
 
@@ -141,7 +176,7 @@ class TailwindConfigGenerator:
 
         self.config["theme"]["extend"]["fontFamily"].update(fonts)
 
-    def add_spacing(self, spacing: Dict[str, str]) -> None:
+    def add_spacing(self, spacing: dict[str, str]) -> None:
         """
         Add custom spacing values.
 
@@ -154,7 +189,7 @@ class TailwindConfigGenerator:
 
         self.config["theme"]["extend"]["spacing"].update(spacing)
 
-    def add_breakpoints(self, breakpoints: Dict[str, str]) -> None:
+    def add_breakpoints(self, breakpoints: dict[str, str]) -> None:
         """
         Add custom breakpoints.
 
@@ -167,7 +202,7 @@ class TailwindConfigGenerator:
 
         self.config["theme"]["extend"]["screens"].update(breakpoints)
 
-    def add_plugins(self, plugins: List[str]) -> None:
+    def add_plugins(self, plugins: list[str]) -> None:
         """
         Add plugin requirements.
 
@@ -179,14 +214,14 @@ class TailwindConfigGenerator:
             if plugin not in self.config["plugins"]:
                 self.config["plugins"].append(plugin)
 
-    def recommend_plugins(self) -> List[str]:
+    def recommend_plugins(self) -> list[str]:
         """
         Get plugin recommendations based on configuration.
 
         Returns:
             List of recommended plugin package names
         """
-        recommendations = []
+        recommendations: list[str] = []
 
         # Always recommend animation plugin
         recommendations.append("tailwindcss-animate")
@@ -204,43 +239,27 @@ class TailwindConfigGenerator:
         Returns:
             Configuration file as string
         """
+        config_obj = {
+            key: value for key, value in self.config.items() if key != "plugins"
+        }
+        # Keep JSON indentation and replace the enclosing braces with the module wrapper.
+        fields = "\n".join(json.dumps(config_obj, indent=2).splitlines()[1:-1])
+        plugins = self._format_plugins()
         if self.typescript:
-            return self._generate_typescript()
-        return self._generate_javascript()
-
-    def _generate_typescript(self) -> str:
-        """Generate TypeScript configuration."""
-        plugins_str = self._format_plugins()
-
-        config_json = json.dumps(self.config, indent=2)
-
-        # Remove plugin array from JSON (we'll add it with require())
-        config_obj = self.config.copy()
-        config_obj.pop("plugins", None)
-        config_json = json.dumps(config_obj, indent=2)
-
-        return f"""import type {{ Config }} from 'tailwindcss'
+            return f"""import type {{ Config }} from 'tailwindcss'
 
 const config: Config = {{
-{self._indent_json(config_json, 1)},
-  plugins: [{plugins_str}],
+{fields},
+  plugins: [{plugins}],
 }}
 
 export default config
 """
 
-    def _generate_javascript(self) -> str:
-        """Generate JavaScript configuration."""
-        plugins_str = self._format_plugins()
-
-        config_obj = self.config.copy()
-        config_obj.pop("plugins", None)
-        config_json = json.dumps(config_obj, indent=2)
-
         return f"""/** @type {{import('tailwindcss').Config}} */
 module.exports = {{
-{self._indent_json(config_json, 1)},
-  plugins: [{plugins_str}],
+{fields},
+  plugins: [{plugins}],
 }}
 """
 
@@ -254,24 +273,14 @@ module.exports = {{
         if not self.config["plugins"]:
             return ""
 
-        plugin_requires = []
+        plugin_requires: list[str] = []
         for plugin in self.config["plugins"]:
-            if not _VALID_PLUGIN_NAME.match(plugin):
+            if not _VALID_PLUGIN_NAME.fullmatch(plugin) or ".." in plugin.split("/"):
                 raise ValueError(
-                    f"Invalid plugin name: {plugin!r}. "
-                    "Plugin names must be valid npm package names "
-                    "(e.g. '@tailwindcss/typography')."
+                    f"Invalid plugin name: {plugin!r}. Use an npm package name such as '@tailwindcss/typography'."
                 )
             plugin_requires.append(f"require('{plugin}')")
         return ", ".join(plugin_requires)
-
-    def _indent_json(self, json_str: str, level: int) -> str:
-        """Add indentation to JSON string."""
-        indent = "  " * level
-        lines = json_str.split("\n")
-        # Skip first and last lines (braces)
-        indented = [indent + line for line in lines[1:-1]]
-        return "\n".join(indented)
 
     def write_config(self) -> tuple[bool, str]:
         """
@@ -281,7 +290,7 @@ module.exports = {{
             Tuple of (success, message)
         """
         try:
-            existing_paths = []
+            existing_paths: list[Path] = []
             if self.output_path.name in _TAILWIND_CONFIG_NAMES:
                 existing_paths = [
                     self.output_path.parent / name
@@ -295,14 +304,19 @@ module.exports = {{
                 existing = ", ".join(str(path) for path in existing_paths)
                 return (
                     False,
-                    f"Tailwind configuration already exists: {existing}. "
-                    "Refusing to create or overwrite a competing config; "
-                    "re-run with --force only if this is intentional.",
+                    (
+                        f"Tailwind configuration already exists: {existing}. "
+                        "Refusing to create or overwrite a competing config; "
+                        "re-run with --force only if this is intentional."
+                    ),
                 )
 
             config_content = self.generate_config_string()
 
-            self.output_path.write_text(config_content, encoding="utf-8")
+            with self.output_path.open(
+                "w" if self.force else "x", encoding="utf-8"
+            ) as output:
+                _ = output.write(config_content)
 
             return True, f"Configuration written to {self.output_path}"
 
@@ -327,7 +341,7 @@ module.exports = {{
         return True, "Configuration valid"
 
 
-def main():
+def main() -> None:
     """CLI entry point."""
     parser = argparse.ArgumentParser(
         description="Generate Tailwind CSS configuration",
@@ -351,72 +365,72 @@ Examples:
         """,
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--framework",
         choices=["react", "vue", "svelte", "nextjs"],
         default="react",
         help="Target framework (default: react)",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--js",
         action="store_true",
         help="Generate JavaScript config instead of TypeScript",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--output",
         type=Path,
         help="Output file path",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--colors",
         nargs="*",
         metavar="NAME:VALUE",
         help="Custom colors (e.g., brand:#3b82f6)",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--fonts",
         nargs="*",
         metavar="TYPE:FAMILY",
         help="Custom fonts (e.g., sans:'Inter,system-ui')",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--spacing",
         nargs="*",
         metavar="NAME:VALUE",
         help="Custom spacing (e.g., navbar:4rem)",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--breakpoints",
         nargs="*",
         metavar="NAME:WIDTH",
         help="Custom breakpoints (e.g., 3xl:1920px)",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--plugins",
         action="store_true",
         help="Add recommended plugins",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--validate-only",
         action="store_true",
         help="Validate config without writing file",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--force",
         action="store_true",
         help="Overwrite an existing output file",
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(namespace=_Options())
 
     # Initialize generator
     generator = TailwindConfigGenerator(
@@ -428,7 +442,7 @@ Examples:
 
     # Add custom colors
     if args.colors:
-        colors = {}
+        colors: dict[str, str] = {}
         for color_spec in args.colors:
             try:
                 name, value = color_spec.split(":", 1)
@@ -440,7 +454,7 @@ Examples:
 
     # Add custom fonts
     if args.fonts:
-        fonts = {}
+        fonts: dict[str, list[str]] = {}
         for font_spec in args.fonts:
             try:
                 font_type, family = font_spec.split(":", 1)
@@ -452,7 +466,7 @@ Examples:
 
     # Add custom spacing
     if args.spacing:
-        spacing = {}
+        spacing: dict[str, str] = {}
         for spacing_spec in args.spacing:
             try:
                 name, value = spacing_spec.split(":", 1)
@@ -464,7 +478,7 @@ Examples:
 
     # Add custom breakpoints
     if args.breakpoints:
-        breakpoints = {}
+        breakpoints: dict[str, str] = {}
         for bp_spec in args.breakpoints:
             try:
                 name, width = bp_spec.split(":", 1)
@@ -501,6 +515,15 @@ Examples:
     # Write config
     success, message = generator.write_config()
     print(message, file=sys.stdout if success else sys.stderr)
+    if success:
+        # Tailwind CSS v4 no longer detects JavaScript config files automatically
+        print(
+            "\nTailwind CSS v4 only: also load it below the @import lines of the main CSS file:"
+        )
+        print(f'  @config "../{generator.output_path.name}";')
+        print(
+            "The path is relative to that file (here one folder below the config, such as src/index.css)."
+        )
     sys.exit(0 if success else 1)
 
 

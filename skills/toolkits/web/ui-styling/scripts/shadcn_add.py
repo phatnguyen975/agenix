@@ -8,16 +8,44 @@ Wraps shadcn CLI for programmatic component installation.
 
 import argparse
 import json
+import re
+import shutil
 import subprocess
 import sys
+from io import TextIOWrapper
 from pathlib import Path
-from typing import List, Optional
+from typing import cast
+
+
+class _Options(argparse.Namespace):
+    components: list[str] | None = None
+    all: bool = False
+    overwrite: bool = False
+    dry_run: bool = False
+    list: bool = False
+    project_root: Path | None = None
+
+
+def _mapping(value: object) -> dict[str, object]:
+    return cast(dict[str, object], value) if isinstance(value, dict) else {}
+
+
+# On Windows npx is npx.cmd, which runs through cmd.exe: anything that reaches
+# its command line must not carry shell metacharacters.
+_SAFE_VERSION = re.compile(r"^[0-9A-Za-z.+-]+$")
+_UNSAFE_NAME = re.compile(r"[&|<>^%\"!()\x00-\x1f\x7f]")
+
+
+def _error_detail(error: subprocess.CalledProcessError) -> str:
+    return (
+        cast(str | None, error.stderr) or cast(str | None, error.stdout) or str(error)
+    )
 
 
 class ShadcnInstaller:
     """Handle shadcn/ui component installation."""
 
-    def __init__(self, project_root: Optional[Path] = None, dry_run: bool = False):
+    def __init__(self, project_root: Path | None = None, dry_run: bool = False):
         """
         Initialize installer.
 
@@ -25,9 +53,9 @@ class ShadcnInstaller:
             project_root: Project root directory (default: current directory)
             dry_run: If True, show actions without executing
         """
-        self.project_root = project_root or Path.cwd()
-        self.dry_run = dry_run
-        self.components_json = self.project_root / "components.json"
+        self.project_root: Path = project_root or Path.cwd()
+        self.dry_run: bool = dry_run
+        self.components_json: Path = self.project_root / "components.json"
 
     def check_shadcn_config(self) -> bool:
         """
@@ -36,9 +64,9 @@ class ShadcnInstaller:
         Returns:
             True if components.json exists
         """
-        return self.components_json.exists()
+        return self.components_json.is_file()
 
-    def get_installed_components(self) -> List[str]:
+    def get_installed_components(self) -> list[str]:
         """
         Get list of already installed components.
 
@@ -50,36 +78,68 @@ class ShadcnInstaller:
 
         try:
             with open(self.components_json, encoding="utf-8") as f:
-                config = json.load(f)
+                config = _mapping(cast(object, json.load(f)))
 
-            components_dir = self.project_root / config.get("aliases", {}).get(
-                "components", "components"
-            ).replace("@/", "")
-            ui_dir = components_dir / "ui"
+            aliases = _mapping(config.get("aliases"))
+            ui_alias = aliases.get("ui")
+            if not isinstance(ui_alias, str) or not ui_alias:
+                components = aliases.get("components", "components")
+                if not isinstance(components, str):
+                    return []
+                ui_alias = components.rstrip("/") + "/ui"
+            ui_dir = self._resolve_alias_dir(ui_alias)
 
-            if not ui_dir.exists():
+            if ui_dir is None:
                 return []
 
-            return [f.stem for f in ui_dir.glob("*.tsx") if f.is_file()]
-        except (json.JSONDecodeError, KeyError, OSError):
+            # With "tsx": false, shadcn writes JavaScript components as .jsx.
+            extension = "tsx" if config.get("tsx", True) else "jsx"
+            return [f.stem for f in ui_dir.glob(f"*.{extension}") if f.is_file()]
+        except (ValueError, OSError):
             return []
+
+    def _resolve_alias_dir(self, alias: str) -> Path | None:
+        """Map a components.json import alias (e.g. "@/components/ui") to a directory.
+
+        The "@/" and "~/" prefixes point at the project root, or at src/ when
+        the project uses a src directory (the shadcn default for Next.js).
+        """
+        relative = alias[2:] if alias[:2] in ("@/", "~/") else alias
+        for base in (self.project_root, self.project_root / "src"):
+            candidate = base / relative
+            if candidate.is_dir():
+                return candidate
+        return None
 
     def _get_shadcn_version(self) -> str:
         """Read shadcn version from project package.json; fall back to a pinned default."""
         pkg_json = self.project_root / "package.json"
         if pkg_json.exists():
             try:
-                pkg = json.loads(pkg_json.read_text(encoding="utf-8"))
+                pkg = _mapping(
+                    cast(object, json.loads(pkg_json.read_text(encoding="utf-8")))
+                )
                 for section in ("dependencies", "devDependencies"):
-                    version = pkg.get(section, {}).get("shadcn")
-                    if version:
-                        return version.lstrip("^~>=<").split()[0]
-            except (json.JSONDecodeError, KeyError):
+                    version = _mapping(pkg.get(section)).get("shadcn")
+                    if isinstance(version, str) and version.strip():
+                        version = version.strip().lstrip("^~")
+                        if _SAFE_VERSION.fullmatch(version):
+                            return version
+            except (ValueError, OSError):
                 pass
         return "2.3.0"  # pinned fallback; update when newer stable release is needed
 
+    @staticmethod
+    def _resolve_npx() -> str:
+        """Return the full path of npx.
+
+        On Windows npx is npx.cmd, which subprocess cannot find by the bare
+        name "npx" (CreateProcess only appends .exe), so resolve it via PATH.
+        """
+        return shutil.which("npx") or "npx"
+
     def add_components(
-        self, components: List[str], overwrite: bool = False
+        self, components: list[str], overwrite: bool = False
     ) -> tuple[bool, str]:
         """
         Add shadcn/ui components.
@@ -94,6 +154,14 @@ class ShadcnInstaller:
         if not components:
             return False, "No components specified"
 
+        invalid = [
+            c
+            for c in components
+            if not c.strip() or c.lstrip().startswith("-") or _UNSAFE_NAME.search(c)
+        ]
+        if invalid:
+            return False, f"Invalid component name: {invalid[0]!r}"
+
         if not self.check_shadcn_config():
             return (
                 False,
@@ -107,8 +175,10 @@ class ShadcnInstaller:
         if already_installed and not overwrite:
             return (
                 False,
-                f"Components already installed: {', '.join(already_installed)}. "
-                "Use --overwrite to reinstall",
+                (
+                    f"Components already installed: {', '.join(already_installed)}. "
+                    "Use --overwrite to reinstall"
+                ),
             )
 
         # Build command
@@ -122,6 +192,7 @@ class ShadcnInstaller:
             return True, f"Would run: {' '.join(cmd)}"
 
         # Execute command
+        cmd[0] = self._resolve_npx()
         try:
             result = subprocess.run(
                 cmd,
@@ -140,7 +211,7 @@ class ShadcnInstaller:
             return True, success_msg
 
         except subprocess.CalledProcessError as e:
-            error_msg = f"Failed to add components: {e.stderr or e.stdout or str(e)}"
+            error_msg = f"Failed to add components: {_error_detail(e)}"
             return False, error_msg
         except FileNotFoundError:
             return False, "npx not found. Ensure Node.js is installed"
@@ -170,6 +241,7 @@ class ShadcnInstaller:
         if self.dry_run:
             return True, f"Would run: {' '.join(cmd)}"
 
+        cmd[0] = self._resolve_npx()
         try:
             result = subprocess.run(
                 cmd,
@@ -188,9 +260,7 @@ class ShadcnInstaller:
             return True, success_msg
 
         except subprocess.CalledProcessError as e:
-            error_msg = (
-                f"Failed to add all components: {e.stderr or e.stdout or str(e)}"
-            )
+            error_msg = f"Failed to add all components: {_error_detail(e)}"
             return False, error_msg
         except FileNotFoundError:
             return False, "npx not found. Ensure Node.js is installed"
@@ -210,13 +280,23 @@ class ShadcnInstaller:
         if not installed:
             return True, "No components installed"
 
-        return True, f"Installed components:\n" + "\n".join(
+        return True, "Installed components:\n" + "\n".join(
             f"  - {c}" for c in sorted(installed)
         )
 
 
-def main():
+def main() -> None:
     """CLI entry point."""
+    # npx output is decoded with errors="replace", so it can carry U+FFFD, and
+    # print() raises UnicodeEncodeError on a cp1252 pipe or file (Windows
+    # without PYTHONUTF8).
+    for stream in (sys.stdout, sys.stderr):
+        if (
+            isinstance(stream, TextIOWrapper)
+            and stream.encoding.lower().replace("-", "") != "utf8"
+        ):
+            stream.reconfigure(encoding="utf-8", errors=stream.errors)
+
     parser = argparse.ArgumentParser(
         description="Add shadcn/ui components to your project",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -242,43 +322,43 @@ Examples:
         """,
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "components",
         nargs="*",
         help="Component names to add (e.g., button, card, dialog)",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--all",
         action="store_true",
         help="Add all available components",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--overwrite",
         action="store_true",
         help="Overwrite existing components",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Show what would be done without executing",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--list",
         action="store_true",
         help="List installed components",
     )
 
-    parser.add_argument(
+    _ = parser.add_argument(
         "--project-root",
         type=Path,
         help="Project root directory (default: current directory)",
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(namespace=_Options())
 
     # Initialize installer
     installer = ShadcnInstaller(

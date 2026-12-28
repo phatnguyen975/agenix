@@ -1,23 +1,21 @@
 # Canvas Design System
 
-Visual design philosophy, systematic composition, and sophisticated visual communication.
+Use these principles for visual assets and adapt hierarchy, rhythm, and spacing to web interfaces. For product UI, preserve readable labels, required content, and interaction states.
 
 ## Design Philosophy Approach
 
-Canvas design operates through two-phase process:
+Start with the visual intent, then translate it into a composition.
 
-### Phase 1: Design Philosophy Creation
+### Phase 1: Design Direction
 
-Create visual philosophy - aesthetic movement expressed through form, space, color, composition. Not layouts or templates, but pure visual philosophy.
-
-**What is created:** Design manifesto emphasizing:
+Define a visual direction that fits the audience, subject, and medium. Consider the following elements.
 
 - Visual expression over text
 - Spatial communication
 - Artistic interpretation
 - Minimal words as visual accent
 
-**Philosophy structure (4-6 paragraphs):**
+**Composition decisions**
 
 - Space and form principles
 - Color and material approach
@@ -27,19 +25,13 @@ Create visual philosophy - aesthetic movement expressed through form, space, col
 
 ### Phase 2: Visual Expression
 
-Express philosophy through canvas artifacts:
-
-- 90% visual design
-- 10% essential text
-- Museum-quality execution
-- Systematic patterns
-- Sophisticated composition
+Build the composition around a clear focal point. Let imagery carry the message where appropriate and retain the text needed for comprehension.
 
 ## Core Principles
 
 ### 1. Visual Communication First
 
-Information lives in design, not paragraphs. Express ideas through:
+Guide attention through the following elements.
 
 - Color zones and fields
 - Geometric precision
@@ -49,27 +41,15 @@ Information lives in design, not paragraphs. Express ideas through:
 
 ### 2. Minimal Text Integration
 
-Text as rare, powerful gesture:
-
-- Never paragraphs
-- Only essential words
-- Integrated into visual architecture
-- Small labels, huge impact
-- Typography as visual element
+Keep essential text readable at the intended viewing size. Use scale, weight, and alignment to distinguish headings, captions, and supporting details.
 
 ### 3. Expert Craftsmanship
 
-Work must appear:
-
-- Meticulously crafted
-- Labored over with care
-- Product of countless hours
-- From absolute top of field
-- Master-level execution
+Check optical alignment, consistent stroke weights, spacing, and legibility at final size.
 
 ### 4. Systematic Patterns
 
-Use scientific visual language:
+Choose patterns that support the subject.
 
 - Repeating patterns
 - Perfect shapes
@@ -103,7 +83,7 @@ Use scientific visual language:
 - Typography minimal - small sans-serif labels
 - Josef Albers' interaction meets data visualization
 - Information encoded spatially and chromatically
-- Words only anchor what color shows
+- Labels and shapes reinforce color cues
 
 ### Analog Meditation
 
@@ -146,55 +126,40 @@ Use scientific visual language:
 - Small essential text, large quiet zones
 - Swiss formalism meets Brutalist material honesty
 - Structure communicates, not words
-- Every alignment from countless refinements
+- Consistent grid alignment
 
 ## Implementation Guidelines
 
 ### Subtle Reference Integration
 
-Embed conceptual DNA without announcing:
-
-- Niche reference woven invisibly
-- Those who know feel it intuitively
-- Others experience masterful abstract composition
-- Like jazz musician quoting another song
-- Sophisticated, never literal
-- Reference enhances depth quietly
+Use references to inform choices such as rhythm, proportion, or texture. Adapt these choices to the brief and develop an original composition.
 
 ### Color Approach
 
 **Intentional palette:**
 
-- Limited colors (2-5)
+- Limited palette suited to the brief
 - Cohesive system
 - Purposeful relationships
-- oklch color space for precision
+- OKLCH color space for adjusting lightness and chroma
 - Each shade carries meaning
 
 **Example palette:**
 
-```
---color-primary: oklch(0.55 0.22 264)
---color-accent: oklch(0.75 0.18 45)
---color-neutral: oklch(0.90 0.02 264)
---color-dark: oklch(0.25 0.15 264)
+```css
+:root {
+  --color-primary: oklch(0.55 0.22 264);
+  --color-accent: oklch(0.75 0.18 45);
+  --color-neutral: oklch(0.9 0.02 264);
+  --color-dark: oklch(0.25 0.15 264);
+}
 ```
 
 ### Typography System
 
-**Thin fonts preferred:**
+Choose typefaces for legibility, language coverage, and the intended medium. Use lighter weights only where size and contrast allow.
 
-- Light weights (200-300)
-- Clean sans-serifs
-- Geometric precision
-- Small sizes for labels
-- Large sizes for impact moments
-
-**Font integration:**
-
-- Use fonts already approved for the project. Confirm the font license before adding or distributing a font.
-- Bring typography onto canvas
-- Part of art, not typeset digitally
+For canvas work, check the bundled [font collection](../canvas-fonts/) and the matching license for each family. Keep the project's established fonts for interface work.
 
 ### Composition Rules
 
@@ -209,23 +174,16 @@ Embed conceptual DNA without announcing:
 
 **Spacing discipline:**
 
-- Nothing falls off page
-- Nothing overlaps
-- Every element within canvas boundaries
-- Proper margins non-negotiable
-- Breathing room and clear separation
-- Professional execution mandatory
+- Align related elements and maintain consistent margins
+- Keep essential content inside safe areas
+- Check that intentional overlaps preserve legibility
 
 ### Canvas Boundaries
 
 **Technical specs:**
 
-- Single page default (multi-page when requested)
-- PDF or PNG output
-- High resolution
-- Clean margins
-- Contained composition
-- Flawless formatting
+- Match dimensions, resolution, and format to the requested medium
+- Check margins and intended crops at export size
 
 ## Multi-Page Design Systems
 
@@ -255,90 +213,16 @@ When creating multiple pages:
 - Complementary patterns
 - Progressive visual narrative
 
-## Execution Checklist
+## Refinement and Verification
 
-Before finalizing:
+- [ ] The focal point and reading order are clear at the intended size.
+- [ ] Labels remain legible, including over images.
+- [ ] Essential information has a cue in addition to color.
+- [ ] Spacing, alignment, and margins are consistent.
+- [ ] Text and images are free of unintended clipping or overlap.
+- [ ] Exported files preserve the intended typefaces, colors, and dimensions.
 
-- [ ] Philosophy guides every decision
-- [ ] 90% visual, 10% text maximum
-- [ ] Text minimal and integrated
-- [ ] Nothing overlaps or falls off page
-- [ ] Margins and spacing pristine
-- [ ] Composition cohesive with art
-- [ ] Appears meticulously crafted
-- [ ] Master-level execution evident
-- [ ] Sophisticated, never amateur
-- [ ] Could be displayed in museum
-- [ ] Proves undeniable expertise
-- [ ] Formatting flawless
-- [ ] Every detail perfect
-
-## Quality Standards
-
-### What to Avoid
-
-- Cartoony aesthetics
-- Amateur execution
-- Text-heavy composition
-- Random placement
-- Overlapping elements
-- Inconsistent spacing
-- Obvious AI generation
-- Lack of refinement
-
-### What to Achieve
-
-- Museum quality
-- Magazine worthy
-- Art object status
-- Countless hours appearance
-- Top-of-field craftsmanship
-- Philosophical coherence
-- Visual sophistication
-- Systematic precision
-
-## Refinement Process
-
-### Initial Pass
-
-Create based on philosophy and principles.
-
-### Second Pass (Critical)
-
-- Don't add more graphics
-- Refine what exists
-- Make extremely crisp
-- Respect minimalism philosophy
-- Increase cohesion with art
-- Make existing elements more artistic
-- Polish rather than expand
-
-### Final Verification
-
-User already said: "It isn't perfect enough. Must be pristine, masterpiece of craftsmanship, as if about to be displayed in museum."
-
-Apply this standard before delivery.
-
-## Output Format
-
-**Required files:**
-
-1. Design philosophy (.md file)
-2. Visual expression (.pdf or .png)
-
-**Philosophy file contains:**
-
-- Movement name
-- 4-6 paragraph philosophy
-- Visual principles
-- Execution guidance
-
-**Canvas file contains:**
-
-- Visual interpretation
-- Minimal text
-- Systematic composition
-- Expert-level execution
+Deliver only the requested output. For visual assets, use PNG for raster images or PDF for print and multi-page work when appropriate. Include a design rationale only when requested.
 
 ## Use Cases
 

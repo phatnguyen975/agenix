@@ -1,6 +1,6 @@
 # shadcn/ui Component Reference
 
-Complete catalog of shadcn/ui components with usage patterns and installation.
+Common Radix-based shadcn/ui components. Check local exports and prop types before adapting examples, especially with Base UI. Imports use example project aliases. Use client components for hooks and event handlers where required.
 
 ## Installation
 
@@ -12,20 +12,26 @@ npx shadcn@latest add button card dialog  # Multiple
 npx shadcn@latest add --all               # All components
 ```
 
-Components install to `components/ui/` with automatic dependency management.
+Check the UI alias in `components.json` and review generated changes. Use `--all` only when the project needs the entire registry.
 
 ## Form & Input Components
 
 ### Button
 
 ```tsx
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/button";
 
-<Button variant="default">Default</Button>
-<Button variant="destructive">Delete</Button>
-<Button variant="outline" size="sm">Small Outline</Button>
-<Button variant="ghost" size="icon"><Icon /></Button>
-<Button variant="link">Link Style</Button>
+<>
+  <Button variant="default">Default</Button>
+  <Button variant="destructive">Delete</Button>
+  <Button variant="outline" size="sm">
+    Small outline
+  </Button>
+  <Button variant="ghost" size="icon" aria-label="Settings">
+    <Icon aria-hidden="true" />
+  </Button>
+  <Button variant="link">Link style</Button>
+</>;
 ```
 
 Variants: `default | destructive | outline | secondary | ghost | link`
@@ -43,7 +49,9 @@ import { Label } from "@/components/ui/label";
 </div>;
 ```
 
-### Form (with React Hook Form + Zod)
+### Form with React Hook Form and Zod
+
+This example assumes the project already uses the shadcn/ui `Form` helpers. Keep the schema, default values, and rendered inputs aligned.
 
 ```tsx
 import { useForm } from "react-hook-form";
@@ -62,18 +70,21 @@ import { Button } from "@/components/ui/button";
 
 const schema = z.object({
   username: z.string().min(2).max(50),
-  email: z.string().email(),
 });
 
-function ProfileForm() {
+function ProfileForm({
+  onSubmit,
+}: {
+  onSubmit: (data: z.infer<typeof schema>) => void;
+}) {
   const form = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { username: "", email: "" },
+    defaultValues: { username: "" },
   });
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(console.log)} className="space-y-8">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <FormField
           control={form.control}
           name="username"
@@ -106,7 +117,7 @@ import {
 } from "@/components/ui/select";
 
 <Select>
-  <SelectTrigger className="w-[180px]">
+  <SelectTrigger aria-label="Theme" className="w-[180px]">
     <SelectValue placeholder="Theme" />
   </SelectTrigger>
   <SelectContent>
@@ -135,7 +146,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 
-<RadioGroup defaultValue="option-one">
+<RadioGroup aria-label="Options" defaultValue="option-one">
   <div className="flex items-center space-x-2">
     <RadioGroupItem value="option-one" id="option-one" />
     <Label htmlFor="option-one">Option One</Label>
@@ -152,7 +163,7 @@ import { Label } from "@/components/ui/label";
 ```tsx
 import { Textarea } from "@/components/ui/textarea";
 
-<Textarea placeholder="Type your message here." />;
+<Textarea aria-label="Message" placeholder="Type your message here." />;
 ```
 
 ### Switch
@@ -170,26 +181,33 @@ import { Label } from "@/components/ui/label";
 ### Date Picker
 
 ```tsx
-import { Calendar } from "@/components/ui/calendar"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Button } from "@/components/ui/button"
-import { CalendarIcon } from "lucide-react"
-import { format } from "date-fns"
-import { useState } from "react"
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
+import { CalendarIcon } from "lucide-react";
+import { format } from "date-fns";
+import { useState } from "react";
 
-const [date, setDate] = useState<Date>()
-
-<Popover>
-  <PopoverTrigger asChild>
-    <Button variant="outline">
-      <CalendarIcon className="mr-2 h-4 w-4" />
-      {date ? format(date, "PPP") : "Pick a date"}
-    </Button>
-  </PopoverTrigger>
-  <PopoverContent className="w-auto p-0">
-    <Calendar mode="single" selected={date} onSelect={setDate} />
-  </PopoverContent>
-</Popover>
+function DatePicker() {
+  const [date, setDate] = useState<Date>();
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline">
+          <CalendarIcon className="mr-2 h-4 w-4" />
+          {date ? format(date, "PPP") : "Pick a date"}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0">
+        <Calendar mode="single" selected={date} onSelect={setDate} />
+      </PopoverContent>
+    </Popover>
+  );
+}
 ```
 
 ## Layout & Navigation
@@ -226,7 +244,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 <Tabs defaultValue="account">
-  <TabsList>
+  <TabsList aria-label="Settings">
     <TabsTrigger value="account">Account</TabsTrigger>
     <TabsTrigger value="password">Password</TabsTrigger>
   </TabsList>
@@ -278,8 +296,8 @@ import {
     <NavigationMenuItem>
       <NavigationMenuTrigger>Getting Started</NavigationMenuTrigger>
       <NavigationMenuContent>
-        <NavigationMenuLink>Introduction</NavigationMenuLink>
-        <NavigationMenuLink>Installation</NavigationMenuLink>
+        <NavigationMenuLink href="/intro">Introduction</NavigationMenuLink>
+        <NavigationMenuLink href="/install">Installation</NavigationMenuLink>
       </NavigationMenuContent>
     </NavigationMenuItem>
   </NavigationMenuList>
@@ -357,22 +375,16 @@ import {
 </Popover>;
 ```
 
-### Toast
+### Toast Notifications
+
+For projects using Sonner, mount `<Toaster />` once in the application layout. Trigger feedback after the corresponding action succeeds.
 
 ```tsx
-import { useToast } from "@/hooks/use-toast"
-import { Button } from "@/components/ui/button"
+import { toast } from "sonner";
 
-const { toast } = useToast()
-
-<Button onClick={() => {
-  toast({
-    title: "Scheduled: Catch up",
-    description: "Friday, February 10, 2023 at 5:57 PM"
-  })
-}}>
-  Show Toast
-</Button>
+function onSaved() {
+  toast.success("Changes saved");
+}
 ```
 
 ### Command
@@ -387,7 +399,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 
-<Command>
+<Command label="Search commands">
   <CommandInput placeholder="Type a command or search..." />
   <CommandList>
     <CommandEmpty>No results found.</CommandEmpty>
@@ -439,17 +451,19 @@ import {
 ### Alert
 
 ```tsx
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
-<Alert>
-  <AlertTitle>Heads up!</AlertTitle>
-  <AlertDescription>You can add components using CLI.</AlertDescription>
-</Alert>
+<>
+  <Alert>
+    <AlertTitle>Heads up!</AlertTitle>
+    <AlertDescription>You can add components using CLI.</AlertDescription>
+  </Alert>
 
-<Alert variant="destructive">
-  <AlertTitle>Error</AlertTitle>
-  <AlertDescription>Session expired. Please log in.</AlertDescription>
-</Alert>
+  <Alert variant="destructive">
+    <AlertTitle>Error</AlertTitle>
+    <AlertDescription>Session expired. Please log in.</AlertDescription>
+  </Alert>
+</>;
 ```
 
 ### Progress
@@ -457,7 +471,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 ```tsx
 import { Progress } from "@/components/ui/progress";
 
-<Progress value={33} />;
+<Progress aria-label="Upload progress" value={33} />;
 ```
 
 ### Skeleton
@@ -514,18 +528,20 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 <Avatar>
-  <AvatarImage src="https://github.com/shadcn.png" />
-  <AvatarFallback>CN</AvatarFallback>
+  <AvatarImage src={user.avatarUrl} alt={user.name} />
+  <AvatarFallback>{user.initials}</AvatarFallback>
 </Avatar>;
 ```
 
 ### Badge
 
 ```tsx
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "@/components/ui/badge";
 
-<Badge>Default</Badge>
-<Badge variant="secondary">Secondary</Badge>
-<Badge variant="destructive">Destructive</Badge>
-<Badge variant="outline">Outline</Badge>
+<>
+  <Badge>Default</Badge>
+  <Badge variant="secondary">Secondary</Badge>
+  <Badge variant="destructive">Destructive</Badge>
+  <Badge variant="outline">Outline</Badge>
+</>;
 ```

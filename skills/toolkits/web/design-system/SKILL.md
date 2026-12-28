@@ -3,7 +3,7 @@ name: design-system
 description: Define, extend, or review web design tokens, themes, and component specifications. Use for semantic color roles, spacing and typography scales, CSS custom properties, component variants and states, or design-to-code handoff.
 license: MIT
 metadata:
-  author: claudekit
+  author: nextlevelbuilder
 ---
 
 # Design System

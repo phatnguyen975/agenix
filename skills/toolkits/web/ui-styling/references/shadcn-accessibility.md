@@ -4,15 +4,7 @@ ARIA patterns, keyboard navigation, screen reader support, and accessible compon
 
 ## Foundation: Radix UI Primitives
 
-shadcn/ui built on Radix UI primitives - unstyled, accessible components following WAI-ARIA design patterns.
-
-Benefits:
-
-- Keyboard navigation built-in
-- Screen reader announcements
-- Focus management
-- ARIA attributes automatically applied
-- Tested against accessibility standards
+Radix-based components provide keyboard handling, focus management, and ARIA semantics. Verify the rendered result after customization. Base UI components may expose different props. The snippets assume the project's component imports and aliases.
 
 ## Keyboard Navigation
 
@@ -29,29 +21,39 @@ Benefits:
 **Skip to content:**
 
 ```tsx
-<a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2">
-  Skip to content
-</a>
+<>
+  <a
+    href="#main-content"
+    className="sr-only focus:not-sr-only focus:absolute focus:bg-background focus:text-foreground focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2"
+  >
+    Skip to content
+  </a>
 
-<main id="main-content">
-  {/* Content */}
-</main>
+  <main id="main-content">{/* Content */}</main>
+</>
 ```
 
 ### Dialog/Modal Navigation
 
-Dialogs trap focus automatically via Radix Dialog primitive:
+Radix Dialog traps focus in modal mode by default.
 
 ```tsx
-import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 <Dialog>
   <DialogTrigger>Open</DialogTrigger>
   <DialogContent>
-    {/* Focus trapped here */}
-    <input /> {/* Auto-focused */}
-    <Button>Action</Button>
-    {/* Esc to close, Tab to navigate */}
+    <DialogTitle>Edit profile</DialogTitle>
+    <DialogDescription>Update your display name.</DialogDescription>
+    <label>
+      Display name <input name="displayName" />
+    </label>
   </DialogContent>
 </Dialog>;
 ```
@@ -88,14 +90,12 @@ Keyboard shortcuts:
 - `Space/Enter`: Open menu
 - `Arrow Up/Down`: Navigate items
 - `Esc`: Close menu
-- `Tab`: Close and move focus
+- Verify focus returns to the trigger on dismissal. Avoid relying on `Tab` to dismiss a modal menu.
 
 ### Command Palette Navigation
 
 ```tsx
-import { Command } from "@/components/ui/command";
-
-<Command>
+<Command label="Search commands">
   <CommandInput placeholder="Search..." />
   <CommandList>
     <CommandGroup heading="Suggestions">
@@ -103,7 +103,7 @@ import { Command } from "@/components/ui/command";
       <CommandItem>Search</CommandItem>
     </CommandGroup>
   </CommandList>
-</Command>;
+</Command>
 ```
 
 Features:
@@ -111,7 +111,7 @@ Features:
 - Type to filter
 - Arrow keys to navigate
 - Enter to select
-- Esc to close
+- When the palette is inside a dialog, verify that Escape closes it and restores focus
 
 ## Screen Reader Support
 
@@ -120,12 +120,10 @@ Features:
 Use proper HTML elements:
 
 ```tsx
-// Good: Semantic HTML
-<button>Click me</button>
-<nav><a href="/">Home</a></nav>
-
-// Avoid: Div soup
-<div onClick={handler}>Click me</div>
+<button type="button">Save</button>;
+<nav>
+  <a href="/">Home</a>
+</nav>;
 ```
 
 ### ARIA Labels
@@ -134,21 +132,19 @@ Use proper HTML elements:
 
 ```tsx
 <Button aria-label="Close dialog">
-  <X className="h-4 w-4" />
+  <X aria-hidden="true" className="h-4 w-4" />
 </Button>
-
-<Input aria-label="Email address" type="email" />
 ```
 
 **Describe elements:**
 
 ```tsx
-<Button aria-describedby="delete-description">
-  Delete Account
-</Button>
-<p id="delete-description" className="sr-only">
-  This action permanently deletes your account and cannot be undone
-</p>
+<>
+  <Button aria-describedby="delete-description">Delete Account</Button>
+  <p id="delete-description" className="sr-only">
+    This action permanently deletes your account and cannot be undone
+  </p>
+</>
 ```
 
 ### Screen Reader Only Text
@@ -160,47 +156,21 @@ Use `sr-only` class for screen reader only content:
   <Trash className="h-4 w-4" />
   <span className="sr-only">Delete item</span>
 </Button>
-
-// CSS for sr-only
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border-width: 0;
-}
 ```
 
 ### Live Regions
 
-Announce dynamic content:
+Mount the live region before updating its content. Use polite announcements for routine status and reserve assertive announcements for urgent errors.
 
 ```tsx
 <div aria-live="polite" aria-atomic="true">
   {message}
-</div>
+</div>;
 
-// For urgent updates
-<div aria-live="assertive">
-  {error}
-</div>
+<div aria-live="assertive">{error}</div>;
 ```
 
-Toast component includes live region:
-
-```tsx
-const { toast } = useToast();
-
-toast({
-  title: "Success",
-  description: "Profile updated",
-});
-// Announced to screen readers automatically
-```
+Verify that notifications are announced once. Keep important errors visible near the relevant control.
 
 ## Form Accessibility
 
@@ -221,40 +191,30 @@ import { Input } from "@/components/ui/input";
 **Add descriptions:**
 
 ```tsx
-import { FormDescription, FormMessage } from "@/components/ui/form";
-
-<FormItem>
-  <FormLabel>Username</FormLabel>
-  <FormControl>
-    <Input {...field} />
-  </FormControl>
-  <FormDescription>Your public display name</FormDescription>
-  <FormMessage /> {/* Error messages */}
-</FormItem>;
+<div>
+  <Label htmlFor="username">Username</Label>
+  <Input id="username" aria-describedby="username-help" />
+  <p id="username-help">Your public display name</p>
+</div>
 ```
 
 ### Error Handling
 
-Announce errors to screen readers:
+Connect each error to its field. After a failed submission, focus the first invalid control or an error summary. Use unique IDs for repeated fields.
 
 ```tsx
-<FormField
-  control={form.control}
-  name="email"
-  render={({ field, fieldState }) => (
-    <FormItem>
-      <FormLabel>Email</FormLabel>
-      <FormControl>
-        <Input
-          {...field}
-          aria-invalid={!!fieldState.error}
-          aria-describedby={fieldState.error ? "email-error" : undefined}
-        />
-      </FormControl>
-      <FormMessage id="email-error" />
-    </FormItem>
-  )}
-/>
+<div>
+  <Label htmlFor="email">Email</Label>
+  <Input
+    id="email"
+    type="email"
+    aria-invalid={Boolean(error)}
+    aria-describedby={error ? "email-error" : undefined}
+  />
+  <p id="email-error" aria-live="polite">
+    {error}
+  </p>
+</div>
 ```
 
 ### Required Fields
@@ -262,11 +222,10 @@ Announce errors to screen readers:
 Indicate required fields:
 
 ```tsx
-<Label htmlFor="name">
-  Name <span className="text-destructive">*</span>
-  <span className="sr-only">(required)</span>
-</Label>
-<Input id="name" required />
+<div>
+  <Label htmlFor="name">Name (required)</Label>
+  <Input id="name" required />
+</div>
 ```
 
 ### Fieldset and Legend
@@ -277,8 +236,12 @@ Group related fields:
 <fieldset>
   <legend className="text-lg font-semibold mb-4">Contact Information</legend>
   <div className="space-y-4">
-    <FormField name="email" />
-    <FormField name="phone" />
+    <label>
+      Email <Input type="email" />
+    </label>
+    <label>
+      Phone <Input type="tel" />
+    </label>
   </div>
 </fieldset>
 ```
@@ -288,7 +251,12 @@ Group related fields:
 ### Accordion
 
 ```tsx
-import { Accordion } from "@/components/ui/accordion";
+import {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionContent,
+} from "@/components/ui/accordion";
 
 <Accordion type="single" collapsible>
   <AccordionItem value="item-1">
@@ -296,10 +264,7 @@ import { Accordion } from "@/components/ui/accordion";
       {/* Includes aria-expanded, aria-controls automatically */}
       Is it accessible?
     </AccordionTrigger>
-    <AccordionContent>
-      {/* Hidden when collapsed, announced when expanded */}
-      Yes. Follows WAI-ARIA design pattern.
-    </AccordionContent>
+    <AccordionContent>Yes. Follows WAI-ARIA design pattern.</AccordionContent>
   </AccordionItem>
 </Accordion>;
 ```
@@ -307,11 +272,10 @@ import { Accordion } from "@/components/ui/accordion";
 ### Tabs
 
 ```tsx
-import { Tabs } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 <Tabs defaultValue="account">
-  <TabsList role="tablist">
-    {/* Arrow keys navigate, Space/Enter activates */}
+  <TabsList aria-label="Settings">
     <TabsTrigger value="account">Account</TabsTrigger>
     <TabsTrigger value="password">Password</TabsTrigger>
   </TabsList>
@@ -319,13 +283,20 @@ import { Tabs } from "@/components/ui/tabs";
     {/* Hidden unless selected, aria-labelledby links to trigger */}
     Account content
   </TabsContent>
+  <TabsContent value="password">Password settings</TabsContent>
 </Tabs>;
 ```
 
 ### Select
 
 ```tsx
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectTrigger,
+  SelectContent,
+  SelectValue,
+  SelectItem,
+} from "@/components/ui/select";
 
 <Select>
   <SelectTrigger aria-label="Choose theme">
@@ -339,28 +310,29 @@ import { Select } from "@/components/ui/select";
 </Select>;
 ```
 
-### Checkbox and Radio
+### Checkbox
 
 ```tsx
-import { Checkbox } from "@/components/ui/checkbox"
-import { Label } from "@/components/ui/label"
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 
-<div className="flex items-center space-x-2">
-  <Checkbox id="terms" aria-describedby="terms-description" />
-  <Label htmlFor="terms">Accept terms</Label>
-</div>
-<p id="terms-description" className="text-sm text-muted-foreground">
-  You agree to our Terms of Service and Privacy Policy
-</p>
+<>
+  <div className="flex items-center space-x-2">
+    <Checkbox id="terms" aria-describedby="terms-description" />
+    <Label htmlFor="terms">Accept terms</Label>
+  </div>
+  <p id="terms-description" className="text-sm text-muted-foreground">
+    You agree to our Terms of Service and Privacy Policy
+  </p>
+</>;
 ```
 
 ### Alert
 
 ```tsx
-import { Alert } from "@/components/ui/alert";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 
 <Alert role="alert">
-  {/* Announced immediately to screen readers */}
   <AlertTitle>Error</AlertTitle>
   <AlertDescription>Your session has expired</AlertDescription>
 </Alert>;
@@ -375,21 +347,19 @@ Ensure sufficient contrast between text and background.
 - **AA**: 4.5:1 for normal text, 3:1 for large text
 - **AAA**: 7:1 for normal text, 4.5:1 for large text
 
-**Check defaults:**
+Large text starts at 18pt (24 CSS pixels) or 14pt bold (about 18.7 CSS pixels). Check actual foreground and background pairs in every theme. Required control boundaries and state indicators generally need 3:1 against adjacent colors.
 
 ```tsx
-// Good: High contrast
-<p className="text-gray-900 dark:text-gray-100">Text</p>
-
-// Avoid: Low contrast
-<p className="text-gray-400 dark:text-gray-600">Hard to read</p>
+<p className="bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+  High contrast in both themes
+</p>
 ```
 
 **Muted text:**
 
 ```tsx
 // Use semantic muted foreground
-<p className="text-muted-foreground">Secondary text with accessible contrast</p>
+<p className="text-muted-foreground">Secondary text</p>
 ```
 
 ## Focus Indicators
@@ -409,20 +379,16 @@ Always provide visible focus indicators:
 ```tsx
 <a
   href="#"
-  className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:underline"
+  className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:underline"
 >
   Link
 </a>
 ```
 
-**Don't remove focus styles:**
+**Keep focus visible**
 
 ```tsx
-// Avoid
-<button className="focus:outline-none">Bad</button>
-
-// Use focus-visible instead
-<button className="focus-visible:ring-2">Good</button>
+<button className="focus-visible:ring-2">Save</button>
 ```
 
 ## Motion and Animation
@@ -431,10 +397,9 @@ Respect reduced motion preference:
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .decorative-motion {
+    animation: none;
+    transition: none;
   }
 }
 ```
@@ -474,18 +439,4 @@ In components:
 - Keyboard-only navigation testing
 - Color contrast checkers (Contrast Ratio, WebAIM)
 
-**Automated testing:**
-
-```bash
-npm install -D @axe-core/react
-```
-
-```tsx
-import { useEffect } from "react";
-
-if (process.env.NODE_ENV === "development") {
-  import("@axe-core/react").then((axe) => {
-    axe.default(React, ReactDOM, 1000);
-  });
-}
-```
+Run automated checks on relevant states, then verify keyboard navigation, announcements, and focus restoration manually.

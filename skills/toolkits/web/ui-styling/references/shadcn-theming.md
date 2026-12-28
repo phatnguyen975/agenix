@@ -4,6 +4,12 @@ Theme configuration, CSS variables, dark mode, and component customization.
 
 ## Dark Mode Setup
 
+For class-based dark mode, keep the theme provider and Tailwind selector in sync. With Tailwind v4, define the variant once in the application stylesheet if the project has not already configured it.
+
+```css
+@custom-variant dark (&:where(.dark, .dark *));
+```
+
 ### Next.js App Router
 
 **1. Install next-themes:**
@@ -35,7 +41,11 @@ export function ThemeProvider({
 // app/layout.tsx
 import { ThemeProvider } from "@/components/theme-provider";
 
-export default function RootLayout({ children }) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
@@ -56,18 +66,20 @@ export default function RootLayout({ children }) {
 **4. Theme toggle component:**
 
 ```tsx
+"use client";
+
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 
 export function ThemeToggle() {
-  const { setTheme, theme } = useTheme();
+  const { setTheme, resolvedTheme } = useTheme();
 
   return (
     <Button
       variant="ghost"
       size="icon"
-      onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
       <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
       <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
@@ -100,7 +112,30 @@ if (
 
 ## CSS Variable System
 
-shadcn/ui uses CSS variables for theming. Variables defined in `globals.css`:
+### Tailwind v4
+
+Use complete CSS colors and expose semantic tokens with `@theme inline`. Keep the project's existing mappings and update both themes together.
+
+```css
+:root {
+  --primary: oklch(0.25 0.04 260);
+  --primary-foreground: oklch(0.98 0.01 260);
+}
+
+.dark {
+  --primary: oklch(0.92 0.03 260);
+  --primary-foreground: oklch(0.2 0.03 260);
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+}
+```
+
+### Tailwind v3 with HSL Channels
+
+The following palette and configuration use the older HSL channel convention. Wrap channel values in `hsl()` only when the variable contains raw channels.
 
 ```css
 @layer base {
@@ -112,10 +147,10 @@ shadcn/ui uses CSS variables for theming. Variables defined in `globals.css`:
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted-foreground: 215 16% 40%;
     --accent: 210 40% 96.1%;
     --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
+    --destructive: 0 75% 40%;
     --destructive-foreground: 210 40% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
@@ -158,14 +193,14 @@ background: hsl(var(--primary));
 background: hsl(var(--primary) / 0.5); /* 50% opacity */
 ```
 
-## Tailwind Configuration
+## Tailwind v3 Configuration
 
 Map CSS variables to Tailwind utilities:
 
 ```ts
 // tailwind.config.ts
 export default {
-  darkMode: ["class"],
+  darkMode: "class",
   theme: {
     extend: {
       colors: {
@@ -209,7 +244,7 @@ export default {
 
 ### Method 1: Update CSS Variables
 
-Change colors by modifying CSS variables in `globals.css`:
+For HSL channel projects, change the values as shown below. For full-color variables, keep the color function in each value.
 
 ```css
 :root {
@@ -231,7 +266,7 @@ Select base color, generate theme, copy CSS variables.
 
 ### Method 3: Multiple Themes
 
-Create theme variants with data attributes:
+Create theme variants with data attributes. This example also uses HSL channels.
 
 ```css
 [data-theme="violet"] {
@@ -240,7 +275,7 @@ Create theme variants with data attributes:
 }
 
 [data-theme="rose"] {
-  --primary: 346.8 77.2% 49.8%;
+  --primary: 346.8 77.2% 42%;
   --primary-foreground: 355.7 100% 97.3%;
 }
 ```
@@ -259,6 +294,8 @@ Components live in your codebase - modify directly.
 
 ### Customize Variants
 
+Extend the existing variant definitions so the component keeps its focus, disabled, and interaction styles. This gradient uses Tailwind v4 syntax.
+
 ```tsx
 // components/ui/button.tsx
 const buttonVariants = cva(
@@ -270,7 +307,7 @@ const buttonVariants = cva(
         destructive: "bg-destructive text-destructive-foreground",
         outline: "border border-input bg-background",
         // Add custom variant
-        gradient: "bg-gradient-to-r from-purple-500 to-pink-500 text-white",
+        gradient: "bg-linear-to-r from-purple-800 to-pink-800 text-white",
       },
       size: {
         default: "h-10 px-4 py-2",
@@ -327,35 +364,9 @@ Pass additional classes to override:
 </Card>
 ```
 
-## Base Color Presets
+## Base Color and Style
 
-shadcn/ui provides base color presets during `init`:
-
-- **Slate**: Cool gray tones
-- **Gray**: Neutral gray
-- **Zinc**: Warm gray
-- **Neutral**: Balanced gray
-- **Stone**: Earthy gray
-
-Select during setup or change later by updating CSS variables.
-
-## Style Variants
-
-Two component styles available:
-
-- **Default**: Softer, more rounded
-- **New York**: Sharp, more contrast
-
-Select during `init` or in `components.json`:
-
-```json
-{
-  "style": "new-york",
-  "tailwind": {
-    "cssVariables": true
-  }
-}
-```
+Choose the base palette and component style during initialization. Keep existing projects aligned with their generated components. Changing the style in `components.json` does not restyle installed code. Use theme variables for palette adjustments.
 
 ## Radius Customization
 
@@ -363,24 +374,19 @@ Control border radius globally:
 
 ```css
 :root {
-  --radius: 0.5rem; /* Default */
-  --radius: 0rem; /* Sharp corners */
-  --radius: 1rem; /* Rounded */
+  --radius: 0.5rem;
 }
 ```
 
 Components use radius variable:
 
 ```tsx
-className = "rounded-lg"; /* Uses var(--radius) */
+<div className="rounded-lg">Rounded surface</div>
 ```
 
 ## Best Practices
 
-1. **Use CSS Variables**: Enables runtime theme switching
-2. **Consistent Foreground Colors**: Pair each color with appropriate foreground
-3. **Test Both Themes**: Verify components in light and dark modes
-4. **Semantic Naming**: Use `destructive` not `red`, `muted` not `gray`
-5. **Accessibility**: Maintain sufficient color contrast (WCAG AA minimum)
-6. **Component Overrides**: Use `className` prop for one-off customization
-7. **Extract Patterns**: Create custom variants for repeated customizations
+1. Use semantic CSS variables for runtime theme switching.
+2. Pair each surface with an appropriate foreground and check contrast in every theme.
+3. Test light, dark, and system preferences, including the first render.
+4. Use `className` for a one-off adjustment and extract shared variants for recurring styles.
