@@ -7,11 +7,9 @@ tags: composition, props, architecture
 
 ## Avoid Boolean Prop Proliferation
 
-Don't add boolean props like `isThread`, `isEditing`, `isDMThread` to customize
-component behavior. Each boolean doubles possible states and creates
-unmaintainable conditional logic. Use composition instead.
+Flags such as `isThread`, `isEditing`, and `isDMThread` can allow combinations that have no valid UI. Compose distinct modes from shared parts. Keep boolean props such as `disabled` when they represent independent on/off states.
 
-**Incorrect (boolean props create exponential complexity):**
+**Incorrect (mode flags allow conflicting actions):**
 
 ```tsx
 function Composer({
@@ -30,7 +28,7 @@ function Composer({
       {isDMThread ? (
         <AlsoSendToDMField id={dmId} />
       ) : isThread ? (
-        <AlsoSendToChannelField id={channelId} />
+        <AlsoSendToChannelField channelId={channelId} />
       ) : null}
       {isEditing ? (
         <EditActions />
@@ -45,9 +43,10 @@ function Composer({
 }
 ```
 
-**Correct (composition eliminates conditionals):**
+**Correct (each variant selects its own controls):**
 
 ```tsx
+// Each variant renders under its corresponding provider.
 // Channel composer
 function ChannelComposer() {
   return (
@@ -70,7 +69,7 @@ function ThreadComposer({ channelId }: { channelId: string }) {
     <Composer.Frame>
       <Composer.Header />
       <Composer.Input />
-      <AlsoSendToChannelField id={channelId} />
+      <AlsoSendToChannelField channelId={channelId} />
       <Composer.Footer>
         <Composer.Formatting />
         <Composer.Emojis />
@@ -96,5 +95,4 @@ function EditComposer() {
 }
 ```
 
-Each variant is explicit about what it renders. We can share internals without
-sharing a single monolithic parent.
+Each variant is explicit about what it renders. We can share internals without sharing a single monolithic parent.

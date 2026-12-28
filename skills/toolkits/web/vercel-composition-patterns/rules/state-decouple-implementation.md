@@ -7,9 +7,7 @@ tags: composition, state, architecture
 
 ## Decouple State Management from UI
 
-The provider component should be the only place that knows how state is managed.
-UI components consume the context interface—they don't know if state comes from
-useState, Zustand, or a server sync.
+When multiple screens share the same UI but manage state differently, put the integration with local state, a store, or a server in a provider. Keep the UI focused on the values and actions it needs.
 
 **Incorrect (UI coupled to state implementation):**
 
@@ -20,13 +18,14 @@ function ChannelComposer({ channelId }: { channelId: string }) {
   const { submit, updateInput } = useChannelSync(channelId);
 
   return (
-    <Composer.Frame>
-      <Composer.Input
+    <div>
+      <input
+        aria-label="Message"
         value={state.input}
-        onChange={(text) => sync.updateInput(text)}
+        onChange={(event) => updateInput(event.currentTarget.value)}
       />
-      <Composer.Submit onPress={() => sync.submit()} />
-    </Composer.Frame>
+      <button type="button" onClick={submit}>Send</button>
+    </div>
   );
 }
 ```
@@ -43,7 +42,7 @@ function ChannelProvider({
   children: React.ReactNode;
 }) {
   const { state, update, submit } = useGlobalChannel(channelId);
-  const inputRef = useRef(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   return (
     <Composer.Provider
@@ -79,35 +78,25 @@ function Channel({ channelId }: { channelId: string }) {
 }
 ```
 
-**Different providers, same UI:**
+**Alternative provider for the same UI:**
 
 ```tsx
 // Local state for ephemeral forms
-function ForwardMessageProvider({ children }) {
+function ForwardMessageProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState(initialState);
-  const forwardMessage = useForwardMessage();
+  const forwardMessage = useForwardMessage(state);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   return (
     <Composer.Provider
       state={state}
       actions={{ update: setState, submit: forwardMessage }}
+      meta={{ inputRef }}
     >
-      {children}
-    </Composer.Provider>
-  );
-}
-
-// Global synced state for channels
-function ChannelProvider({ channelId, children }) {
-  const { state, update, submit } = useGlobalChannel(channelId);
-
-  return (
-    <Composer.Provider state={state} actions={{ update, submit }}>
       {children}
     </Composer.Provider>
   );
 }
 ```
 
-The same `Composer.Input` component works with both providers because it only
-depends on the context interface, not the implementation.
+The same `Composer.Input` component works with both providers because it only depends on the context interface, not the implementation.

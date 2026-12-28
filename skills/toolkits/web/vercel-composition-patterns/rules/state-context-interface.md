@@ -7,28 +7,26 @@ tags: composition, context, state, typescript, dependency-injection
 
 ## Define Generic Context Interfaces for Dependency Injection
 
-Define a **generic interface** for your component context with three parts:
-`state`, `actions`, and `meta`. This interface is a contract that any provider
-can implement—enabling the same UI components to work with completely different
-state implementations.
-
-**Core principle:** Lift state, compose internals, make state
-dependency-injectable.
+When several providers support the same UI, define the smallest contract they can share. This composer groups values into `state`, `actions`, and `meta`. Include metadata only when consumers need it, such as a shared ref.
 
 **Incorrect (UI coupled to specific state implementation):**
 
 ```tsx
 function ComposerInput() {
-  // Tightly coupled to a specific hook
   const { input, setInput } = useChannelComposerState();
-  return <TextInput value={input} onChangeText={setInput} />;
+  return (
+    <input
+      aria-label="Message"
+      value={input}
+      onChange={(event) => setInput(event.currentTarget.value)}
+    />
+  );
 }
 ```
 
 **Correct (generic interface enables dependency injection):**
 
 ```tsx
-// Define a GENERIC interface that any provider can implement
 interface ComposerState {
   input: string;
   attachments: Attachment[];
@@ -41,7 +39,7 @@ interface ComposerActions {
 }
 
 interface ComposerMeta {
-  inputRef: React.RefObject<TextInput>;
+  inputRef: React.Ref<HTMLInputElement>;
 }
 
 interface ComposerContextValue {
@@ -51,24 +49,34 @@ interface ComposerContextValue {
 }
 
 const ComposerContext = createContext<ComposerContextValue | null>(null);
+
+function useComposer() {
+  const value = useContext(ComposerContext);
+  if (value === null) throw new Error("Missing Composer.Provider");
+  return value;
+}
 ```
 
-**UI components consume the interface, not the implementation:**
+**UI components consume the shared interface:**
 
 ```tsx
-function ComposerInput() {
+function ComposerInput({ placeholder }: { placeholder?: string }) {
   const {
     state,
     actions: { update },
     meta,
-  } = use(ComposerContext);
+  } = useComposer();
 
-  // This component works with ANY provider that implements the interface
   return (
-    <TextInput
+    <input
+      aria-label="Message"
+      placeholder={placeholder}
       ref={meta.inputRef}
       value={state.input}
-      onChangeText={(text) => update((s) => ({ ...s, input: text }))}
+      onChange={(event) => {
+        const input = event.currentTarget.value;
+        update((s) => ({ ...s, input }));
+      }}
     />
   );
 }
@@ -80,11 +88,11 @@ function ComposerInput() {
 // Provider A: Local state for ephemeral forms
 function ForwardMessageProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState(initialState);
-  const inputRef = useRef(null);
-  const submit = useForwardMessage();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const submit = useForwardMessage(state);
 
   return (
-    <ComposerContext
+    <ComposerContext.Provider
       value={{
         state,
         actions: { update: setState, submit },
@@ -92,17 +100,17 @@ function ForwardMessageProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-    </ComposerContext>
+    </ComposerContext.Provider>
   );
 }
 
 // Provider B: Global synced state for channels
 function ChannelProvider({ channelId, children }: Props) {
   const { state, update, submit } = useGlobalChannel(channelId);
-  const inputRef = useRef(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <ComposerContext
+    <ComposerContext.Provider
       value={{
         state,
         actions: { update, submit },
@@ -110,7 +118,7 @@ function ChannelProvider({ channelId, children }: Props) {
       }}
     >
       {children}
-    </ComposerContext>
+    </ComposerContext.Provider>
   );
 }
 ```
@@ -118,28 +126,28 @@ function ChannelProvider({ channelId, children }: Props) {
 **The same composed UI works with both:**
 
 ```tsx
-// Works with ForwardMessageProvider (local state)
-<ForwardMessageProvider>
-  <Composer.Frame>
-    <Composer.Input />
-    <Composer.Submit />
-  </Composer.Frame>
-</ForwardMessageProvider>
+const localComposer = (
+  <ForwardMessageProvider>
+    <Composer.Frame>
+      <Composer.Input />
+      <Composer.Submit />
+    </Composer.Frame>
+  </ForwardMessageProvider>
+);
 
-// Works with ChannelProvider (global synced state)
-<ChannelProvider channelId="abc">
-  <Composer.Frame>
-    <Composer.Input />
-    <Composer.Submit />
-  </Composer.Frame>
-</ChannelProvider>
+const channelComposer = (
+  <ChannelProvider channelId="abc">
+    <Composer.Frame>
+      <Composer.Input />
+      <Composer.Submit />
+    </Composer.Frame>
+  </ChannelProvider>
+);
 ```
 
 **Custom UI outside the component can access state and actions:**
 
-The provider boundary is what matters—not the visual nesting. Components that
-need shared state don't have to be inside the `Composer.Frame`. They just need
-to be within the provider.
+The preview and actions can sit outside `Composer.Frame` as long as they share the same provider.
 
 ```tsx
 function ForwardMessageDialog() {
@@ -155,7 +163,7 @@ function ForwardMessageDialog() {
           </Composer.Footer>
         </Composer.Frame>
 
-        {/* Custom UI OUTSIDE the composer, but INSIDE the provider */}
+        {/* Outside the frame, inside the provider */}
         <MessagePreview />
 
         {/* Actions at the bottom of the dialog */}
@@ -168,24 +176,21 @@ function ForwardMessageDialog() {
   );
 }
 
-// This button lives OUTSIDE Composer.Frame but can still submit based on its context!
 function ForwardButton() {
-  const {
-    actions: { submit },
-  } = use(ComposerContext);
-  return <Button onPress={submit}>Forward</Button>;
+  const { state, actions } = useComposer();
+  return (
+    <button
+      type="button"
+      disabled={state.isSubmitting}
+      onClick={actions.submit}
+    >
+      Forward
+    </button>
+  );
 }
 
-// This preview lives OUTSIDE Composer.Frame but can read composer's state!
 function MessagePreview() {
-  const { state } = use(ComposerContext);
+  const { state } = useComposer();
   return <Preview message={state.input} attachments={state.attachments} />;
 }
 ```
-
-The `ForwardButton` and `MessagePreview` are not visually inside the composer
-box, but they can still access its state and actions. This is the power of
-lifting state into providers.
-
-The UI is reusable bits you compose together. The state is dependency-injected
-by the provider. Swap the provider, keep the UI.

@@ -7,9 +7,7 @@ tags: composition, compound-components, architecture
 
 ## Use Compound Components
 
-Structure complex components as compound components with a shared context. Each
-subcomponent accesses shared state via context, not props. Consumers compose the
-pieces they need.
+Use compound components when callers need to arrange related parts in different ways. Pass local options through props. Use context for shared state and actions when passing them through intermediate layers gets awkward.
 
 **Incorrect (monolithic component with render props):**
 
@@ -48,39 +46,62 @@ const ComposerContext = createContext<ComposerContextValue | null>(null);
 
 function ComposerProvider({ children, state, actions, meta }: ProviderProps) {
   return (
-    <ComposerContext value={{ state, actions, meta }}>
+    <ComposerContext.Provider value={{ state, actions, meta }}>
       {children}
-    </ComposerContext>
+    </ComposerContext.Provider>
   );
 }
 
-function ComposerFrame({ children }: { children: React.ReactNode }) {
-  return <form>{children}</form>;
+function useComposer() {
+  const value = useContext(ComposerContext);
+  if (value === null) throw new Error("Missing Composer.Provider");
+  return value;
 }
 
-function ComposerInput() {
+function ComposerFrame({ children }: { children: React.ReactNode }) {
+  const { state, actions } = useComposer();
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!state.isSubmitting) actions.submit();
+      }}
+    >
+      {children}
+    </form>
+  );
+}
+
+function ComposerInput({ placeholder }: { placeholder?: string }) {
   const {
     state,
     actions: { update },
     meta: { inputRef },
-  } = use(ComposerContext);
+  } = useComposer();
   return (
-    <TextInput
+    <input
+      aria-label="Message"
+      placeholder={placeholder}
       ref={inputRef}
       value={state.input}
-      onChangeText={(text) => update((s) => ({ ...s, input: text }))}
+      onChange={(event) => {
+        const input = event.currentTarget.value;
+        update((s) => ({ ...s, input }));
+      }}
     />
   );
 }
 
 function ComposerSubmit() {
-  const {
-    actions: { submit },
-  } = use(ComposerContext);
-  return <Button onPress={submit}>Send</Button>;
+  const { state } = useComposer();
+  return (
+    <button type="submit" disabled={state.isSubmitting}>
+      Send
+    </button>
+  );
 }
 
-// Export as compound component
+// Export the shared parts. Variants can add their own controls.
 const Composer = {
   Provider: ComposerProvider,
   Frame: ComposerFrame,
@@ -109,6 +130,4 @@ const Composer = {
 </Composer.Provider>
 ```
 
-Consumers explicitly compose exactly what they need. No hidden conditionals.
-And the state, actions and meta are dependency-injected by a parent provider,
-allowing multiple usages of the same component structure.
+The provider supplies state, actions, and metadata to its descendants. The frame handles form submission for both keyboard and button users. Give other buttons inside the form `type="button"` to avoid accidental submission.

@@ -7,39 +7,53 @@ tags: react19, refs, context, hooks
 
 ## React 19 API Changes
 
-> **⚠️ React 19+ only.** Skip this if you're on React 18 or earlier.
+Check the oldest React version the component must support, including the peer dependency range for a shared library.
 
-In React 19, `ref` is now a regular prop (no `forwardRef` wrapper needed), and `use()` replaces `useContext()`.
+**React 18 compatibility**
 
-**Incorrect (forwardRef in React 19):**
+Use `forwardRef` when callers need a ref to the underlying input. This pattern also works in React 19.
 
 ```tsx
-const ComposerInput = forwardRef<TextInput, Props>((props, ref) => {
-  return <TextInput ref={ref} {...props} />;
-});
+const ComposerInput = forwardRef<
+  HTMLInputElement,
+  React.ComponentPropsWithoutRef<"input">
+>((props, ref) => <input {...props} ref={ref} />);
 ```
 
-**Correct (ref as a regular prop):**
+**React 19 and later**
+
+Function components can receive `ref` as a prop with the modern JSX transform.
 
 ```tsx
 function ComposerInput({
   ref,
   ...props
-}: Props & { ref?: React.Ref<TextInput> }) {
-  return <TextInput ref={ref} {...props} />;
+}: React.ComponentPropsWithRef<"input">) {
+  return <input {...props} ref={ref} />;
 }
 ```
 
-**Incorrect (useContext in React 19):**
+**Reading context**
+
+`useContext` remains supported. Call it at the top level of a component or custom Hook.
 
 ```tsx
-const value = useContext(MyContext);
+function ThemeLabel() {
+  const theme = useContext(ThemeContext);
+  return <span>{theme}</span>;
+}
 ```
 
-**Correct (use instead of useContext):**
+In React 19, `use` can read context after an early return. Call it inside a component or Hook, never in an event handler.
 
 ```tsx
-const value = use(MyContext);
+function ThemeLabel({ visible }: { visible: boolean }) {
+  if (!visible) return null;
+  const theme = use(ThemeContext);
+  return <span>{theme}</span>;
+}
 ```
 
-`use()` can also be called conditionally, unlike `useContext()`.
+React 19 also supports `<ThemeContext value={theme}>` as a provider. Use `<ThemeContext.Provider value={theme}>` for compatibility with React 18.
+
+See [forwardRef](https://react.dev/reference/react/forwardRef), [use](https://react.dev/reference/react/use), and [createContext](https://react.dev/reference/react/createContext).

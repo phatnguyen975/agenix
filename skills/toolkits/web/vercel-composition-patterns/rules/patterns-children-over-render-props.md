@@ -1,5 +1,5 @@
 ---
-title: Prefer Composing Children Over Render Props
+title: Prefer Children Over Render Props
 impact: MEDIUM
 impactDescription: cleaner composition, better readability
 tags: composition, children, render-props
@@ -7,11 +7,9 @@ tags: composition, children, render-props
 
 ## Prefer Children Over Render Props
 
-Use `children` for composition instead of `renderX` props. Children are more
-readable, compose naturally, and don't require understanding callback
-signatures.
+Prefer `children` when the caller already has everything needed to render the content. A callback is useful when the component supplies data at render time.
 
-**Incorrect (render props):**
+**Incorrect (callbacks that receive no data):**
 
 ```tsx
 function Composer({
@@ -33,8 +31,8 @@ function Composer({
   );
 }
 
-// Usage is awkward and inflexible
-return (
+// Each slot requires a callback even when it needs no data.
+const example = (
   <Composer
     renderHeader={() => <CustomHeader />}
     renderFooter={() => (
@@ -59,8 +57,8 @@ function ComposerFooter({ children }: { children: React.ReactNode }) {
   return <footer className="flex">{children}</footer>;
 }
 
-// Usage is flexible
-return (
+// Callers arrange the slots directly.
+const example = (
   <Composer.Frame>
     <CustomHeader />
     <Composer.Input />
@@ -83,5 +81,4 @@ return (
 />
 ```
 
-Use render props when the parent needs to provide data or state to the child.
-Use children when composing static structure.
+Use render props when the parent needs to provide data or state to the child. Use `children` when composing static structure.

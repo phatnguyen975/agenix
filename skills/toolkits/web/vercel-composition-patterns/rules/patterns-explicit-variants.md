@@ -7,9 +7,7 @@ tags: composition, variants, architecture
 
 ## Create Explicit Component Variants
 
-Instead of one component with many boolean props, create explicit variant
-components. Each variant composes the pieces it needs. The code documents
-itself.
+Instead of one component with many boolean props, create explicit variant components. Each variant composes the pieces it needs. The code documents itself.
 
 **Incorrect (one component, many modes):**
 
@@ -27,18 +25,12 @@ itself.
 **Correct (explicit variants):**
 
 ```tsx
-// Immediately clear what this renders
-<ThreadComposer channelId="abc" />
-
-// Or
-<EditMessageComposer messageId="xyz" />
-
-// Or
-<ForwardMessageComposer messageId="123" />
+const thread = <ThreadComposer channelId="abc" />;
+const edit = <EditMessageComposer messageId="xyz" />;
+const forward = <ForwardMessageComposer messageId="123" />;
 ```
 
-Each implementation is unique, explicit and self-contained. Yet they can each
-use shared parts.
+Each implementation is unique, explicit and self-contained. Yet they can each use shared parts.
 
 **Implementation:**
 
@@ -97,4 +89,4 @@ Each variant is explicit about:
 - What UI elements it includes
 - What actions are available
 
-No boolean prop combinations to reason about. No impossible states.
+Callers select one mode without coordinating several flags.
