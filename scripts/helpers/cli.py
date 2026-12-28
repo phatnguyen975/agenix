@@ -16,7 +16,15 @@ from .evidence import (
     task_passed,
     work_waiver,
 )
-from .records import CATALOG, ENVIRONMENT, Records, feature_path, indexed, ticket_path
+from .records import (
+    CATALOG,
+    ENVIRONMENT,
+    TASK,
+    Records,
+    feature_path,
+    indexed,
+    ticket_path,
+)
 from .schema import equal
 
 BUNDLE = Path(__file__).resolve().parents[2]
@@ -167,7 +175,7 @@ def verify(args):
     if feature_id not in features:
         raise Invalid("Selected feature is absent from the catalog")
     feature = features[feature_id]
-    ticket_id = item.split(".")[0]
+    ticket_id = item.rsplit("-", 1)[0] if re.fullmatch(TASK, item) else item
     level = "feature"
     path = feature_path(feature_id)
     ticket = {}

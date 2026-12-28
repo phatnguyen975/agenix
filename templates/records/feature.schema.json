@@ -14,7 +14,7 @@
       "const": "feature"
     },
     "id": {
-      "description": "Stable identifier within the owning scope.",
+      "description": "Stable work item ID, unique across the project.",
       "$ref": "../evidence/checkpoint.schema.json#/$defs/featureID"
     },
     "title": {
@@ -183,13 +183,13 @@
           "type": "object",
           "properties": {
             "id": {
-              "description": "Stable identifier within the owning scope.",
+              "description": "Stable work item ID, unique across the project.",
               "$ref": "../evidence/checkpoint.schema.json#/$defs/ticketID"
             },
             "path": {
               "description": "Project-relative path to the referenced record.",
               "type": "string",
-              "pattern": "^docs/features/FEAT-(?=[0-9]*[1-9])[0-9]{3,}/tickets/FEAT-(?=[0-9]*[1-9])[0-9]{3,}-T(?=[0-9]*[1-9])[0-9]{2,}\\.agenix\\.json$"
+              "pattern": "^docs/features/F(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2,})/tickets/F(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2,})-T(?:0[1-9]|[1-9][0-9]+)\\.agenix\\.json$(?!\\n)"
             }
           },
           "required": ["id", "path"],
@@ -199,7 +199,7 @@
           "type": "object",
           "properties": {
             "id": {
-              "description": "Stable identifier within the owning scope.",
+              "description": "Stable work item ID, unique across the project.",
               "$ref": "../evidence/checkpoint.schema.json#/$defs/ticketID"
             },
             "native-ref": {

@@ -100,7 +100,7 @@ Require unique IDs within each list and resolve their references. Task checks us
 
 | Field                            | Type                                                                | When Required                                                                                                                                                                                                                                  |
 | -------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`, `title`, `outcome`         | `string` each                                                       | Initial planning. IDs follow `FEAT-NNN`, `FEAT-NNN-TNN` and `FEAT-NNN-TNN.N`. Allocate positive numbers above existing assignments in the same scope, including cancelled work. Use at least three feature digits and two ticket digits.       |
+| `id`, `title`, `outcome`         | `string` each                                                       | Initial planning. Use `FNNN`, `FNNN-TNN` and `FNNN-TNN-NN`. Full IDs are unique across the project. Follow the [allocation and padding rules](agenix-proposal.md#ids-and-dependencies).                                                        |
 | `depends-on`                     | `string[]`                                                          | Initial planning, possibly empty. Feature dependencies target features. Ticket dependencies stay within the feature, and task dependencies within the ticket. Reject duplicates, missing targets, self-dependencies and cycles.                |
 | `status`                         | `READY`, `BLOCKED`, `IN-PROGRESS`, `IN-REVIEW`, `DONE`, `CANCELLED` | First publication uses `READY` or `BLOCKED` according to readiness. Store feature and local status in Git. Derive remote status from native state and label.                                                                                   |
 | `approval-ref`                   | `EvidenceRef`                                                       | Git only. Use when the approval is stored separately and cannot be resolved from the owning checkpoint and commit. Always resolve the approved definition before relying on a published record. Remote definitions resolve it via checkpoints. |
@@ -241,8 +241,8 @@ The catalog indexes the feature by ID and path.
   "kind": "catalog",
   "features": [
     {
-      "id": "FEAT-003",
-      "path": "docs/features/FEAT-003/feature.agenix.json"
+      "id": "F003",
+      "path": "docs/features/F003/feature.agenix.json"
     }
   ]
 }
@@ -254,7 +254,7 @@ The feature record contains the following object once its delivery plan is publi
 {
   "schema-version": 1,
   "kind": "feature",
-  "id": "FEAT-003",
+  "id": "F003",
   "title": "Manage delivery addresses",
   "outcome": "Shoppers can manage their delivery address.",
   "priority": "high",
@@ -269,7 +269,7 @@ The feature record contains the following object once its delivery plan is publi
   "journeys": [],
   "references": [
     {
-      "target": "docs/features/FEAT-003/spec.md",
+      "target": "docs/features/F003/spec.md",
       "revision": "2222222222222222222222222222222222222222"
     }
   ],
@@ -278,15 +278,15 @@ The feature record contains the following object once its delivery plan is publi
     "summary": "Deliver one server-side behavior. The checkout team verifies it through the public API.",
     "integration-coverage": [
       {
-        "target": "docs/features/FEAT-003/spec.md#ac-003",
+        "target": "docs/features/F003/spec.md#ac-003",
         "revision": "2222222222222222222222222222222222222222"
       }
     ]
   },
   "tickets": [
     {
-      "id": "FEAT-003-T01",
-      "path": "docs/features/FEAT-003/tickets/FEAT-003-T01.agenix.json"
+      "id": "F003-T01",
+      "path": "docs/features/F003/tickets/F003-T01.agenix.json"
     }
   ]
 }
@@ -298,12 +298,12 @@ The local ticket contains one task in its `tasks` array.
 {
   "schema-version": 1,
   "kind": "ticket",
-  "id": "FEAT-003-T01",
+  "id": "F003-T01",
   "title": "Validate a delivery address",
   "outcome": "Reject an address without a postal code.",
-  "feature-id": "FEAT-003",
+  "feature-id": "F003",
   "feature-ref": {
-    "target": "docs/features/FEAT-003/feature.agenix.json",
+    "target": "docs/features/F003/feature.agenix.json",
     "revision": "2222222222222222222222222222222222222222"
   },
   "type": "feat",
@@ -313,7 +313,7 @@ The local ticket contains one task in its `tasks` array.
   "depends-on": [],
   "references": [
     {
-      "target": "docs/features/FEAT-003/spec.md#ac-003",
+      "target": "docs/features/F003/spec.md#ac-003",
       "revision": "2222222222222222222222222222222222222222",
       "acceptance-ids": ["AC-003"]
     }
@@ -321,7 +321,7 @@ The local ticket contains one task in its `tasks` array.
   "status": "READY",
   "tasks": [
     {
-      "id": "FEAT-003-T01.1",
+      "id": "F003-T01-01",
       "title": "Reject a missing postal code",
       "outcome": "Reject the request without persisting the address.",
       "depends-on": [],
@@ -348,7 +348,7 @@ This task uses `test-first`, so its verification plan contains only `method` and
 
 Keep the feature record in Git and replace a local ticket `path` with a `native-ref`. Use `{"number":42,"url":"https://github.com/example/shop/issues/42"}` for the example GitHub ticket, or `{"key":"SHOP-42","native-id":"10421","url":"https://example.atlassian.net/browse/SHOP-42"}` for Jira.
 
-The native ticket title is `FEAT-003-T01: Validate a delivery address`. Its labels are `status:ready`, `scope:backend` and `priority:high`. A Markdown ticket body can read as follows.
+The native ticket title is `F003-T01: Validate a delivery address`. Its labels are `status:ready`, `scope:backend` and `priority:high`. A Markdown ticket body can read as follows.
 
 ```markdown
 ## Outcome
@@ -357,8 +357,8 @@ Reject an address without a postal code.
 
 ## Details
 
-- **Feature:** FEAT-003
-- **Feature Reference:** `docs/features/FEAT-003/feature.agenix.json` at `2222222222222222222222222222222222222222`
+- **Feature:** F003
+- **Feature Reference:** `docs/features/F003/feature.agenix.json` at `2222222222222222222222222222222222222222`
 - **Type:** feat
 - **Scope:** backend
 - **Priority:** high
@@ -370,10 +370,10 @@ None
 
 ## References
 
-- `docs/features/FEAT-003/spec.md#ac-003` at `2222222222222222222222222222222222222222` _(Acceptance: AC-003)_
+- `docs/features/F003/spec.md#ac-003` at `2222222222222222222222222222222222222222` _(Acceptance: AC-003)_
 ```
 
-The native task title is `FEAT-003-T01.1: Reject a missing postal code`. Use `status:ready` and attach it to the native ticket. The parent checkpoint preserves the approved task definition in this readable form. The same definition then goes into the child body.
+The native task title is `F003-T01-01: Reject a missing postal code`. Use `status:ready` and attach it to the native ticket. The parent checkpoint preserves the approved task definition in this readable form. The same definition then goes into the child body.
 
 ```markdown
 ## Outcome
@@ -382,7 +382,7 @@ Reject the request without persisting the address.
 
 ## Details
 
-- **Parent Ticket:** FEAT-003-T01
+- **Parent Ticket:** F003-T01
 
 ## Dependencies
 
@@ -407,7 +407,7 @@ In the local ticket JSON, this example is one entry at `tasks[0].checkpoints[0].
 ```json
 {
   "check-id": "checkout-address-integration",
-  "item-id": "FEAT-003-T01.1",
+  "item-id": "F003-T01-01",
   "acceptance-ids": ["AC-1"],
   "result": "passed",
   "at": "2026-11-19T10:00:00Z",
@@ -428,7 +428,7 @@ For evidence stored in Git, `evidence-ref.revision` identifies the commit contai
 | Input                                                                                                                   | Expected Handling                                                                              |
 | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | A duplicate `depends-on` key, an unknown field or a malformed managed record                                            | Reject the record.                                                                             |
-| The task ID names `FEAT-003-T01` but its native parent is a different ticket                                            | Reject the mapping and block dependent work.                                                   |
+| The task ID names `F003-T01` but its native parent is a different ticket                                                | Reject the mapping and block dependent work.                                                   |
 | A task has no acceptance criteria, or an approved `test-after` task has no exception reason                             | Reject the task plan.                                                                          |
 | A task claims to cover a feature acceptance ID outside its ticket's scoped references                                   | Reject the task plan.                                                                          |
 | A pinned acceptance anchor or required check ID cannot be resolved                                                      | Report the missing prerequisite and block the dependent action.                                |

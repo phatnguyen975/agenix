@@ -21,14 +21,14 @@
         "type": "object",
         "properties": {
           "id": {
-            "description": "Stable identifier within the owning scope.",
+            "description": "Stable work item ID, unique across the project.",
             "type": "string",
-            "pattern": "^FEAT-(?=[0-9]*[1-9])[0-9]{3,}$"
+            "pattern": "^F(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2,})$(?!\\n)"
           },
           "path": {
             "description": "Project-relative path to the referenced record.",
             "type": "string",
-            "pattern": "^docs/features/FEAT-(?=[0-9]*[1-9])[0-9]{3,}/feature\\.agenix\\.json$"
+            "pattern": "^docs/features/F(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2,})/feature\\.agenix\\.json$(?!\\n)"
           }
         },
         "required": ["id", "path"],

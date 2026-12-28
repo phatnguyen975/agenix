@@ -285,7 +285,7 @@ class Jira:
             issue = self.issue(parent)
             if self.role(issue) != "ticket" or not issue["fields"][
                 "summary"
-            ].startswith(item.split(".")[0] + ": "):
+            ].startswith(item.rsplit("-", 1)[0] + ": "):
                 raise Invalid("Jira task requires its exact native ticket parent")
         if known_key:
             keys = {self.key(known_key)}

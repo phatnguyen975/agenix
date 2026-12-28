@@ -113,7 +113,7 @@ flowchart TD
 | **Review**    | Assess the candidate against its obligations and evidence.                           | `review <ticket-id> assess`             |
 | **Ship**      | Deliver a ticket or verify and finalize the feature.                                 | `ship <ticket-id\|feature-id> run`      |
 
-These invocations are skill inputs, not shell commands. Use the host-specific prefix shown above. A feature ID looks like `FEAT-001`; a ticket ID looks like `FEAT-001-T01`. Use the IDs actually allocated in your project. Steps that do not apply to the approved scope are omitted; consult `guide` or the relevant skill for prerequisites and step details.
+These invocations are skill inputs, not shell commands. Use the host-specific prefix shown above. For example, feature `F001` contains ticket `F001-T01`, which contains task `F001-T01-01`. Use the IDs actually allocated in your project. Steps that do not apply to the approved scope are omitted; consult `guide` or the relevant skill for prerequisites and step details.
 
 ### Working With a Step
 

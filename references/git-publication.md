@@ -19,13 +19,13 @@ Select the row for the current work. For rows that specify one branch per phase,
 
 ## Name Commits and Pull Requests
 
-| Purpose                  | Format                                         | Example                                                    |
-| ------------------------ | ---------------------------------------------- | ---------------------------------------------------------- |
-| Planning commit          | `docs(<phase>): <summary>`                     | `docs(plan): define checkout tickets`                      |
-| Setup or scaffold commit | `chore(<phase>): <summary>`                    | `chore(scaffold): wire contract checks`                    |
-| Ticket build commit      | `<type>(<component>): <summary> [<ticket-id>]` | `feat(checkout): validate delivery address [FEAT-003-T01]` |
-| Spec amendment commit    | `docs(spec): <summary> [<ticket-id>]`          | `docs(spec): clarify address validation [FEAT-003-T01]`    |
-| Ticket PR title          | `<ticket-id>: <ticket title>`                  | `FEAT-003-T01: Validate delivery address`                  |
+| Purpose                  | Format                                         | Example                                                |
+| ------------------------ | ---------------------------------------------- | ------------------------------------------------------ |
+| Planning commit          | `docs(<phase>): <summary>`                     | `docs(plan): define checkout tickets`                  |
+| Setup or scaffold commit | `chore(<phase>): <summary>`                    | `chore(scaffold): wire contract checks`                |
+| Ticket build commit      | `<type>(<component>): <summary> [<ticket-id>]` | `feat(checkout): validate delivery address [F003-T01]` |
+| Spec amendment commit    | `docs(spec): <summary> [<ticket-id>]`          | `docs(spec): clarify address validation [F003-T01]`    |
+| Ticket PR title          | `<ticket-id>: <ticket title>`                  | `F003-T01: Validate delivery address`                  |
 
 For each commit, apply the Git workflow capability and its commit convention: verify identity and attribution before committing, use a meaningful body when context or rationale is needed, and include applicable footers for breaking changes or references. The formats above and the ticket task-ID requirement take precedence over capability defaults.
 

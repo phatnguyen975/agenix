@@ -23,7 +23,7 @@ When later work relies on an unapproved decision or artifact, present the prereq
 
 ## Session Markers and Handoff
 
-Use the uppercase phase name in each marker. Keep the item ID, when present, and step from the invocation. For example, close `build FEAT-003-T01 run` with `END BUILD FEAT-003-T01 run`.
+Use the uppercase phase name in each marker. Keep the item ID, when present, and step from the invocation. For example, close `build F003-T01 run` with `END BUILD F003-T01 run`.
 
 | Marker                            | Author | When to Use It                                                                                           |
 | --------------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |

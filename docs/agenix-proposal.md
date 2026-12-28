@@ -134,12 +134,12 @@ architect domain
 architect system
 scaffold tests
 scaffold instructions
-spec FEAT-003 ui
-plan FEAT-003 tickets
-build FEAT-003-T01 plan
-build FEAT-003-T01 run
-ship FEAT-003-T01 run
-ship FEAT-003 run
+spec F003 ui
+plan F003 tickets
+build F003-T01 plan
+build F003-T01 run
+ship F003-T01 run
+ship F003 run
 ```
 
 These are logical skill invocations, not shell commands. Section 12 supplies the host prefix. The remaining words are task input interpreted by the workflow router, not a portable native subcommand API.
@@ -253,13 +253,15 @@ Specs own behavior and business rules. Tickets reference relevant sections and d
 
 ### IDs and Dependencies
 
-| Item    | Format           | Allocation                                                           |
-| ------- | ---------------- | -------------------------------------------------------------------- |
-| Feature | `FEAT-NNN`       | Next number after the highest allocated feature number               |
-| Ticket  | `FEAT-NNN-TNN`   | Next number after the highest allocated ticket number in its feature |
-| Task    | `FEAT-NNN-TNN.N` | Next number after the highest allocated task number in its ticket    |
+| Item    | Format        | Allocation                                                           |
+| ------- | ------------- | -------------------------------------------------------------------- |
+| Feature | `FNNN`        | Next number after the highest allocated feature number               |
+| Ticket  | `FNNN-TNN`    | Next number after the highest allocated ticket number in its feature |
+| Task    | `FNNN-TNN-NN` | Next number after the highest allocated task number in its ticket    |
 
-Numeric widths are minimums: 001–999, then 1000; ticket numbers 01–99, then 100. All components are positive integers. Never reuse or renumber an allocated ID. Before publishing a plan, refresh the default branch and check for collisions; planning is serialized as described in Section 2.
+Each full ID must be unique across the project. Start each sequence at 1. Pad feature numbers to three digits and ticket and task numbers to two digits. Use no extra leading zeros. After `F999` use `F1000`, after `T99` use `T100`, and after `F001-T01-99` use `F001-T01-100`. Compare the numeric components when sorting or allocating IDs.
+
+Never reuse or renumber an allocated ID, including cancelled work. Serialize allocation as described in Section 2. Before publishing a plan, refresh the default branch and check for collisions against existing and in-flight allocations.
 
 Use Agenix IDs in invocations, titles, commits, and branches. Keep native tracker keys as mappings, not replacement IDs. `<feature-id>`, `<ticket-id>`, and `<item-id>` name Agenix items; issue numbers/Jira keys are native identifiers used only in tracker calls. Section 10 shows logical skill invocations; Section 12 defines the host syntax. Never execute workflow invocations as shell commands.
 
@@ -1061,7 +1063,7 @@ project/
     │   └── decisions/
     └── features/
         ├── catalog.agenix.json        feature index
-        └── FEAT-NNN/
+        └── FNNN/
             ├── feature.agenix.json    feature record and delivery plan
             ├── spec.md
             ├── api-contract.md        only residual semantics; omit when unnecessary
@@ -1074,7 +1076,7 @@ project/
             │   ├── assets/            images, icons, fonts
             │   └── data/              scenarios.json and UI-view fixtures
             └── tickets/               local tracker only
-                └── FEAT-NNN-TNN.agenix.json
+                └── FNNN-TNN.agenix.json
 ```
 
 The approved codebase design selects real release-unit/module paths. At each selected instruction scope, create `AGENTS.md` plus a local `CLAUDE.md` import adapter and link it from the nearest parent scope index; do not create a file at every directory. Source roots and test/fixture paths follow codebase design/test strategy, not a universal tree in this proposal.
@@ -1085,11 +1087,11 @@ Shared contract definitions and wire schemas live under `docs/contracts/` with p
 
 ### Platform Contract
 
-| Platform    | Manifest                          | Explicit workflow invocation                                                                                | Project instructions                                             |
-| ----------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Claude Code | `.claude-plugin/plugin.json`      | `/agenix:build FEAT-003-T01 run`; `disable-model-invocation: true`                                          | Local `CLAUDE.md` importing `@AGENTS.md` at each generated scope |
-| Codex       | `.codex-plugin/plugin.json`       | `$agenix:build FEAT-003-T01 run`; skill `agents/openai.yaml` sets `policy.allow_implicit_invocation: false` | `AGENTS.md`                                                      |
-| Antigravity | `.antigravity-plugin/plugin.json` | `/agenix:build FEAT-003-T01 run`; `disable-model-invocation: true`                                          | `AGENTS.md`                                                      |
+| Platform    | Manifest                          | Explicit workflow invocation                                                                            | Project instructions                                             |
+| ----------- | --------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Claude Code | `.claude-plugin/plugin.json`      | `/agenix:build F003-T01 run`; `disable-model-invocation: true`                                          | Local `CLAUDE.md` importing `@AGENTS.md` at each generated scope |
+| Codex       | `.codex-plugin/plugin.json`       | `$agenix:build F003-T01 run`; skill `agents/openai.yaml` sets `policy.allow_implicit_invocation: false` | `AGENTS.md`                                                      |
+| Antigravity | `.antigravity-plugin/plugin.json` | `/agenix:build F003-T01 run`; `disable-model-invocation: true`                                          | `AGENTS.md`                                                      |
 
 Each host uses its own manifest. Keep plugin identity, version, and the [skill directories](#skill-contract) consistent across all three manifests. Declare each directory explicitly in `skills`. Codex reads `interface` directly from its dedicated manifest. Omit the portable root manifest so Codex honors the configured directories. Validate each manifest against its vendor schema.
 

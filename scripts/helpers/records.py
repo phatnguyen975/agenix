@@ -6,9 +6,10 @@ from graphlib import CycleError, TopologicalSorter
 from .core import Invalid, Unavailable, contained, https, read_json, strict_json
 from .schema import Schemas
 
-FEATURE = r"FEAT-(?=[0-9]*[1-9])[0-9]{3,}"
-TICKET = FEATURE + r"-T(?=[0-9]*[1-9])[0-9]{2,}"
-TASK = TICKET + r"\.[1-9][0-9]*"
+FEATURE = r"F(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2,})"
+CHILD_NUMBER = r"(?:0[1-9]|[1-9][0-9]+)"
+TICKET = FEATURE + "-T" + CHILD_NUMBER
+TASK = TICKET + "-" + CHILD_NUMBER
 GITHUB_REPO = r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+"
 CONFIG = "config.agenix.json"
 ENVIRONMENT = "environment.agenix.json"
@@ -307,7 +308,7 @@ class Records:
                 raise Invalid("Duplicate checkpoint ID in ticket record")
             checkpoint_ids.update(current)
         for task_id, task in tasks.items():
-            if not task_id.startswith(item + "."):
+            if not task_id.startswith(item + "-"):
                 raise Invalid("Task ID does not match its parent ticket")
             for dependency in task["depends-on"]:
                 if tasks[dependency]["verification"]["method"] == "manual":

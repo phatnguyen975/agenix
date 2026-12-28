@@ -4,13 +4,15 @@ Use these rules when allocating work, checking dependencies or deciding whether 
 
 ## Identify and Plan Work
 
-| Item    | ID               | Scope                                                                                 |
-| ------- | ---------------- | ------------------------------------------------------------------------------------- |
-| Feature | `FEAT-NNN`       | Coherent user or stakeholder outcome. Its JSON record and specifications live in Git. |
-| Ticket  | `FEAT-NNN-TNN`   | Independently verifiable change that can merge safely within its feature.             |
-| Task    | `FEAT-NNN-TNN.N` | Observable behavior or cohesive verification cycle within its ticket.                 |
+| Item    | ID            | Scope                                                                                 |
+| ------- | ------------- | ------------------------------------------------------------------------------------- |
+| Feature | `FNNN`        | Coherent user or stakeholder outcome. Its JSON record and specifications live in Git. |
+| Ticket  | `FNNN-TNN`    | Independently verifiable change that can merge safely within its feature.             |
+| Task    | `FNNN-TNN-NN` | Observable behavior or cohesive verification cycle within its ticket.                 |
 
-Allocate the next number after the highest allocated in the owning scope, starting at one. Use minimum widths of three digits for features and two for tickets. Keep allocated IDs stable, including cancelled work. Serialize allocation and edits to the same shared plan. Check the refreshed merged baseline and existing allocations, including relevant in-flight plans. Keep platform IDs as explicit mappings.
+Each full ID must be unique across the project. Number features within the project, tickets within each feature and tasks within each ticket. Start each sequence at 1. Increment the highest allocated number, including cancelled work. Sort by numeric components. Never reuse or renumber an allocated ID.
+
+Pad feature numbers to three digits and ticket and task numbers to two digits. Allow larger numbers without extra leading zeros, as in `F001-T01-01` and `F1000-T100-100`. Serialize allocation and edits to the same shared plan. Check the refreshed merged baseline and relevant in-flight allocations. Keep platform IDs as explicit mappings.
 
 Allow dependencies between features, between tickets of the same feature and between tasks of the same ticket. Reject missing references, duplicate IDs, self-dependencies and cycles. Where work spans layers, prefer a slice with a complete verifiable outcome. For a contract-first or layer split, plan independent verification and the work that proves integration. Use stable specification and acceptance references. Record bounded scope, ownership, dependencies and checks for the item without copying its requirements.
 
