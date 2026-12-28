@@ -8,69 +8,63 @@ metadata:
 
 # React Testing
 
-Comprehensive React testing patterns for behavior-focused component tests, custom hook tests, accessibility assertions, and network-level mocking.
+Use React Testing Library (RTL) to verify how components respond to user actions and how custom hooks expose state and behavior.
 
 ## When to Activate
 
-- Writing tests for React components, custom hooks, or pages
-- Adding test coverage to legacy untested components
-- Migrating from Enzyme or class-component-era patterns to React Testing Library
-- Setting up Vitest or Jest for a new React project
-- Mocking HTTP requests in tests
-- Asserting accessibility violations
-- Deciding which tests belong in RTL vs Playwright Component Testing vs full E2E
+- Write, debug, or review tests for React components, hooks, or pages.
+- Add coverage to legacy components or migrate from Enzyme to RTL.
+- Set up a React test harness with providers, network mocks, or accessibility checks.
+- Decide whether a behavior needs a simulated DOM, a real browser, or an end-to-end (E2E) test.
 
 ## Core Principle
 
-Test what the user sees and does, not implementation details.
+Start with an observable outcome. For example, saving a form should send the entered values and show confirmation.
 
-A test should:
+- Render with the providers the behavior depends on, using fresh state for each test.
+- Interact through accessible roles and labels with `userEvent`.
+- Assert visible output and observable effects such as callbacks or requests.
+- Avoid inspecting component state, child props, hook calls, render counts, or incidental DOM structure.
 
-- Render the component with the same providers it has in production
-- Interact with it via accessible queries (role, label) and `userEvent`
-- Assert visible output and observable side effects (callback fired, request sent)
+## Test Setup
 
-A test should NOT:
+Use the project's runner and DOM environment. The examples use Vitest with jsdom, RTL, and `user-event` v14. Import test APIs from `vitest` and rendering and query helpers from `@testing-library/react`. Substitute the project's components, hooks, and data.
 
-- Inspect component state, props passed to children, or which hooks were called
-- Mock React itself or framework hooks
-- Assert on the number of renders or DOM structure beyond what affects users
+For Vitest without globals, register DOM matchers and cleanup once in the test setup if the project has not already done so.
 
-## Library Choice
+```ts
+import "@testing-library/jest-dom/vitest";
+import { cleanup } from "@testing-library/react";
+import { afterEach } from "vitest";
 
-| Runner                           | When                                 | Note                                      |
-| -------------------------------- | ------------------------------------ | ----------------------------------------- |
-| **Vitest**                       | Vite, Remix, modern setups           | Faster, native ESM, Jest-compatible API   |
-| **Jest**                         | Next.js, CRA, established repos      | Default for many React projects           |
-| **Playwright Component Testing** | Real browser engine needed           | Use when JSDOM lacks the required feature |
-| **Cypress Component Testing**    | Real browser, Cypress already in use | Alternative to Playwright CT              |
+afterEach(cleanup);
+```
 
-Pick one. Do not run RTL + Vitest AND Playwright CT in the same repo unless you have a clear lane separation.
+For Jest with globals, use `@testing-library/jest-dom` and `jest.fn()` in place of `vi.fn()`. RTL registers cleanup automatically when a global `afterEach` is available.
 
 ## Query Priority
 
-React Testing Library exposes queries in three tiers — use top-down:
-
-1. **Accessible to everyone**: `getByRole`, `getByLabelText`, `getByPlaceholderText`, `getByText`, `getByDisplayValue`
-2. **Semantic**: `getByAltText`, `getByTitle`
-3. **Test IDs (escape hatch)**: `getByTestId`
+1. Prefer `getByRole` with an accessible name. Use `getByLabelText` for labeled fields, especially password inputs.
+2. Match visible text or displayed values when they identify the content. Use alt text for images. Placeholders and titles are weaker signals.
+3. Reserve `getByTestId` for elements without a meaningful user-facing identifier.
 
 ```tsx
-// Best
+// Select a control by role and accessible name.
 screen.getByRole("button", { name: /save/i });
 
-// OK for inputs
+// Select a field by its label.
 screen.getByLabelText("Email");
 
-// Last resort
+// Fall back to a test ID only when needed.
 screen.getByTestId("save-btn");
 ```
 
-Variants:
+Choose the query by timing and expected count.
 
-- `getBy*` — throws if no match
-- `queryBy*` — returns `null` (use for "assert absence")
-- `findBy*` — async, returns a Promise (use for elements that appear after async work)
+- `getBy*` requires exactly one match now.
+- `queryBy*` returns `null` for no match and throws for multiple matches. Use it to assert absence.
+- `findBy*` retries until exactly one match appears or the timeout expires. Await the result.
+- Use `*AllBy*` for collections and `within(element)` to scope repeated controls to a specific region.
 
 ## User Interaction with `userEvent`
 
@@ -89,44 +83,46 @@ test("submits the form", async () => {
 });
 ```
 
-- Always `await` userEvent calls
-- Call `userEvent.setup()` once per test, reuse the returned `user`
-- `userEvent` simulates a real browser sequence; `fireEvent` dispatches a single synthetic event — prefer `userEvent`
+- Call `userEvent.setup()` once per test before rendering. Await each interaction.
+- Prefer `userEvent` for realistic event sequences. Use `fireEvent` for a specific event that `userEvent` cannot simulate.
 
 ## Async Patterns
 
-```tsx
-// Element that appears after async work
-expect(await screen.findByText("Loaded")).toBeInTheDocument();
+Choose the pattern that matches the expected change. These examples are independent.
 
-// Side effect assertion
+```tsx
+// Wait for content to appear.
+expect(await screen.findByText("Loaded")).toBeVisible();
+
+// Retry an assertion about a side effect.
 await waitFor(() => expect(saveSpy).toHaveBeenCalled());
 
-// Element that should disappear
-await waitForElementToBeRemoved(() => screen.queryByText("Loading"));
+// Wait for removal when the element is currently present.
+await waitForElementToBeRemoved(screen.getByText("Loading"));
 ```
 
-Never `setTimeout` + assertion — flaky. Use the matchers above.
+Keep interactions outside `waitFor`. Its callback may run repeatedly and must throw or reject to trigger a retry. If the element may already be gone, use `queryBy*` with a negative assertion inside `waitFor`. Avoid fixed delays.
 
 ## Network Mocking with MSW
 
-Mock Service Worker mocks at the network layer. The component, hooks, and fetch library all behave exactly as in production.
+Mock Service Worker (MSW) intercepts requests so the component exercises its real HTTP client. A mocked response cannot verify the live service.
 
 ### Setup
 
+For MSW v2 in Node with jsdom, register these hooks once. Match the application's request URL and method. Relative handler paths match the jsdom origin. Use an absolute URL for Node's native `fetch`.
+
 ```ts
-// test/setup.ts
 import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
+import { beforeAll, afterEach, afterAll } from "vitest";
 
 export const handlers = [
   http.get("/api/users/:id", ({ params }) =>
     HttpResponse.json({ id: params.id, name: "Alice" }),
   ),
-  http.post("/api/users", async ({ request }) => {
-    const body = await request.json();
-    return HttpResponse.json({ id: "new-id", ...body }, { status: 201 });
-  }),
+  http.post("/api/users", () =>
+    HttpResponse.json({ id: "new-id" }, { status: 201 }),
+  ),
 ];
 
 export const server = setupServer(...handlers);
@@ -136,66 +132,75 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 ```
 
-Configure `onUnhandledRequest: "error"` so any unmocked request fails the test loudly — silent passes are worse than red.
+Use `onUnhandledRequest: "error"` to block unexpected requests. An application can catch the resulting error, so assert request details when they matter. Reset per-test overrides and avoid concurrent tests that share mutable handlers.
 
-### Per-test override
+### Per-Test Override
 
 ```tsx
 test("renders error on 500", async () => {
+  const requested = vi.fn();
   server.use(
-    http.get("/api/users/:id", () => new HttpResponse(null, { status: 500 })),
+    http.get("/api/users/:id", ({ params }) => {
+      requested(params.id);
+      return new HttpResponse(null, { status: 500 });
+    }),
   );
-  render(<UserPage id="1" />);
-  expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
+
+  renderWithProviders(<UserPage id="1" />);
+
+  expect(await screen.findByText(/something went wrong/i)).toBeVisible();
+  expect(requested).toHaveBeenCalledWith("1");
 });
 ```
 
 ## Provider Wrapping
 
-Wrap providers once in a `test-utils.tsx`:
+Include only the providers the component needs. For TanStack Query, create a fresh client per test and keep it stable across rerenders. Disable retries for predictable error tests unless retry behavior is under test.
 
 ```tsx
-// test-utils.tsx
-import { render, RenderOptions } from "@testing-library/react";
+import { render, type RenderOptions } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-export function renderWithProviders(
-  ui: React.ReactElement,
-  options?: RenderOptions,
-) {
+function createWrapper() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
 
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider theme={lightTheme}>
-        <MemoryRouter>{ui}</MemoryRouter>
-      </ThemeProvider>
-    </QueryClientProvider>,
-    options,
-  );
+  return function Wrapper({ children }: { children: React.ReactNode }) {
+    return (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+  };
 }
 
-export * from "@testing-library/react";
+export function renderWithProviders(
+  ui: React.ReactElement,
+  options?: Omit<RenderOptions, "wrapper">,
+) {
+  return render(ui, { ...options, wrapper: createWrapper() });
+}
 ```
 
-Then `import { renderWithProviders, screen } from "test-utils"` in every test file.
-
 ## Custom Hook Testing
+
+Prefer a component test when the behavior is visible in the UI. Use `renderHook` for a reusable hook's public API. Wrap direct state updates in `await act(...)`. RTL already wraps rendering and standard interactions.
 
 ```tsx
 import { renderHook, act } from "@testing-library/react";
 
-test("useCounter increments and decrements", () => {
+test("useCounter increments and decrements", async () => {
   const { result } = renderHook(() => useCounter(0));
 
   expect(result.current.count).toBe(0);
 
-  act(() => result.current.increment());
+  await act(async () => {
+    result.current.increment();
+  });
   expect(result.current.count).toBe(1);
 
-  act(() => result.current.decrement());
+  await act(async () => {
+    result.current.decrement();
+  });
   expect(result.current.count).toBe(0);
 });
 
@@ -205,149 +210,159 @@ test("useCounter accepts initial value", () => {
 });
 
 test("useUser fetches user data", async () => {
-  // Instantiate QueryClient ONCE per test outside the wrapper so it survives re-renders.
-  // Creating it inside the wrapper closure resets cache state on every render, producing flaky tests.
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+  const { result } = renderHook(() => useUser("1"), {
+    wrapper: createWrapper(),
   });
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
-
-  const { result } = renderHook(() => useUser("1"), { wrapper });
 
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   expect(result.current.data).toEqual({ id: "1", name: "Alice" });
 });
 ```
 
-- Wrap state-changing calls in `act`
-- Test through the hook's public API only
-- For hooks that use context, pass a `wrapper`
-
 ## Accessibility Assertions
 
-```tsx
-import { axe, toHaveNoViolations } from "jest-axe"; // or vitest-axe
-expect.extend(toHaveNoViolations);
+Use role and name queries throughout the suite. Test keyboard interactions, focus changes, and error messages where relevant. Run axe on meaningful states, including open dialogs or invalid forms.
 
-test("UserCard has no a11y violations", async () => {
+```tsx
+import { axe } from "jest-axe";
+
+test("UserCard passes automated accessibility checks", async () => {
   const { container } = render(<UserCard user={mockUser} />);
-  expect(await axe(container)).toHaveNoViolations();
+  const { violations } = await axe(container);
+  expect(violations).toEqual([]);
 });
 ```
 
-Run axe in component tests for every interactive component. Catches:
+Scan `baseElement` when content renders in a portal outside `container`. Axe can flag missing labels, invalid ARIA, and missing alt text. Color contrast requires a real browser. Automated checks alone cannot establish accessibility.
 
-- Missing labels on form inputs
-- Invalid ARIA usage
-- Poor color contrast (limited — JSDOM has no real CSS engine, so this works for inline styles only; visual contrast belongs in Playwright)
-- Missing alt text on images
-- Heading order violations
+## Snapshot Tests
 
-## When NOT to Use Snapshot Tests
+Prefer explicit assertions for user-visible behavior. Keep snapshots small, stable, and easy to review, such as a serialized value or a focused markup fragment. Review each diff before updating it. Use browser screenshots for visual regressions.
 
-Snapshots of rendered output:
+## When to Use a Browser
 
-- Break on every styling change
-- Get rubber-stamped during review
-- Test implementation detail (DOM structure), not behavior
+| Behavior to verify                                             | Test environment                             |
+| -------------------------------------------------------------- | -------------------------------------------- |
+| Hook results, form validation, loading states, callbacks       | RTL with jsdom and the project's runner      |
+| Layout, scrolling, CSS transitions, native drag and drop       | Component tests in a real browser            |
+| Navigation across pages, popups, downloads, cross-origin flows | Browser E2E tests with Playwright or Cypress |
 
-Acceptable snapshot uses:
+A simulated event can verify a handler. Use a real browser when the outcome depends on rendering or native browser behavior. Use a live test service when the claim depends on backend integration.
 
-- Pure data serialization functions (`formatInvoice(invoice)` -> stable string)
-- Generated config files (e.g., webpack config output)
+## Coverage
 
-For visual regression on components, use Playwright/Cypress screenshots or Percy/Chromatic — actual visual diffs, not DOM strings.
-
-## When to Reach for Playwright / Cypress
-
-JSDOM (used by Vitest/Jest) cannot:
-
-- Render real layout (flexbox, grid, viewport queries)
-- Run native browser animation, CSS transitions
-- Test scrolling behavior, drag-and-drop, paste from clipboard
-- Handle iframes, popups, downloads, cross-origin flows
-- Run real network in a controlled environment with full DevTools support
-
-For any of those, use Playwright Component Testing (component test in real browser) or full E2E.
-
-Decision boundary:
-
-- A hook, a presentational component, a form with logic -> RTL
-- A component whose layout matters or that uses browser APIs not in JSDOM -> Playwright CT
-- A full user flow across multiple pages -> Playwright/Cypress E2E
-
-## Coverage Targets
-
-| Layer                     | Target                                     |
-| ------------------------- | ------------------------------------------ |
-| Pure utilities            | >=90%                                      |
-| Custom hooks              | >=85%                                      |
-| Presentational components | >=80% — behavior, not lines                |
-| Container components      | >=70% — golden paths + error states        |
-| Pages                     | E2E covered separately; smoke test minimum |
-
-Configure via `vitest.config.ts` / `jest.config.js`:
-
-```ts
-// vitest.config.ts
-test: {
-  coverage: {
-    provider: "v8",
-    reporter: ["text", "html", "lcov"],
-    thresholds: {
-      lines: 80,
-      functions: 80,
-      branches: 70,
-      statements: 80,
-    },
-  },
-}
-```
+Choose cases by risk and expected behavior. Cover the main user path and relevant alternatives such as empty data, validation failures, permission changes, and recovery after a failed request. Follow the project's coverage thresholds. Use uncovered branches to find missing scenarios.
 
 ## Anti-Patterns
 
-- `container.querySelector("...")` — bypasses accessibility queries, lets tests pass when real users would fail
-- Asserting on number of renders — implementation detail
-- `jest.mock("react", ...)` — never mock React. Refactor the component instead
-- Mocking child components by default — tests the integration, not isolation. Mock only when the child has heavy side effects
-- Ignoring `act()` warnings — they signal real bugs (state update after unmount, missing async wrapping)
-- Sharing mutable state across tests — flakes when test order changes
-- Tests that pass with `it.skip()` removed — your test does not actually assert what you think
+- Selecting elements by CSS classes or DOM position when a semantic query is available.
+- Mocking React, framework hooks, or child components by default. Isolate external dependencies at the narrowest useful boundary.
+- Ignoring `act` warnings. Check for missing awaits, unfinished requests, or updates triggered outside RTL.
+- Sharing mutable state across tests, including caches, timers, or mock implementations.
+- Letting a test pass without checking the outcome, for example by putting assertions in a conditional that may never run.
 
 ## TDD Workflow
 
-```
-RED     -> Write failing test for the next requirement
-GREEN   -> Write minimal component code to pass
-REFACTOR -> Improve the component, tests stay green
-REPEAT  -> Next requirement
-```
-
-For new components:
-
-1. Define the component's prop type and signature
-2. Write the first test for the simplest case
-3. Verify it fails for the right reason
-4. Implement just enough to pass
-5. Add the next test case
-6. Refactor when the third similar test reveals a pattern
+When using test-driven development, write a test for the next observable behavior. Verify that it fails for the expected reason, implement the smallest change that passes, then refactor with the test green. Repeat for the next case.
 
 ## Test Commands
 
+Use the project's test scripts. These examples assume the local runner is on `PATH`. Replace `UserForm.test.tsx` with the target test file. Coverage requires a configured provider.
+
 ```bash
 # Vitest
-vitest                            # watch
-vitest run                        # one-shot
-vitest run --coverage             # with coverage
-vitest run path/to/file.test.tsx  # single file
+vitest --watch
+vitest run
+vitest run --coverage
+vitest run UserForm.test.tsx
 
 # Jest
 jest --watch
 jest --coverage
-jest path/to/file.test.tsx
+jest --runTestsByPath UserForm.test.tsx
+```
 
-# CI mode
-CI=true vitest run --coverage
+## Examples
+
+### Form Submission with MSW and `userEvent`
+
+```tsx
+test("submits user form and shows success", async () => {
+  const submitted = vi.fn();
+  server.use(
+    http.post("/api/users", async ({ request }) => {
+      submitted(await request.json());
+      return HttpResponse.json({ id: "1", name: "Alice" }, { status: 201 });
+    }),
+  );
+
+  const user = userEvent.setup();
+  renderWithProviders(<UserForm />);
+
+  await user.type(screen.getByLabelText("Name"), "Alice");
+  await user.type(screen.getByLabelText("Email"), "alice@example.com");
+  await user.click(screen.getByRole("button", { name: /save/i }));
+
+  expect(await screen.findByText(/saved successfully/i)).toBeVisible();
+  expect(submitted).toHaveBeenCalledWith({
+    name: "Alice",
+    email: "alice@example.com",
+  });
+});
+```
+
+### Error Boundary
+
+Verify the application's fallback. With React 19 and a compatible RTL version, `onCaughtError` captures the error without muting unrelated console output. On React 18, omit the spy, the render option, and the spy assertion.
+
+```tsx
+function Broken(): never {
+  throw new Error("boom");
+}
+
+test("error boundary renders fallback", () => {
+  const onCaughtError = vi.fn();
+  render(
+    <ErrorBoundary fallback={<div>Something went wrong</div>}>
+      <Broken />
+    </ErrorBoundary>,
+    { onCaughtError },
+  );
+
+  expect(screen.getByText("Something went wrong")).toBeVisible();
+  expect(onCaughtError).toHaveBeenCalledWith(
+    expect.objectContaining({ message: "boom" }),
+    expect.anything(),
+  );
+});
+```
+
+### Suspense Boundary
+
+Use a component that suspends, such as one loaded with `lazy`. Fetching in an effect alone does not trigger Suspense. Control when the promise resolves so the fallback is observable.
+
+```tsx
+import { lazy, Suspense } from "react";
+
+test("shows loading then content", async () => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const UserDetail = lazy(async () => {
+    await pending;
+    return { default: () => <div>Alice</div> };
+  });
+
+  render(
+    <Suspense fallback={<div>Loading...</div>}>
+      <UserDetail />
+    </Suspense>,
+  );
+
+  expect(screen.getByText("Loading...")).toBeVisible();
+  release();
+  expect(await screen.findByText("Alice")).toBeVisible();
+  expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+});
 ```
