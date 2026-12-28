@@ -1,7 +1,7 @@
 ---
 title: Promise.all() for Independent Operations
 impact: CRITICAL
-impactDescription: 2-10× improvement
+impactDescription: reduces latency by running independent operations concurrently
 tags: async, parallelization, promises, waterfalls
 ---
 
@@ -9,7 +9,7 @@ tags: async, parallelization, promises, waterfalls
 
 When async operations have no interdependencies, execute them concurrently using `Promise.all()`.
 
-**Incorrect (sequential execution, 3 round trips):**
+**Incorrect (three sequential requests):**
 
 ```typescript
 const user = await fetchUser();
@@ -17,7 +17,7 @@ const posts = await fetchPosts();
 const comments = await fetchComments();
 ```
 
-**Correct (parallel execution, 1 round trip):**
+**Correct (three overlapping requests):**
 
 ```typescript
 const [user, posts, comments] = await Promise.all([
@@ -26,3 +26,5 @@ const [user, posts, comments] = await Promise.all([
   fetchComments(),
 ]);
 ```
+
+`Promise.all()` rejects on the first rejection. Other operations keep running. Handle partial failures separately if the results are independently useful.

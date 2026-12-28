@@ -43,4 +43,4 @@ function FlagsProvider({ children, flags }: Props) {
 }
 ```
 
-The `typeof window !== 'undefined'` check prevents bundling preloaded modules for SSR, optimizing server bundle size and build speed.
+A `typeof window` check controls execution. It does not determine which bundles include a module. Verify the build output.

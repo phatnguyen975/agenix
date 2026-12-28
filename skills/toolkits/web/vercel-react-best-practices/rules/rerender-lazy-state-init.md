@@ -1,7 +1,7 @@
 ---
 title: Use Lazy State Initialization
 impact: MEDIUM
-impactDescription: wasted computation on every render
+impactDescription: avoids repeated initialization work
 tags: react, hooks, useState, performance, initialization
 ---
 
@@ -20,18 +20,9 @@ function FilteredList({ items }: { items: Item[] }) {
   // When query changes, buildSearchIndex runs again unnecessarily
   return <SearchResults index={searchIndex} query={query} />;
 }
-
-function UserProfile() {
-  // JSON.parse runs on every render
-  const [settings, setSettings] = useState(
-    JSON.parse(localStorage.getItem("settings") || "{}"),
-  );
-
-  return <SettingsForm settings={settings} onChange={setSettings} />;
-}
 ```
 
-**Correct (runs only once):**
+**Correct (initializes state lazily):**
 
 ```tsx
 function FilteredList({ items }: { items: Item[] }) {
@@ -41,18 +32,8 @@ function FilteredList({ items }: { items: Item[] }) {
 
   return <SearchResults index={searchIndex} query={query} />;
 }
-
-function UserProfile() {
-  // JSON.parse runs only on initial render
-  const [settings, setSettings] = useState(() => {
-    const stored = localStorage.getItem("settings");
-    return stored ? JSON.parse(stored) : {};
-  });
-
-  return <SettingsForm settings={settings} onChange={setSettings} />;
-}
 ```
 
-Use lazy initialization when computing initial values from localStorage/sessionStorage, building data structures (indexes, maps), reading from the DOM, or performing heavy transformations.
+Keep initializers pure. Strict Mode may call them twice in development. This example assumes `items` is initial data. If the index must track changes to `items`, derive it during render and consider `useMemo`. Avoid browser-only reads in server-rendered initializers.
 
 For simple primitives (`useState(0)`), direct references (`useState(props.value)`), or cheap literals (`useState({})`), the function form is unnecessary.

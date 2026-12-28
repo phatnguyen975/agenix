@@ -7,9 +7,9 @@ tags: bundle, third-party, analytics, defer
 
 ## Defer Non-Critical Third-Party Libraries
 
-Analytics, logging, and error tracking don't block user interaction. Load them after hydration.
+Defer nonessential libraries if missing early events is acceptable. In Next.js, `ssr: false` skips prerendering. Gate rendering on an Effect to wait for hydration.
 
-**Incorrect (blocks initial bundle):**
+**Eager (included on the initial route):**
 
 ```tsx
 import { Analytics } from "@vercel/analytics/react";
@@ -29,6 +29,9 @@ export default function RootLayout({ children }) {
 **Correct (loads after hydration):**
 
 ```tsx
+"use client";
+
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 
 const Analytics = dynamic(
@@ -36,14 +39,11 @@ const Analytics = dynamic(
   { ssr: false },
 );
 
-export default function RootLayout({ children }) {
-  return (
-    <html>
-      <body>
-        {children}
-        <Analytics />
-      </body>
-    </html>
-  );
+export function DeferredAnalytics() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  return ready ? <Analytics /> : null;
 }
 ```
+
+Render `<DeferredAnalytics />` in place of `<Analytics />` in the layout. See [Next.js lazy loading](https://nextjs.org/docs/app/guides/lazy-loading).

@@ -1,38 +1,52 @@
 ---
 title: Animate SVG Wrapper Instead of SVG Element
 impact: LOW
-impactDescription: enables hardware acceleration
+impactDescription: can reduce repainting
 tags: rendering, svg, css, animation, performance
 ---
 
 ## Animate SVG Wrapper Instead of SVG Element
 
-Many browsers don't have hardware acceleration for CSS3 animations on SVG elements. Wrap SVG in a `<div>` and animate the wrapper instead.
+If profiling shows costly repaints while animating an SVG, try moving the transform to a tightly sized wrapper.
 
-**Incorrect (animating SVG directly - no hardware acceleration):**
+**Before (animating the SVG):**
 
 ```tsx
 function LoadingSpinner() {
   return (
     <svg className="animate-spin" width="24" height="24" viewBox="0 0 24 24">
-      <circle cx="12" cy="12" r="10" stroke="currentColor" />
+      <circle
+        cx="12"
+        cy="12"
+        r="10"
+        fill="none"
+        stroke="currentColor"
+        strokeDasharray="46 17"
+      />
     </svg>
   );
 }
 ```
 
-**Correct (animating wrapper div - hardware accelerated):**
+**Alternative (animating the wrapper):**
 
 ```tsx
 function LoadingSpinner() {
   return (
-    <div className="animate-spin">
+    <div className="inline-block animate-spin">
       <svg width="24" height="24" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="10" stroke="currentColor" />
+        <circle
+          cx="12"
+          cy="12"
+          r="10"
+          fill="none"
+          stroke="currentColor"
+          strokeDasharray="46 17"
+        />
       </svg>
     </div>
   );
 }
 ```
 
-This applies to all CSS transforms and transitions (`transform`, `opacity`, `translate`, `scale`, `rotate`). The wrapper div allows browsers to use GPU acceleration for smoother animations.
+Check the target browsers. GPU acceleration depends on the browser and page composition.

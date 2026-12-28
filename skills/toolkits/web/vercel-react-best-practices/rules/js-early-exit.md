@@ -7,7 +7,7 @@ tags: javascript, functions, optimization, early-return
 
 ## Early Return from Functions
 
-Return early when result is determined to skip unnecessary processing.
+Return early when the first error determines the result. Keep iterating if you need all errors.
 
 **Incorrect (processes all items even after finding answer):**
 
@@ -19,11 +19,11 @@ function validateUsers(users: User[]) {
   for (const user of users) {
     if (!user.email) {
       hasError = true;
-      errorMessage = "Email required";
+      errorMessage ||= "Email required";
     }
     if (!user.name) {
       hasError = true;
-      errorMessage = "Name required";
+      errorMessage ||= "Name required";
     }
     // Continues checking all users even after error found
   }

@@ -7,7 +7,7 @@ tags: react, hooks, useState, useCallback, callbacks, closures
 
 ## Use Functional setState Updates
 
-When updating state based on the current state value, use the functional update form of setState instead of directly referencing the state variable. This prevents stale closures, eliminates unnecessary dependencies, and creates stable callback references.
+Use a functional update when the next value depends on pending state. This removes the need to read that state in the callback. Keep all other reactive dependencies.
 
 **Incorrect (requires state as dependency):**
 
@@ -40,7 +40,7 @@ The first callback is recreated every time `items` changes, which can cause chil
 function TodoList() {
   const [items, setItems] = useState(initialItems);
 
-  // Stable callback, never recreated
+  // No need to capture items
   const addItems = useCallback((newItems: Item[]) => {
     setItems((curr) => [...curr, ...newItems]);
   }, []); // ✅ No dependencies needed
@@ -54,19 +54,7 @@ function TodoList() {
 }
 ```
 
-**Benefits:**
-
-1. **Stable callback references** - Callbacks don't need to be recreated when state changes
-2. **No stale closures** - Always operates on the latest state value
-3. **Fewer dependencies** - Simplifies dependency arrays and reduces memory leaks
-4. **Prevents bugs** - Eliminates the most common source of React closure bugs
-
-**When to use functional updates:**
-
-- Any setState that depends on the current state value
-- Inside useCallback/useMemo when state is needed
-- Event handlers that reference state
-- Async operations that update state
+The updater must be pure. Here `useCallback` keeps the callback stable across item changes. A functional update alone does not stabilize function identity.
 
 **When direct updates are fine:**
 

@@ -9,7 +9,7 @@ tags: javascript, arrays, flatMap, filter, performance
 
 **Impact: LOW-MEDIUM (eliminates intermediate array)**
 
-Chaining `.map().filter(Boolean)` creates an intermediate array and iterates twice. Use `.flatMap()` to transform and filter in a single pass.
+Chaining `.map().filter(Boolean)` creates an intermediate array and iterates twice. Use `.flatMap()` to transform and filter in a single pass. The callback still allocates small arrays, so benchmark hot paths.
 
 **Incorrect (2 iterations, intermediate array):**
 
@@ -22,7 +22,9 @@ const userNames = users
 **Correct (1 iteration, no intermediate array):**
 
 ```typescript
-const userNames = users.flatMap((user) => (user.isActive ? [user.name] : []));
+const userNames = users.flatMap((user) =>
+  user.isActive && user.name ? [user.name] : [],
+);
 ```
 
 **More examples:**
@@ -30,16 +32,20 @@ const userNames = users.flatMap((user) => (user.isActive ? [user.name] : []));
 ```typescript
 // Extract valid emails from responses
 // Before
-const emails = responses
+const originalEmails = responses
   .map((r) => (r.success ? r.data.email : null))
   .filter(Boolean);
 
 // After
-const emails = responses.flatMap((r) => (r.success ? [r.data.email] : []));
+const emails = responses.flatMap((r) =>
+  r.success && r.data.email ? [r.data.email] : [],
+);
 
 // Parse and filter valid numbers
 // Before
-const numbers = strings.map((s) => parseInt(s, 10)).filter((n) => !isNaN(n));
+const originalNumbers = strings
+  .map((s) => parseInt(s, 10))
+  .filter((n) => !isNaN(n));
 
 // After
 const numbers = strings.flatMap((s) => {

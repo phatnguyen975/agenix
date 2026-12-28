@@ -11,38 +11,38 @@ tags: javascript, arrays, immutability, react, state, mutation
 
 **Incorrect (mutates original array):**
 
-```typescript
+```tsx
 function UserList({ users }: { users: User[] }) {
   // Mutates the users prop array!
   const sorted = useMemo(
     () => users.sort((a, b) => a.name.localeCompare(b.name)),
-    [users]
-  )
-  return <div>{sorted.map(renderUser)}</div>
+    [users],
+  );
+  return <div>{sorted.map(renderUser)}</div>;
 }
 ```
 
 **Correct (creates new array):**
 
-```typescript
+```tsx
 function UserList({ users }: { users: User[] }) {
   // Creates new sorted array, original unchanged
   const sorted = useMemo(
     () => users.toSorted((a, b) => a.name.localeCompare(b.name)),
-    [users]
-  )
-  return <div>{sorted.map(renderUser)}</div>
+    [users],
+  );
+  return <div>{sorted.map(renderUser)}</div>;
 }
 ```
 
 **Why this matters in React:**
 
 1. Props/state mutations break React's immutability model - React expects props and state to be treated as read-only
-2. Causes stale closure bugs - Mutating arrays inside closures (callbacks, effects) can lead to unexpected behavior
+2. Mutating the same array can leave memoized calculations stale because the reference stays the same.
 
 **Browser support (fallback for older browsers):**
 
-`.toSorted()` is available in all modern browsers (Chrome 110+, Safari 16+, Firefox 115+, Node.js 20+). For older environments, use spread operator:
+If your target runtime lacks `.toSorted()`, copy the array before sorting.
 
 ```typescript
 // Fallback for older browsers

@@ -7,7 +7,7 @@ tags: async, suspense, streaming, layout-shift
 
 ## Strategic Suspense Boundaries
 
-Instead of awaiting data in async components before returning JSX, use Suspense boundaries to show the wrapper UI faster while data loads.
+Instead of awaiting data in async components before returning JSX, use Suspense boundaries to show the wrapper UI faster while data loads. This requires Suspense-enabled data sources. Fetching in an Effect does not trigger Suspense.
 
 **Incorrect (wrapper blocked by data fetching):**
 
@@ -56,7 +56,7 @@ async function DataDisplay() {
 
 Sidebar, Header, and Footer render immediately. Only DataDisplay waits for data.
 
-**Alternative (share promise across components):**
+**Alternative (share a promise from a Server Component with `use` in React 19+):**
 
 ```tsx
 function Page() {
@@ -92,7 +92,7 @@ Both components share the same promise, so only one fetch occurs. Layout renders
 **When NOT to use this pattern:**
 
 - Critical data needed for layout decisions (affects positioning)
-- SEO-critical content above the fold
+- Content that must be present in the initial HTML
 - Small, fast queries where suspense overhead isn't worth it
 - When you want to avoid layout shift (loading → content jump)
 

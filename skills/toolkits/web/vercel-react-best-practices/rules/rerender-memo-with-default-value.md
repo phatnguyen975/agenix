@@ -1,36 +1,38 @@
 ---
-title: Extract Default Non-primitive Parameter Value from Memoized Component to Constant
+title: Keep Default Props Passed to Memoized Children Stable
 impact: MEDIUM
-impactDescription: restores memoization by using a constant for default value
+impactDescription: avoids recreating props for memoized children
 tags: rerender, memo, optimization
 ---
 
-## Extract Default Non-primitive Parameter Value from Memoized Component to Constant
+## Keep Default Props Passed to Memoized Children Stable
 
-When memoized component has a default value for some non-primitive optional parameter, such as an array, function, or object, calling the component without that parameter results in broken memoization. This is because new value instances are created on every rerender, and they do not pass strict equality comparison in `memo()`.
+`memo` compares incoming props before the component evaluates its defaults. An omitted prop alone does not break memoization. A new default function, array, or object can break memoization when a parent passes it to a child.
 
-To address this issue, extract the default value into a constant.
-
-**Incorrect (`onClick` has different values on every rerender):**
+**Incorrect (new callback on each parent render):**
 
 ```tsx
-const UserAvatar = memo(function UserAvatar({ onClick = () => {} }: { onClick?: () => void }) {
-  // ...
-})
-
-// Used without optional onClick
-<UserAvatar />
+function Profile({ onClick = () => {} }: { onClick?: () => void }) {
+  return <UserAvatar onClick={onClick} />;
+}
 ```
 
-**Correct (stable default value):**
+**Correct (stable default callback):**
 
 ```tsx
 const NOOP = () => {};
 
-const UserAvatar = memo(function UserAvatar({ onClick = NOOP }: { onClick?: () => void }) {
-  // ...
-})
+const UserAvatar = memo(function UserAvatar({
+  onClick,
+}: {
+  onClick: () => void;
+}) {
+  return <button onClick={onClick}>View profile</button>;
+});
 
-// Used without optional onClick
-<UserAvatar />
+function Profile({ onClick = NOOP }: { onClick?: () => void }) {
+  return <UserAvatar onClick={onClick} />;
+}
 ```
+
+Reference: [React memo](https://react.dev/reference/react/memo)

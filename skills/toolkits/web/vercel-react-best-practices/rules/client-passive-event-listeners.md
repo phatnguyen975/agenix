@@ -1,15 +1,15 @@
 ---
 title: Use Passive Event Listeners for Scrolling Performance
 impact: MEDIUM
-impactDescription: eliminates scroll delay caused by event listeners
+impactDescription: can reduce delays before scrolling
 tags: client, event-listeners, scrolling, performance, touch, wheel
 ---
 
 ## Use Passive Event Listeners for Scrolling Performance
 
-Add `{ passive: true }` to touch and wheel event listeners to enable immediate scrolling. Browsers normally wait for listeners to finish to check if `preventDefault()` is called, causing scroll delay.
+Use `{ passive: true }` for touch and wheel listeners that never call `preventDefault()`. Some browsers already use passive defaults on document-level targets. Specify `passive: false` when cancellation is required.
 
-**Incorrect:**
+**Implicit browser defaults:**
 
 ```typescript
 useEffect(() => {
@@ -26,7 +26,7 @@ useEffect(() => {
 }, []);
 ```
 
-**Correct:**
+**Explicit passive listeners:**
 
 ```typescript
 useEffect(() => {

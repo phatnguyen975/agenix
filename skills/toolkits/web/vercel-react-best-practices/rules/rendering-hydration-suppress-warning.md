@@ -7,7 +7,7 @@ tags: rendering, hydration, ssr, nextjs
 
 ## Suppress Expected Hydration Mismatches
 
-In SSR frameworks (e.g., Next.js), some values are intentionally different on server vs client (random IDs, dates, locale/timezone formatting). For these _expected_ mismatches, wrap the dynamic text in an element with `suppressHydrationWarning` to prevent noisy warnings. Do not use this to hide real bugs. Don’t overuse it.
+Prefer matching output. Use `useId` for generated IDs and share the initial timestamp when possible. Reserve `suppressHydrationWarning` for unavoidable differences on a single element. It works only one level deep and React will not patch mismatched text during [hydration](https://react.dev/reference/react-dom/client/hydrateRoot#suppressing-unavoidable-hydration-mismatch-errors).
 
 **Incorrect (known mismatch warnings):**
 

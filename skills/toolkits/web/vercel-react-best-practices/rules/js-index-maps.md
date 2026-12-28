@@ -1,7 +1,7 @@
 ---
 title: Build Index Maps for Repeated Lookups
 impact: LOW-MEDIUM
-impactDescription: 1M ops to 2K ops
+impactDescription: avoids repeated linear scans
 tags: javascript, map, indexing, optimization, performance
 ---
 
@@ -20,7 +20,7 @@ function processOrders(orders: Order[], users: User[]) {
 }
 ```
 
-**Correct (O(1) per lookup):**
+**Correct (typically constant time per lookup):**
 
 ```typescript
 function processOrders(orders: Order[], users: User[]) {
@@ -33,5 +33,4 @@ function processOrders(orders: Order[], users: User[]) {
 }
 ```
 
-Build map once (O(n)), then all lookups are O(1).
-For 1000 orders × 1000 users: 1M ops → 2K ops.
+Build the index once when IDs are unique. For duplicate IDs, `find` returns the first match while this `Map` keeps the last. Preserve the required behavior.

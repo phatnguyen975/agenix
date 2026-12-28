@@ -7,7 +7,7 @@ tags: server, rsc, parallel-fetching, promise-chaining
 
 ## Parallel Nested Data Fetching
 
-When fetching nested data in parallel, chain dependent fetches within each item's promise so a slow item doesn't block the rest.
+When fetching nested data in parallel, chain dependent fetches within each item's promise so a slow item doesn't block the rest. For large lists, batch requests or limit concurrency to respect backend capacity.
 
 **Incorrect (a single slow item blocks all nested fetches):**
 

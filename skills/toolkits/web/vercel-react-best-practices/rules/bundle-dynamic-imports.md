@@ -1,7 +1,7 @@
 ---
 title: Dynamic Imports for Heavy Components
 impact: CRITICAL
-impactDescription: directly affects TTI and LCP
+impactDescription: can reduce initial JavaScript
 tags: bundle, dynamic-import, code-splitting, next-dynamic
 ---
 
@@ -9,27 +9,29 @@ tags: bundle, dynamic-import, code-splitting, next-dynamic
 
 Use `next/dynamic` to lazy-load large components not needed on initial render.
 
-**Incorrect (Monaco bundles with main chunk ~300KB):**
+**Incorrect (editor imported eagerly):**
 
 ```tsx
 import { MonacoEditor } from "./monaco-editor";
 
-function CodePanel({ code }: { code: string }) {
-  return <MonacoEditor value={code} />;
+function CodePanel({ code, open }: { code: string; open: boolean }) {
+  return open ? <MonacoEditor value={code} /> : null;
 }
 ```
 
 **Correct (Monaco loads on demand):**
 
 ```tsx
+"use client";
+
 import dynamic from "next/dynamic";
 
 const MonacoEditor = dynamic(
   () => import("./monaco-editor").then((m) => m.MonacoEditor),
-  { ssr: false },
+  { ssr: false }, // Only for browser-only components
 );
 
-function CodePanel({ code }: { code: string }) {
-  return <MonacoEditor value={code} />;
+function CodePanel({ code, open }: { code: string; open: boolean }) {
+  return open ? <MonacoEditor value={code} /> : null;
 }
 ```

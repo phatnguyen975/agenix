@@ -7,7 +7,7 @@ tags: rendering, activity, visibility, state-preservation
 
 ## Use Activity Component for Show/Hide
 
-Use React's `<Activity>` to preserve state/DOM for expensive components that frequently toggle visibility.
+In React 19.2+, use `<Activity>` to preserve state/DOM for expensive components that frequently toggle visibility.
 
 **Usage:**
 
@@ -23,4 +23,4 @@ function Dropdown({ isOpen }: Props) {
 }
 ```
 
-Avoids expensive re-renders and state loss.
+While hidden, [Activity](https://react.dev/reference/react/Activity) cleans up Effects and can still render updates at lower priority. Effects restart when the content becomes visible.

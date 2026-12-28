@@ -9,88 +9,44 @@ tags: server, io, performance, next.js, route-handlers, og-image
 
 **Impact: HIGH (avoids repeated file/network I/O per request)**
 
-When loading static assets (fonts, logos, images, config files) in route handlers or server functions, hoist the I/O operation to module level. Module-level code runs once when the module is first imported, not on every request. This eliminates redundant file system reads or network fetches that would otherwise run on every invocation.
+Reuse immutable assets within a warm server instance when startup cost and memory use are acceptable. The examples assume the Next.js Node.js runtime and a font included in the deployment.
 
 **Incorrect (reads font file on every request):**
 
-```typescript
+```tsx
 // app/api/og/route.tsx
-import { ImageResponse } from 'next/og'
+import { ImageResponse } from "next/og";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 
 export async function GET(request: Request) {
-  // Runs on EVERY request - expensive!
-  const fontData = await fetch(
-    new URL('./fonts/Inter.ttf', import.meta.url)
-  ).then(res => res.arrayBuffer())
-
-  const logoData = await fetch(
-    new URL('./images/logo.png', import.meta.url)
-  ).then(res => res.arrayBuffer())
+  const fontData = await readFile(
+    join(process.cwd(), "public/fonts/Inter.ttf"),
+  );
 
   return new ImageResponse(
-    <div style={{ fontFamily: 'Inter' }}>
-      <img src={logoData} />
-      Hello World
-    </div>,
-    { fonts: [{ name: 'Inter', data: fontData }] }
-  )
-}
-```
-
-**Correct (loads once at module initialization):**
-
-```typescript
-// app/api/og/route.tsx
-import { ImageResponse } from 'next/og'
-
-// Module-level: runs ONCE when module is first imported
-const fontData = fetch(
-  new URL('./fonts/Inter.ttf', import.meta.url)
-).then(res => res.arrayBuffer())
-
-const logoData = fetch(
-  new URL('./images/logo.png', import.meta.url)
-).then(res => res.arrayBuffer())
-
-export async function GET(request: Request) {
-  // Await the already-started promises
-  const [font, logo] = await Promise.all([fontData, logoData])
-
-  return new ImageResponse(
-    <div style={{ fontFamily: 'Inter' }}>
-      <img src={logo} />
-      Hello World
-    </div>,
-    { fonts: [{ name: 'Inter', data: font }] }
-  )
+    <div style={{ fontFamily: "Inter" }}>Hello World</div>,
+    { fonts: [{ name: "Inter", data: fontData }] },
+  );
 }
 ```
 
 **Correct (synchronous fs at module level):**
 
-```typescript
+```tsx
 // app/api/og/route.tsx
-import { ImageResponse } from 'next/og'
-import { readFileSync } from 'fs'
-import { join } from 'path'
+import { ImageResponse } from "next/og";
+import { readFileSync } from "fs";
+import { join } from "path";
 
 // Synchronous read at module level - blocks only during module init
-const fontData = readFileSync(
-  join(process.cwd(), 'public/fonts/Inter.ttf')
-)
-
-const logoData = readFileSync(
-  join(process.cwd(), 'public/images/logo.png')
-)
+const fontData = readFileSync(join(process.cwd(), "public/fonts/Inter.ttf"));
 
 export async function GET(request: Request) {
   return new ImageResponse(
-    <div style={{ fontFamily: 'Inter' }}>
-      <img src={logoData} />
-      Hello World
-    </div>,
-    { fonts: [{ name: 'Inter', data: fontData }] }
-  )
+    <div style={{ fontFamily: "Inter" }}>Hello World</div>,
+    { fonts: [{ name: "Inter", data: fontData }] },
+  );
 }
 ```
 
@@ -112,15 +68,13 @@ export async function processRequest(data: Data) {
 ```typescript
 import fs from "node:fs/promises";
 
-const configPromise = fs.readFile("./config.json", "utf-8").then(JSON.parse);
-const templatePromise = fs.readFile("./template.html", "utf-8");
+// Use top-level await only in modules that support it.
+const [config, template] = await Promise.all([
+  fs.readFile("./config.json", "utf-8").then(JSON.parse),
+  fs.readFile("./template.html", "utf-8"),
+]);
 
 export async function processRequest(data: Data) {
-  const [config, template] = await Promise.all([
-    configPromise,
-    templatePromise,
-  ]);
-
   return render(template, data, config);
 }
 ```
@@ -140,6 +94,4 @@ When not to use this pattern:
 - Large files that would consume too much memory if kept loaded
 - Sensitive data that shouldn't persist in memory
 
-With Vercel's [Fluid Compute](https://vercel.com/docs/fluid-compute), module-level caching is especially effective because multiple concurrent requests share the same function instance. The static assets stay loaded in memory across requests without cold start penalties.
-
-In traditional serverless, each cold start re-executes module-level code, but subsequent warm invocations reuse the loaded assets until the instance is recycled.
+Each instance initializes its own copy. A failed read can prevent startup. Load optional assets lazily and handle retries.

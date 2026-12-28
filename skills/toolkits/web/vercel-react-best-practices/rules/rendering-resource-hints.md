@@ -9,7 +9,7 @@ tags: rendering, preload, preconnect, prefetch, resource-hints
 
 **Impact: HIGH (reduces load time for critical resources)**
 
-React DOM provides APIs to hint the browser about resources it will need. These are especially useful in server components to start loading resources before the client even receives the HTML.
+React DOM 19+ provides resource hints. During server rendering, call these APIs as part of rendering. Limit hints to resources the browser is likely to need soon.
 
 - **`prefetchDNS(href)`**: Resolve DNS for a domain you expect to connect to
 - **`preconnect(href)`**: Establish connection (DNS + TCP + TLS) to a server
@@ -58,7 +58,9 @@ export default function RootLayout({ children }) {
 **Example (preload modules for code-split routes):**
 
 ```tsx
-import { preloadModule, preinitModule } from "react-dom";
+"use client";
+
+import { preloadModule } from "react-dom";
 
 function Navigation() {
   const preloadDashboard = () => {
@@ -67,7 +69,11 @@ function Navigation() {
 
   return (
     <nav>
-      <a href="/dashboard" onMouseEnter={preloadDashboard}>
+      <a
+        href="/dashboard"
+        onMouseEnter={preloadDashboard}
+        onFocus={preloadDashboard}
+      >
         Dashboard
       </a>
     </nav>

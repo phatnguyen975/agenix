@@ -7,7 +7,7 @@ tags: client, swr, event-listeners, subscription
 
 ## Deduplicate Global Event Listeners
 
-Use `useSWRSubscription()` to share global event listeners across component instances.
+Use `useSWRSubscription()` to share global event listeners across component instances under one SWR cache provider.
 
 **Incorrect (N instances = N listeners):**
 
@@ -41,12 +41,13 @@ function useKeyboardShortcut(key: string, callback: () => void) {
     if (!keyCallbacks.has(key)) {
       keyCallbacks.set(key, new Set());
     }
-    keyCallbacks.get(key)!.add(callback);
+    const listener = () => callback();
+    keyCallbacks.get(key)!.add(listener);
 
     return () => {
       const set = keyCallbacks.get(key);
       if (set) {
-        set.delete(callback);
+        set.delete(listener);
         if (set.size === 0) {
           keyCallbacks.delete(key);
         }
@@ -73,6 +74,6 @@ function Profile() {
   useKeyboardShortcut("k", () => {
     /* ... */
   });
-  // ...
+  return null;
 }
 ```

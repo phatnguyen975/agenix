@@ -9,10 +9,10 @@ tags: advanced, hooks, refs, event-handlers, optimization
 
 Store callbacks in refs when used in effects that shouldn't re-subscribe on callback changes.
 
-**Incorrect (re-subscribes on every render):**
+**Incorrect (re-subscribes when the handler changes):**
 
 ```tsx
-function useWindowEvent(event: string, handler: (e) => void) {
+function useWindowEvent(event: string, handler: (e: Event) => void) {
   useEffect(() => {
     window.addEventListener(event, handler);
     return () => window.removeEventListener(event, handler);
@@ -23,26 +23,26 @@ function useWindowEvent(event: string, handler: (e) => void) {
 **Correct (stable subscription):**
 
 ```tsx
-function useWindowEvent(event: string, handler: (e) => void) {
+function useWindowEvent(event: string, handler: (e: Event) => void) {
   const handlerRef = useRef(handler);
   useEffect(() => {
     handlerRef.current = handler;
   }, [handler]);
 
   useEffect(() => {
-    const listener = (e) => handlerRef.current(e);
+    const listener = (e: Event) => handlerRef.current(e);
     window.addEventListener(event, listener);
     return () => window.removeEventListener(event, listener);
   }, [event]);
 }
 ```
 
-**Alternative: use `useEffectEvent` if you're on latest React:**
+**Alternative: use `useEffectEvent` in React 19.2+:**
 
 ```tsx
 import { useEffectEvent } from "react";
 
-function useWindowEvent(event: string, handler: (e) => void) {
+function useWindowEvent(event: string, handler: (e: Event) => void) {
   const onEvent = useEffectEvent(handler);
 
   useEffect(() => {
@@ -52,4 +52,4 @@ function useWindowEvent(event: string, handler: (e) => void) {
 }
 ```
 
-`useEffectEvent` provides a cleaner API for the same pattern: it creates a stable function reference that always calls the latest version of the handler.
+The subscription stays in place when the handler changes. The [Effect Event](https://react.dev/reference/react/useEffectEvent) reads the latest committed handler and intentionally changes identity on each render. Omit it from the Effect dependencies.

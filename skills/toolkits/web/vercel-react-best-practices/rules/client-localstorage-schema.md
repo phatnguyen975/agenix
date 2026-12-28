@@ -7,7 +7,7 @@ tags: client, localStorage, storage, versioning, data-minimization
 
 ## Version and Minimize localStorage Data
 
-Add version prefix to keys and store only needed fields. Prevents schema conflicts and accidental storage of sensitive data.
+Version storage keys and save only the fields the UI needs.
 
 **Incorrect:**
 
@@ -24,16 +24,24 @@ const VERSION = "v2";
 
 function saveConfig(config: { theme: string; language: string }) {
   try {
-    localStorage.setItem(`userConfig:${VERSION}`, JSON.stringify(config));
+    localStorage.setItem(
+      `userConfig:${VERSION}`,
+      JSON.stringify({ theme: config.theme, language: config.language }),
+    );
+    return true;
   } catch {
-    // Throws in incognito/private browsing, quota exceeded, or disabled
+    return false;
   }
 }
 
 function loadConfig() {
   try {
     const data = localStorage.getItem(`userConfig:${VERSION}`);
-    return data ? JSON.parse(data) : null;
+    const config = data ? JSON.parse(data) : null;
+    return typeof config?.theme === "string" &&
+      typeof config.language === "string"
+      ? { theme: config.theme, language: config.language }
+      : null;
   } catch {
     return null;
   }
@@ -43,13 +51,15 @@ function loadConfig() {
 function migrate() {
   try {
     const v1 = localStorage.getItem("userConfig:v1");
-    if (v1) {
+    if (v1 && localStorage.getItem(`userConfig:${VERSION}`) === null) {
       const old = JSON.parse(v1);
-      saveConfig({
+      if (typeof old?.darkMode !== "boolean" || typeof old.lang !== "string")
+        return;
+      const saved = saveConfig({
         theme: old.darkMode ? "dark" : "light",
         language: old.lang,
       });
-      localStorage.removeItem("userConfig:v1");
+      if (saved) localStorage.removeItem("userConfig:v1");
     }
   } catch {}
 }
@@ -72,6 +82,4 @@ function cachePrefs(user: FullUser) {
 }
 ```
 
-**Always wrap in try-catch:** `getItem()` and `setItem()` throw in incognito/private browsing (Safari, Firefox), when quota exceeded, or when disabled.
-
-**Benefits:** Schema evolution via versioning, reduced storage size, prevents storing tokens/PII/internal flags.
+Storage access can fail when blocked or over quota. Validate stored values and keep the old version until the migration succeeds. Never store credentials or sensitive user data here.

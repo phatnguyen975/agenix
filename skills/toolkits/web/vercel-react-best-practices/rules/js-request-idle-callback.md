@@ -50,7 +50,7 @@ function handleSearch(query: string) {
 **With timeout for required work:**
 
 ```typescript
-// Ensure analytics fires within 2 seconds even if browser stays busy
+// Queue work after 2 seconds even if busy. Execution may be later.
 requestIdleCallback(
   () => analytics.track("page_view", { path: location.pathname }),
   { timeout: 2000 },
@@ -84,7 +84,8 @@ function processLargeDataset(items: Item[]) {
 
 ```typescript
 const scheduleIdleWork =
-  window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 1));
+  window.requestIdleCallback?.bind(window) ??
+  ((cb: () => void) => setTimeout(cb, 1));
 
 scheduleIdleWork(() => {
   // Non-critical work

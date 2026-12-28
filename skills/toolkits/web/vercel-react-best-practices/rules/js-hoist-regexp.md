@@ -7,30 +7,34 @@ tags: javascript, regexp, optimization, memoization
 
 ## Hoist RegExp Creation
 
-Don't create RegExp inside render. Hoist to module scope or memoize with `useMemo()`.
+Hoist static expressions. For expensive dynamic patterns, memoize by input and escape literal search text with a helper such as `escapeRegex`.
 
 **Incorrect (new RegExp every render):**
 
 ```tsx
 function Highlighter({ text, query }: Props) {
-  const regex = new RegExp(`(${query})`, 'gi')
-  const parts = text.split(regex)
-  return <>{parts.map((part, i) => ...)}</>
+  const regex = new RegExp(`(${escapeRegex(query)})`, "gi");
+  const parts = text.split(regex);
+  return (
+    <>{parts.map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}</>
+  );
 }
 ```
 
 **Correct (memoize or hoist):**
 
 ```tsx
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function Highlighter({ text, query }: Props) {
   const regex = useMemo(
-    () => new RegExp(`(${escapeRegex(query)})`, 'gi'),
-    [query]
-  )
-  const parts = text.split(regex)
-  return <>{parts.map((part, i) => ...)}</>
+    () => new RegExp(`(${escapeRegex(query)})`, "gi"),
+    [query],
+  );
+  const parts = text.split(regex);
+  return (
+    <>{parts.map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}</>
+  );
 }
 ```
 

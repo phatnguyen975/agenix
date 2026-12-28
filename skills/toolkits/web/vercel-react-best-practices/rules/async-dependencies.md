@@ -1,13 +1,13 @@
 ---
 title: Dependency-Based Parallelization
 impact: CRITICAL
-impactDescription: 2-10× improvement
+impactDescription: reduces latency by running independent operations concurrently
 tags: async, parallelization, dependencies, better-all
 ---
 
 ## Dependency-Based Parallelization
 
-For operations with partial dependencies, use `better-all` to maximize parallelism. It automatically starts each task at the earliest possible moment.
+Start each operation when its dependencies resolve. Use native promises or `better-all` if the project already uses it.
 
 **Incorrect (profile waits for config unnecessarily):**
 

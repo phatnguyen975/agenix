@@ -6,12 +6,12 @@ The section ID (in parentheses) is the filename prefix used to group rules.
 ## 1. Eliminating Waterfalls (async)
 
 **Impact:** CRITICAL  
-**Description:** Waterfalls are the #1 performance killer. Each sequential await adds full network latency. Eliminating them yields the largest gains.
+**Description:** Starting independent requests together can reduce time spent waiting for data.
 
 ## 2. Bundle Size Optimization (bundle)
 
 **Impact:** CRITICAL  
-**Description:** Reducing initial bundle size improves Time to Interactive and Largest Contentful Paint.
+**Description:** Reducing initial bundle size can reduce download and JavaScript execution time.
 
 ## 3. Server-Side Performance (server)
 

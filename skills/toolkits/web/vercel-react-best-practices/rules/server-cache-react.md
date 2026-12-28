@@ -7,7 +7,7 @@ tags: server, cache, react-cache, deduplication
 
 ## Per-Request Deduplication with React.cache()
 
-Use `React.cache()` for server-side request deduplication. Authentication and database queries benefit most.
+Use `React.cache()` during Server Component rendering. Call the same cached function within the same request. Calls outside the React render context, such as standalone route handlers, do not use this cache.
 
 **Usage:**
 
@@ -53,7 +53,7 @@ getUser(1);
 getUser(1); // Cache hit, returns cached result
 ```
 
-If you must pass objects, pass the same reference:
+For the object-parameter version, pass the same reference:
 
 ```typescript
 const params = { uid: 1 };
@@ -63,14 +63,6 @@ getUser(params); // Cache hit (same reference)
 
 **Next.js-Specific Note:**
 
-In Next.js, the `fetch` API is automatically extended with request memoization. Requests with the same URL and options are automatically deduplicated within a single request, so you don't need `React.cache()` for `fetch` calls. However, `React.cache()` is still essential for other async tasks:
-
-- Database queries (Prisma, Drizzle, etc.)
-- Heavy computations
-- Authentication checks
-- File system operations
-- Any non-fetch async work
-
-Use `React.cache()` to deduplicate these operations across your component tree.
+In the Next.js App Router, identical `GET` fetches in the React component tree can already be memoized per request. Consider `cache` for other repeated work such as database queries or file reads.
 
 Reference: [React.cache documentation](https://react.dev/reference/react/cache)

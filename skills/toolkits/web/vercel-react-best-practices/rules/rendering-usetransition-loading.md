@@ -1,20 +1,20 @@
 ---
-title: Use useTransition Over Manual Loading States
+title: Track Pending Actions with useTransition
 impact: LOW
-impactDescription: reduces re-renders and improves code clarity
+impactDescription: tracks pending work during a transition
 tags: rendering, transitions, useTransition, loading, state
 ---
 
-## Use useTransition Over Manual Loading States
+## Track Pending Actions with useTransition
 
-Use `useTransition` instead of manual `useState` for loading states. This provides built-in `isPending` state and automatically manages transitions.
+In React 19+, use `isPending` for the lifetime of an async Action. Keep controlled input updates synchronous. Track request status separately if you need per-request progress or cancellation.
 
-**Incorrect (manual loading state):**
+**Incorrect (overlapping requests can clear the loading flag early):**
 
 ```tsx
 function SearchResults() {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState([]);
+  const [results, setResults] = useState<Result[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSearch = async (value: string) => {
@@ -27,7 +27,11 @@ function SearchResults() {
 
   return (
     <>
-      <input onChange={(e) => handleSearch(e.target.value)} />
+      <input
+        aria-label="Search"
+        value={query}
+        onChange={(e) => handleSearch(e.target.value)}
+      />
       {isLoading && <Spinner />}
       <ResultsList results={results} />
     </>
@@ -38,26 +42,37 @@ function SearchResults() {
 **Correct (useTransition with built-in pending state):**
 
 ```tsx
-import { useTransition, useState } from "react";
+import { useRef, useTransition, useState } from "react";
 
 function SearchResults() {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState([]);
+  const [results, setResults] = useState<Result[]>([]);
+  const latest = useRef(0);
   const [isPending, startTransition] = useTransition();
 
   const handleSearch = (value: string) => {
     setQuery(value); // Update input immediately
 
+    const request = ++latest.current;
     startTransition(async () => {
-      // Fetch and update results
-      const data = await fetchResults(value);
-      setResults(data);
+      try {
+        const data = await fetchResults(value);
+        if (request === latest.current) {
+          startTransition(() => setResults(data));
+        }
+      } catch (error) {
+        if (request === latest.current) throw error;
+      }
     });
   };
 
   return (
     <>
-      <input onChange={(e) => handleSearch(e.target.value)} />
+      <input
+        aria-label="Search"
+        value={query}
+        onChange={(e) => handleSearch(e.target.value)}
+      />
       {isPending && <Spinner />}
       <ResultsList results={results} />
     </>
@@ -65,11 +80,6 @@ function SearchResults() {
 }
 ```
 
-**Benefits:**
-
-- **Automatic pending state**: No need to manually manage `setIsLoading(true/false)`
-- **Error resilience**: Pending state correctly resets even if the transition throws
-- **Better responsiveness**: Keeps the UI responsive during updates
-- **Interrupt handling**: New transitions automatically cancel pending ones
+Wrap updates after `await` in another `startTransition`. Transitions can overlap and do not cancel requests. The counter ignores stale responses. Handle errors from the current Action with an Error Boundary.
 
 Reference: [useTransition](https://react.dev/reference/react/useTransition)

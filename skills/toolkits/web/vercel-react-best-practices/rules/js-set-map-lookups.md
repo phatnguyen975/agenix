@@ -1,24 +1,24 @@
 ---
-title: Use Set/Map for O(1) Lookups
+title: Use Set/Map for Repeated Lookups
 impact: LOW-MEDIUM
-impactDescription: O(n) to O(1)
+impactDescription: avoids repeated linear scans
 tags: javascript, set, map, data-structures, performance
 ---
 
-## Use Set/Map for O(1) Lookups
+## Use Set/Map for Repeated Lookups
 
 Convert arrays to Set/Map for repeated membership checks.
 
 **Incorrect (O(n) per check):**
 
 ```typescript
-const allowedIds = ['a', 'b', 'c', ...]
-items.filter(item => allowedIds.includes(item.id))
+const allowedIds = ["a", "b", "c"];
+items.filter((item) => allowedIds.includes(item.id));
 ```
 
-**Correct (O(1) per check):**
+**Correct (typically constant time per check after setup):**
 
 ```typescript
-const allowedIds = new Set(['a', 'b', 'c', ...])
-items.filter(item => allowedIds.has(item.id))
+const allowedIds = new Set(["a", "b", "c"]);
+items.filter((item) => allowedIds.has(item.id));
 ```

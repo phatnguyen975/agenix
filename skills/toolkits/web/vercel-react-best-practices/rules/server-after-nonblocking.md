@@ -7,7 +7,7 @@ tags: server, async, logging, analytics, side-effects
 
 ## Use after() for Non-Blocking Operations
 
-Use Next.js's `after()` to schedule work that should execute after a response is sent. This prevents logging, analytics, and other side effects from blocking the response.
+In Next.js 15.1+, use `after()` to schedule work that should execute after a response is sent. This prevents logging, analytics, and other side effects from blocking the response.
 
 **Incorrect (blocks response):**
 
@@ -33,7 +33,6 @@ export async function POST(request: Request) {
 
 ```tsx
 import { after } from "next/server";
-import { headers, cookies } from "next/headers";
 import { logUserAction } from "@/app/utils";
 
 export async function POST(request: Request) {
@@ -42,11 +41,8 @@ export async function POST(request: Request) {
 
   // Log after response is sent
   after(async () => {
-    const userAgent = (await headers()).get("user-agent") || "unknown";
-    const sessionCookie =
-      (await cookies()).get("session-id")?.value || "anonymous";
-
-    logUserAction({ sessionCookie, userAgent });
+    const userAgent = request.headers.get("user-agent") || "unknown";
+    await logUserAction({ userAgent });
   });
 
   return new Response(JSON.stringify({ status: "success" }), {
@@ -56,19 +52,6 @@ export async function POST(request: Request) {
 }
 ```
 
-The response is sent immediately while logging happens in the background.
-
-**Common use cases:**
-
-- Analytics tracking
-- Audit logging
-- Sending notifications
-- Cache invalidation
-- Cleanup tasks
-
-**Important notes:**
-
-- `after()` runs even if the response fails or redirects
-- Works in Server Actions, Route Handlers, and Server Components
+Use `after()` for best-effort work such as analytics. It runs even on errors or redirects and shares the route's execution time limit. Keep required writes on the request path or enqueue them durably. Never log credentials or session cookies.
 
 Reference: [https://nextjs.org/docs/app/api-reference/functions/after](https://nextjs.org/docs/app/api-reference/functions/after)

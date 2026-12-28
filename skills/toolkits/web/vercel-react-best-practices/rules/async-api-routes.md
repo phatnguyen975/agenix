@@ -1,7 +1,7 @@
 ---
 title: Prevent Waterfall Chains in API Routes
 impact: CRITICAL
-impactDescription: 2-10× improvement
+impactDescription: reduces latency by running independent operations concurrently
 tags: api-routes, server-actions, waterfalls, parallelization
 ---
 
@@ -14,6 +14,7 @@ In API routes and Server Actions, start independent operations immediately, even
 ```typescript
 export async function GET(request: Request) {
   const session = await auth();
+  if (!session?.user?.id) return new Response(null, { status: 401 });
   const config = await fetchConfig();
   const data = await fetchData(session.user.id);
   return Response.json({ data, config });
@@ -24,15 +25,15 @@ export async function GET(request: Request) {
 
 ```typescript
 export async function GET(request: Request) {
-  const sessionPromise = auth();
-  const configPromise = fetchConfig();
-  const session = await sessionPromise;
-  const [config, data] = await Promise.all([
-    configPromise,
-    fetchData(session.user.id),
-  ]);
+  const resultPromise = auth().then(async (session) => {
+    if (!session?.user?.id) return null;
+    return { data: await fetchData(session.user.id) };
+  });
+  const [config, result] = await Promise.all([fetchConfig(), resultPromise]);
+  if (!result) return new Response(null, { status: 401 });
+  const { data } = result;
   return Response.json({ data, config });
 }
 ```
 
-For operations with more complex dependency chains, use `better-all` to automatically maximize parallelism (see Dependency-Based Parallelization).
+Only start configuration work before authorization if it is public and independent of the session.

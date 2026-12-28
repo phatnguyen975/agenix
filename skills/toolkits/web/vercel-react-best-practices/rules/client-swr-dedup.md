@@ -7,7 +7,7 @@ tags: client, swr, deduplication, data-fetching
 
 ## Use SWR for Automatic Deduplication
 
-SWR enables request deduplication, caching, and revalidation across component instances.
+SWR enables request deduplication, caching, and revalidation across components sharing the same cache provider and key. Include all inputs that affect the response in the key.
 
 **Incorrect (no deduplication, each instance fetches):**
 
@@ -19,6 +19,7 @@ function UserList() {
       .then((r) => r.json())
       .then(setUsers);
   }, []);
+  return <List users={users} />;
 }
 ```
 
@@ -29,23 +30,25 @@ import useSWR from "swr";
 
 function UserList() {
   const { data: users } = useSWR("/api/users", fetcher);
+  return <List users={users ?? []} />;
 }
 ```
 
-**For immutable data:**
+**For [immutable data](https://swr.vercel.app/docs/revalidation#disable-automatic-revalidations):**
 
 ```tsx
-import { useImmutableSWR } from "@/lib/swr";
+import useSWRImmutable from "swr/immutable";
 
 function StaticContent() {
-  const { data } = useImmutableSWR("/api/config", fetcher);
+  const { data } = useSWRImmutable("/api/config", fetcher);
+  return data ? <Content config={data} /> : null;
 }
 ```
 
-**For mutations:**
+**For [mutations](https://swr.vercel.app/docs/mutation):**
 
 ```tsx
-import { useSWRMutation } from "swr/mutation";
+import useSWRMutation from "swr/mutation";
 
 function UpdateButton() {
   const { trigger } = useSWRMutation("/api/user", updateUser);

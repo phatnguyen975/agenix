@@ -7,7 +7,7 @@ tags: javascript, localStorage, storage, caching, performance
 
 ## Cache Storage API Calls
 
-`localStorage`, `sessionStorage`, and `document.cookie` are synchronous and expensive. Cache reads in memory.
+Browser storage reads are synchronous. Cache frequently read preferences only when you can invalidate stale entries. Run this code in the browser.
 
 **Incorrect (reads storage on every call):**
 
@@ -25,41 +25,33 @@ const storageCache = new Map<string, string | null>();
 
 function getLocalStorage(key: string) {
   if (!storageCache.has(key)) {
-    storageCache.set(key, localStorage.getItem(key));
+    try {
+      storageCache.set(key, localStorage.getItem(key));
+    } catch {
+      return null;
+    }
   }
   return storageCache.get(key);
 }
 
 function setLocalStorage(key: string, value: string) {
-  localStorage.setItem(key, value);
-  storageCache.set(key, value); // keep cache in sync
-}
-```
-
-Use a Map (not a hook) so it works everywhere: utilities, event handlers, not just React components.
-
-**Cookie caching:**
-
-```typescript
-let cookieCache: Record<string, string> | null = null;
-
-function getCookie(name: string) {
-  if (!cookieCache) {
-    cookieCache = Object.fromEntries(
-      document.cookie.split("; ").map((c) => c.split("=")),
-    );
+  try {
+    localStorage.setItem(key, value);
+    storageCache.set(key, value);
+    return true;
+  } catch {
+    return false;
   }
-  return cookieCache[name];
 }
 ```
 
-**Important (invalidate on external changes):**
-
-If storage can change externally (another tab, server-set cookies), invalidate cache:
+Update or invalidate entries on every same-tab write, removal, or clear. Listen for changes from other tabs. Avoid caching cookies that the server can change independently.
 
 ```typescript
 window.addEventListener("storage", (e) => {
-  if (e.key) storageCache.delete(e.key);
+  if (e.storageArea !== localStorage) return;
+  if (e.key === null) storageCache.clear();
+  else storageCache.delete(e.key);
 });
 
 document.addEventListener("visibilitychange", () => {

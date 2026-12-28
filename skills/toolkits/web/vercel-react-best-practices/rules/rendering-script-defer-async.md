@@ -1,15 +1,15 @@
 ---
 title: Use defer or async on Script Tags
 impact: HIGH
-impactDescription: eliminates render-blocking
+impactDescription: reduces parser blocking
 tags: rendering, script, defer, async, performance
 ---
 
 ## Use defer or async on Script Tags
 
-**Impact: HIGH (eliminates render-blocking)**
+**Impact: HIGH (reduces parser blocking)**
 
-Script tags without `defer` or `async` block HTML parsing while the script downloads and executes. This delays First Contentful Paint and Time to Interactive.
+Parser-inserted external classic scripts block HTML parsing during download and execution unless deferred or asynchronous. Module scripts defer by default.
 
 - **`defer`**: Downloads in parallel, executes after HTML parsing completes, maintains execution order
 - **`async`**: Downloads in parallel, executes immediately when ready, no guaranteed order
@@ -32,7 +32,7 @@ export default function Document() {
 }
 ```
 
-**Correct (non-blocking):**
+**Correct (downloads can overlap parsing):**
 
 ```tsx
 export default function Document() {
@@ -62,7 +62,7 @@ export default function Page() {
         src="https://example.com/analytics.js"
         strategy="afterInteractive"
       />
-      <Script src="/scripts/utils.js" strategy="beforeInteractive" />
+      <Script src="/scripts/utils.js" strategy="afterInteractive" />
     </>
   );
 }
