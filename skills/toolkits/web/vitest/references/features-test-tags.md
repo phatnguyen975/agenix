@@ -19,6 +19,9 @@ export default defineConfig({
   test: {
     tags: [
       { name: "frontend", description: "Frontend tests." },
+      { name: "backend" },
+      { name: "validation" },
+      { name: "admin/pages/dashboard" },
       { name: "db", description: "Database queries.", timeout: 60_000 },
       {
         name: "flaky",
@@ -39,7 +42,13 @@ import "vitest";
 
 declare module "vitest" {
   interface TestTags {
-    tags: "frontend" | "backend" | "db" | "flaky";
+    tags:
+      | "frontend"
+      | "backend"
+      | "validation"
+      | "admin/pages/dashboard"
+      | "db"
+      | "flaky";
   }
 }
 ```
@@ -68,13 +77,13 @@ Tag every test in a file with a JSDoc `@module-tag` at the top of the file (appl
 test("dashboard renders", () => {});
 ```
 
-### Option conflict resolution
+### Option Conflict Resolution
 
 When several tags set the same option on a test, `priority` wins first (lower number), then array order. Options on the test itself always win:
 
 ```ts
-test("flaky db test", { tags: ["flaky", "db"] }); // timeout 30_000 (flaky priority 1), retry 3
-test("override", { tags: ["flaky", "db"], timeout: 120_000 }); // timeout 120_000, retry 3
+test("flaky db test", { tags: ["flaky", "db"] }, () => {}); // 30 s, 3 retries in CI
+test("override", { tags: ["flaky", "db"], timeout: 120_000 }, () => {}); // 120 s
 ```
 
 ## Filtering by Tag
@@ -84,8 +93,8 @@ Use `--tagsFilter` with an expression:
 ```bash
 vitest --tagsFilter "frontend"
 vitest --tagsFilter "db && !flaky"
-vitest --tagsFilter "(unit || e2e) && !slow"
-vitest --tagsFilter "api/*"            # wildcard
+vitest --tagsFilter "(frontend || backend) && !flaky"
+vitest --tagsFilter "admin/*"          # wildcard
 vitest --list-tags                     # list defined tags (=json for JSON)
 ```
 

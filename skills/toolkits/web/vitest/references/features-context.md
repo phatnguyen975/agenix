@@ -25,7 +25,7 @@ Properties:
 - `signal` (3.2+) — `AbortSignal` aborted on timeout/cancel/bail
 - `annotate(message, type?, attachment?)` (3.2+) — attach reporter annotations
 - `onTestFinished(fn)` / `onTestFailed(fn)` — per-test cleanup/handlers
-- `bench` (v5) — benchmark fixture (only in `*.bench.ts` files)
+- `bench` (v5) — benchmark fixture for files matched by `benchmark.include`
 
 ## Custom Fixtures — Builder Pattern (4.1+, recommended)
 
@@ -44,7 +44,7 @@ export const test = baseTest
     return server;
   });
 
-test("uses server", ({ config, server }) => {
+test("uses server", ({ config, server, expect }) => {
   expect(server.url).toContain(String(config.port));
 });
 ```
@@ -150,7 +150,7 @@ test.aroundAll(async (run, { db }) => db.tx(run));
 ## Key Points
 
 - Prefer the **builder pattern** — types are inferred, cleanup via `onCleanup`
-- Fixtures are lazy — only initialized when destructured
+- Fixtures are lazy by default. Use `auto: true` to run a fixture without requesting it explicitly.
 - Always destructure `{ db }` (not `context.db`)
 - Use `{ scope: 'file' | 'worker' }` for expensive shared resources
 - Use `test.override` (not `test.scoped`) to vary fixture values per suite

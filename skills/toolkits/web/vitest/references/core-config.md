@@ -111,7 +111,7 @@ defineConfig({
     // Retry failed tests
     retry: 0,
 
-    // Stop after first failure
+    // 0 disables early exit. Use 1 to stop after the first failure.
     bail: 0,
 
     // v5: repeat every test N times regardless of result (flaky-hunting)
@@ -147,7 +147,7 @@ defineConfig({
 
 ## v4/v5 Config Changes
 
-- **v5 requires Vite >= 6.4.0 and Node >= 22.12.0.** `vite` is now a required peer dependency (Yarn users must `yarn add -D vite`).
+- **Vitest 5.1.0-beta.1** requires Node.js `^22.12.0 || ^24.0.0 || >=26.0.0` and the Vite peer dependency `^6.4.0 || ^7.0.0 || ^8.0.0`.
 - **`clearMocks` defaults to `true`** in v5 — `vi.clearAllMocks()` runs before every test (history cleared, implementations kept). Set `clearMocks: false` for the old behavior.
 - **Inline projects inherit the root config by default** (`extends` defaults to `true`) — including Vite `plugins`/`resolve.alias`. Set `extends: false` to opt out. See [advanced-projects](advanced-projects.md).
 - **`testNamePattern` (`-t`) matches the `>`-joined full name** (`'math > adds'`), not the space-joined Jest form.
@@ -220,7 +220,7 @@ defineConfig({
 - Use `--config` flag to specify a custom config path (required from subdirectories in v5)
 - `process.env.VITEST` is set to `true` when running tests
 - Test config uses `test` property, rest is Vite config
-- v5 requires **Vite >= 6.4.0** and **Node >= 22.12.0**; `vite` is a required peer dependency
+- Check the installed Vitest package's Node.js and Vite requirements before upgrading
 
 <!--
 Source references:

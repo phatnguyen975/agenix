@@ -13,7 +13,7 @@ Type tests use `.test-d.ts` extension:
 
 ```ts
 // math.test-d.ts
-import { expectTypeOf } from "vitest";
+import { expectTypeOf, test } from "vitest";
 import { add } from "./math";
 
 test("add returns number", () => {
@@ -29,7 +29,7 @@ defineConfig({
     typecheck: {
       enabled: true,
 
-      // Only type check
+      // Set to true to run only type tests
       only: false,
 
       // Checker: 'tsc' or 'vue-tsc'
@@ -197,14 +197,11 @@ test("rejects wrong types", () => {
 ## Running Type Tests
 
 ```bash
-# Run type tests
-vitest typecheck
-
 # Run alongside unit tests
-vitest --typecheck
+vitest run --typecheck
 
 # Type tests only
-vitest --typecheck.only
+vitest run --typecheck.only
 ```
 
 ## Mixed Test Files
@@ -235,7 +232,7 @@ describe("createUser", () => {
 - `toExtend` for subset matching (`toMatchTypeOf` is deprecated)
 - `toEqualTypeOf` for exact type matching
 - Use `@ts-expect-error` to test type errors
-- Run with `vitest typecheck` or `--typecheck`
+- Use `--typecheck` alongside runtime tests or `--typecheck.only` for type tests alone
 
 <!--
 Source references:

@@ -57,7 +57,7 @@ test("DOM test", () => {
 
 ## jsdom Environment
 
-Full browser environment simulation:
+Simulate DOM APIs in Node.js:
 
 ```ts
 // @vitest-environment jsdom
@@ -228,9 +228,7 @@ In jsdom/happy-dom, configure CSS handling:
 ```ts
 defineConfig({
   test: {
-    css: true, // Process CSS
-
-    // Or with options
+    // Use 'css: true' for all CSS, or select files as below.
     css: {
       include: /\.module\.css$/,
       modules: {
@@ -259,12 +257,12 @@ defineConfig({
 
 ## Key Points
 
-- Default is `node` - no browser APIs
-- Use `jsdom` for full browser simulation
+- The default `node` environment has no browser DOM
+- Use `jsdom` for simulated DOM APIs
 - Use `happy-dom` for faster tests with basic DOM
 - Per-file environment via `// @vitest-environment` comment
 - Use projects for multiple environment configurations
-- Browser Mode is for real browser testing, not environment
+- Use Browser Mode for behavior that depends on a real browser
 
 <!--
 Source references:

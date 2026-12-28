@@ -59,7 +59,13 @@ spy.mockRestore();
 Since v4, `vi.spyOn`/`vi.fn` can mock **constructors** — provide a `function` or `class` implementation (an arrow function throws "not a constructor"):
 
 ```ts
-const Spy = vi.spyOn(cart, "Apples").mockImplementation(
+class Apples {
+  getApples() {
+    return 1;
+  }
+}
+const inventory = { Apples };
+const Spy = vi.spyOn(inventory, "Apples").mockImplementation(
   class {
     getApples() {
       return 0;
@@ -157,7 +163,7 @@ test("spy on module", () => {
 });
 ```
 
-### Manual Mocks (**mocks**)
+### Manual Mocks (`__mocks__`)
 
 ```
 src/
@@ -195,7 +201,7 @@ test("dynamic mock", async () => {
 ## Mock Timers
 
 ```ts
-import { afterEach, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -215,10 +221,10 @@ test("timers", () => {
   expect(fn).toHaveBeenCalled();
 });
 
-// Other timer methods
-vi.runAllTimers(); // Run all pending timers
-vi.runOnlyPendingTimers(); // Run only currently pending
-vi.advanceTimersToNextTimer(); // Advance to next timer
+// Other options inside a test with fake timers enabled:
+// vi.runAllTimers() runs all timers.
+// vi.runOnlyPendingTimers() runs currently pending timers.
+// vi.advanceTimersToNextTimer() advances to the next timer.
 ```
 
 ### Async Timer Methods
@@ -245,7 +251,7 @@ test("async timers", async () => {
 
 ```ts
 vi.setSystemTime(new Date("2024-01-01"));
-expect(new Date().getFullYear()).toBe(2024);
+expect(new Date().getUTCFullYear()).toBe(2024);
 
 vi.useRealTimers(); // Restore
 ```
@@ -312,7 +318,7 @@ defineConfig({
   test: {
     clearMocks: true, // Clear call history before each test — v5 DEFAULT
     mockReset: true, // Reset before each test
-    restoreMocks: true, // Restore after each test
+    restoreMocks: true, // Restore spies before each test
     unstubEnvs: true, // Restore env vars
     unstubGlobals: true, // Restore globals
   },

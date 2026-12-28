@@ -14,7 +14,7 @@ import { expect, test } from "vitest";
 
 test("assertions", () => {
   // Equality
-  expect(1 + 1).toBe(2); // Strict equality (===)
+  expect(1 + 1).toBe(2); // Compares with Object.is
   expect({ a: 1 }).toEqual({ a: 1 }); // Deep equality
 
   // Truthiness
@@ -91,7 +91,7 @@ await expect(failingFetch()).rejects.toThrow();
 ## Spy/Mock Assertions
 
 ```ts
-const fn = vi.fn();
+const fn = vi.fn(() => "ok");
 fn("arg1", "arg2");
 fn("arg3");
 
@@ -102,12 +102,14 @@ expect(fn).toHaveBeenLastCalledWith("arg3");
 expect(fn).toHaveBeenNthCalledWith(1, "arg1", "arg2");
 
 expect(fn).toHaveReturned();
-expect(fn).toHaveReturnedWith(value);
+expect(fn).toHaveReturnedWith("ok");
 
 // v4 additions
-expect(fn).toHaveBeenCalledExactlyOnceWith("arg1", "arg2");
-expect(fnA).toHaveBeenCalledBefore(fnB);
-expect(fnA).toHaveBeenCalledAfter(fnB);
+const other = vi.fn();
+other("arg");
+expect(other).toHaveBeenCalledExactlyOnceWith("arg");
+expect(fn).toHaveBeenCalledBefore(other);
+expect(other).toHaveBeenCalledAfter(fn);
 ```
 
 ### Chai-Style Spy Assertions (4.1+)
@@ -115,10 +117,12 @@ expect(fnA).toHaveBeenCalledAfter(fnB);
 Sinon-chai-compatible aliases, useful when migrating from Sinon:
 
 ```ts
+const spy = vi.fn();
+spy("arg1", "arg2");
 expect(spy).to.have.been.called;
 expect(spy).to.have.been.calledOnce;
 expect(spy).to.have.been.calledWith("arg1", "arg2");
-expect(spy).to.have.been.calledOnceWith("arg");
+expect(spy).to.have.been.calledOnceWith("arg1", "arg2");
 ```
 
 ### Conditional Mock Exhaustion (v5)
@@ -149,7 +153,7 @@ expect("hello world").toEqual(expect.stringContaining("world"));
 
 expect("hello world").toEqual(expect.stringMatching(/world$/));
 
-expect({ value: null }).toEqual({
+expect({ value: 0 }).toEqual({
   value: expect.anything(), // Matches anything except null/undefined
 });
 
@@ -253,6 +257,7 @@ test("async assertions", async () => {
 
 test("at least one", () => {
   expect.hasAssertions(); // At least 1 assertion must run
+  expect([1, 2]).toHaveLength(2);
 });
 ```
 
@@ -297,11 +302,13 @@ Referencing assertion types directly also needs the return type first: `Assertio
 ## Snapshot Assertions
 
 ```ts
-expect(data).toMatchSnapshot()
-expect(data).toMatchInlineSnapshot(`{ "id": 1 }`)
-await expect(result).toMatchFileSnapshot('./expected.json')
+expect(data).toMatchSnapshot();
+expect(data).toMatchInlineSnapshot();
+await expect(result).toMatchFileSnapshot("./expected.json");
 
-expect(() => throw new Error('fail')).toThrowErrorMatchingSnapshot()
+expect(() => {
+  throw new Error("fail");
+}).toThrowErrorMatchingSnapshot();
 ```
 
 ## Key Points

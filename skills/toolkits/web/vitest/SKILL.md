@@ -4,24 +4,21 @@ description: Vitest fast unit testing framework powered by Vite with Jest-compat
 license: MIT
 metadata:
   author: Anthony Fu
-  version: "2026.10.23"
 ---
 
-Vitest is a next-generation testing framework powered by Vite. It provides a Jest-compatible API with native ESM, TypeScript, and JSX support out of the box. Vitest shares the same config, transformers, resolvers, and plugins with your Vite app.
+# Vitest
 
-**Key Features:**
+Vitest is a Vite-powered testing framework with a Jest-compatible API. It can reuse your application's Vite configuration, transforms, resolvers, and plugins.
 
-- Vite-native: Uses Vite's transformation pipeline for fast HMR-like test updates
-- Jest-compatible: Drop-in replacement for most Jest test suites
-- Smart watch mode: Only reruns affected tests based on module graph
+## Key Features
+
+- Watch mode that uses the module graph to rerun affected tests
 - Native ESM, TypeScript, JSX support without configuration
-- Multi-threaded workers for parallel test execution
-- Built-in coverage via V8 or Istanbul
+- Parallel execution across worker processes or threads
+- Coverage with the V8 or Istanbul provider
 - Snapshot testing, mocking, and spy utilities
 
-> The skill is based on Vitest 5.1.0-beta.1, generated at 2026-10-23.
-
-Check reference examples against the Vitest version used by the project before applying them.
+> These references were generated on 2026-10-23 for Vitest `5.1.0-beta.1`. Check the project's installed version and configuration before applying version-specific examples.
 
 ## Core
 

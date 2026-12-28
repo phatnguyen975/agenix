@@ -112,6 +112,8 @@ vitest run --shard=3/3
 
 ### CI Example (GitHub Actions)
 
+This fragment shows job structure only. Configure runners, checkout, and dependencies in both jobs. Upload each shard’s blob separately and download all blobs into `.vitest/blob/` before merging.
+
 ```yaml
 jobs:
   test:
@@ -133,6 +135,7 @@ jobs:
 # Each shard outputs blob
 vitest run --shard=1/3 --reporter=blob --coverage
 vitest run --shard=2/3 --reporter=blob --coverage
+vitest run --shard=3/3 --reporter=blob --coverage
 
 # Merge all blobs
 vitest --merge-reports --reporter=json --coverage
@@ -169,16 +172,17 @@ defineConfig({
 
 Randomize to catch hidden dependencies:
 
-```ts
-// Via CLI
-vitest --shuffle
+```bash
+vitest run --sequence.shuffle
+```
 
+```ts
 // Per suite
-describe.shuffle('random order', () => {
-  test('test 1', () => {})
-  test('test 2', () => {})
-  test('test 3', () => {})
-})
+describe.shuffle("random order", () => {
+  test("test 1", () => {});
+  test("test 2", () => {});
+  test("test 3", () => {});
+});
 ```
 
 ## Pools (v4)
@@ -203,8 +207,7 @@ For per-project parallelism/isolation settings, see [advanced-projects](advanced
 Stop after first failure:
 
 ```bash
-vitest --bail 1    # Stop after 1 failure
-vitest --bail      # Stop on first failure (same as --bail 1)
+vitest run --bail 1
 ```
 
 ## Key Points

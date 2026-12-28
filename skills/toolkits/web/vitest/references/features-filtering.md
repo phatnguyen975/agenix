@@ -88,12 +88,12 @@ describe.only("only this suite", () => {
 });
 ```
 
-In CI, `.only` throws error unless configured:
+Use `.only` locally and remove it before committing. Keep the CI default that rejects focused tests:
 
 ```ts
 defineConfig({
   test: {
-    allowOnly: true, // Allow .only in CI
+    allowOnly: false, // Reject focused tests
   },
 });
 ```
@@ -131,7 +131,7 @@ test("database test", { tags: ["db"] }, () => {});
 
 ```bash
 vitest --tagsFilter "db && !flaky"
-vitest --tagsFilter "unit || e2e"
+vitest --tagsFilter "db || slow"
 vitest --list-tags            # show defined tags
 ```
 
@@ -210,7 +210,7 @@ vitest list --json          # JSON output
 
 - Use `-t` for test name pattern filtering
 - `--changed` runs only tests affected by changes
-- `--related` runs tests importing specific files
+- `vitest related` runs tests importing specific files
 - `--since-last-run` (5.1, experimental) / `--last-failed` (5.1) select by previous run state
 - Tags provide semantic test grouping
 - Use `.only` for debugging, but configure CI to reject it

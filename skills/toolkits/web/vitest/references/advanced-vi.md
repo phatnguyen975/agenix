@@ -38,7 +38,12 @@ fn.mockRestore(); // Restore original (for spies)
 ## Spying
 
 ```ts
-const obj = { method: () => "original" };
+const obj = {
+  method: () => "original",
+  get prop() {
+    return "original";
+  },
+};
 
 const spy = vi.spyOn(obj, "method");
 obj.method();
@@ -93,7 +98,12 @@ vi.unmock("./module"); // Hoisted
 Argument-specific spy behaviors:
 
 ```ts
-vi.when(spy).calledWith(1).thenReturn("one").calledWith(2).thenReturn("two");
+const w = vi
+  .when(spy)
+  .calledWith(1)
+  .thenReturn("one")
+  .calledWith(2)
+  .thenReturn("two");
 
 // then* actions: thenReturn / thenThrow / thenResolve / thenReject (+ *Once)
 // options: { times }, second arg { onUnmatched: 'throw' | 'passthrough' | fn }
@@ -144,13 +154,13 @@ setTimeout(() => console.log("done"), 1000);
 
 // Advance time
 vi.advanceTimersByTime(1000);
-vi.advanceTimersByTimeAsync(1000); // For async callbacks
+await vi.advanceTimersByTimeAsync(1000); // For async callbacks
 vi.advanceTimersToNextTimer();
 vi.advanceTimersToNextFrame(); // requestAnimationFrame
 
 // Run all timers
 vi.runAllTimers();
-vi.runAllTimersAsync();
+await vi.runAllTimersAsync();
 vi.runOnlyPendingTimers();
 
 // Clear timers
@@ -168,11 +178,12 @@ vi.useRealTimers();
 
 ```ts
 vi.setSystemTime(new Date("2024-01-01"));
-expect(new Date().getFullYear()).toBe(2024);
+expect(new Date().getUTCFullYear()).toBe(2024);
 // v5: also drives Temporal.Now when Temporal is available
 
 vi.getMockedSystemTime(); // Get mocked date
 vi.getRealSystemTime(); // Get real time (ms)
+vi.useRealTimers();
 ```
 
 ## Global/Env Mocking

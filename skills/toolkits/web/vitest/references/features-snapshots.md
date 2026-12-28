@@ -1,6 +1,6 @@
 ---
 name: snapshot-testing
-description: Snapshot testing with file, inline, and file snapshots
+description: Snapshot testing with stored, inline, and custom file snapshots
 ---
 
 # Snapshot Testing
@@ -122,7 +122,7 @@ vitest --update
 # In watch mode, press 'u' to update failed snapshots
 ```
 
-In CI (`process.env.CI`), Vitest **never writes** snapshots: mismatches, missing snapshots, and **obsolete snapshots** (entries no longer matching any test) all fail the run.
+By default, CI fails on mismatched, missing, or obsolete snapshots. Review the output against the intended behavior before explicitly updating snapshots.
 
 ## Visual & ARIA Snapshots (Browser Mode)
 

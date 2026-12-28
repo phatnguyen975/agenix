@@ -202,7 +202,7 @@ const test = base.extend("db", async ({}, { onCleanup }) => {
   return db;
 });
 
-test("query", async ({ db }) => {
+test("query", async ({ db, expect }) => {
   const users = await db.query("SELECT * FROM users");
   expect(users).toBeDefined();
 });

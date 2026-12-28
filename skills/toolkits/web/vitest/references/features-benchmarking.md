@@ -14,12 +14,14 @@ import { expect, test } from "vitest";
 
 test("parse performance", async ({ bench }) => {
   // bench() registers; .run() executes and returns the result
+  let parsed: string | undefined;
   const result = await bench("parse", () => {
-    const data = JSON.parse('{"key":"value"}');
-    use(data); // consume the result — engines may eliminate dead code
+    parsed = JSON.parse('{"key":"value"}').key;
   }).run();
 
-  expect(result.throughput.mean).toBeGreaterThan(10_000);
+  expect(parsed).toBe("value");
+
+  expect(result.throughput.mean).toBeGreaterThan(10_000); // Example budget in operations per second
 });
 ```
 
@@ -28,7 +30,7 @@ Run benchmarks:
 ```bash
 vitest bench           # only benchmarks (implicitly enables them)
 vitest bench parser    # filter by filename
-vitest bench -t JSON   # filter by test name
+vitest bench -t "parse performance"   # filter by test name
 ```
 
 Set `benchmark: { enabled: true }` to run them alongside regular tests in a separate isolated group.

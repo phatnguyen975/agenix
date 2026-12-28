@@ -37,7 +37,7 @@ The GitHub repository, path and revision identify each selected source. Imported
 | `ui-ux-pro-max`               | `nextlevelbuilder/ui-ux-pro-max-skill` · `.claude/skills/ui-ux-pro-max` | `2de1134dc4d1cfe112934611ae5803ae17a1bd7e` | Look up product-specific styles, palettes, typography, interactions and UX patterns.                       |
 | `vercel-composition-patterns` | `vercel-labs/agent-skills` · `skills/composition-patterns`              | `1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62` | Design reusable React component APIs, shared state and composition boundaries.                             |
 | `vercel-react-best-practices` | `vercel-labs/agent-skills` · `skills/react-best-practices`              | `1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62` | Improve React and Next.js rendering, data fetching and bundle performance for the selected versions.       |
-| `vitest`                      | `antfu/skills` · `skills/vitest`                                        | `4a6bb39e7b45e26402eb215393c51ccf5df1ca4c` | Configure and use Vitest assertions, mocks, fixtures, filtering and coverage.                              |
+| `vitest`                      | `antfu/skills` · `skills/vitest`                                        | `33347c73b1227a4e15ee653fc4d617ac2e820b86` | Configure and use Vitest assertions, mocks, fixtures, filtering and coverage.                              |
 | `web-perf`                    | `cloudflare/skills` · `skills/web-perf`                                 | `5108325ecceabc899c761e07aa617b09c02445ee` | Measure and diagnose loading and interaction performance on a runnable web surface.                        |
 
 ### Agenix Capability Skills
@@ -366,6 +366,7 @@ When implementing the workflow steps in later phases, verify that each step sele
   - Ran read-only exercises for a full-stack checkout and a cross-platform Python library. Tightened template fidelity and unverified prerequisite handling after the first pass. The checkout rerun preserved the matrix and identified missing browser fault controls as setup work. The library exercise kept missing Windows evidence as a release blocker.
 - [x] Vendor the pinned imports with their required resources and verified licenses. Preserve notices and authorship. Resolve the import requirements above before including the affected content. Keep the choices pinned and record provenance in the skill index.
   - Validated the imported skill manifests, applicable licenses, local resources and catalog entries. Verified local UI search and design-system output and both UI styling helper entry points.
+  - Checked 33 internal links and parsed 197 JavaScript and TypeScript snippets in the Vitest references. Vitest 5.1.0-beta.1 passed 19 sample tests and one benchmark. Verified tag filtering and merged all 19 tests from three shards.
 - [x] Review the imported capability roles, applicability and evidence boundaries in Workflow Composition.
   - Reviewed the planned design, styling, test, browser and specialist routes. Bind concrete prerequisites, outputs and authority in the owning workflow during implementation.
 
