@@ -1,5 +1,7 @@
 node_modules/
 __pycache__/
+/.venv/
+/.agenix/
 .env
 .env.*
 !.env.example
