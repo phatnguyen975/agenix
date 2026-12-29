@@ -2,7 +2,7 @@
 
 > **Status:** Approved  
 > **Source:** [Agenix 1.0.0](AGENIX.md)  
-> **Last Updated:** 2026-12-29
+> **Last Updated:** 2026-12-30
 
 Rebuild the Agenix workflow layer as nine phase skills and a read-only guide. The [approved proposal](AGENIX.md) defines product behavior. This plan assigns ownership, sequences the refactor and defines how to verify each stage.
 
@@ -76,9 +76,12 @@ agenix/
 │       ├── github.md
 │       └── jira.md
 ├── templates/
-│   ├── instructions/
-│   ├── records/
-│   └── evidence/
+│   ├── project-instructions.md
+│   ├── feature.yaml
+│   └── tracking/
+│       ├── local-ticket.yaml
+│       ├── native-ticket.md
+│       └── native-task.md
 ├── scripts/
 │   ├── validate-artifacts.py
 │   ├── verify-status.py
@@ -104,7 +107,7 @@ Each workflow `SKILL.md` declares its purpose and [accepted invocations](AGENIX.
 - **Single actions.** Keep `plan`, `review` and `ship` in their respective `SKILL.md` files. Extract a conditional procedure only when it warrants separate loading, such as whole-feature acceptance.
 - **Procedure format.** Use **Inputs and Applicability**, **Method**, **Outputs and Checks** and **Next Action**. Identify the owning artifact, skill triggers, decisions and verification criteria. Return the next eligible action to the shared closing procedure.
 - **Guide.** Answer usage and troubleshooting questions from installed guidance, including before setup. Leave project state and approvals unchanged.
-- **Assets.** Reuse suitable formats supplied by independent skills. Store phase-specific templates and schemas in `assets/` and cross-phase formats in the corresponding `templates/` directory.
+- **Assets.** Reuse suitable formats from independent skills, including the [handoff format](../skills/capabilities/handoff/SKILL.md#content-and-format). Keep formats used by one phase in its `assets/` directory. Specify short outputs directly in the procedure. For example, `setup configure` writes the `@AGENTS.md` import in the root `CLAUDE.md`.
 
 ### Shared Responsibilities
 
@@ -119,9 +122,23 @@ Keep policy in references, reusable formats in templates and deterministic check
 | `references/git-publication.md`           | Coordinate branches, atomic commits, PRs, merge authority, post-merge checks and separately authorized exposure.                                                                          |
 | `references/trackers/`                    | Translate shared decisions into each provider's records, relationships, transitions, permissions and read-back checks.                                                                    |
 
+Group local records and remote issue descriptions under [`templates/tracking/`](#source-layout). Review each format with the maintainer before using it to create a project artifact. Use descriptive `<...>` placeholders for guidance, replace them when rendering and preserve unrelated content on later updates.
+
+| Template                               | First Use                                                | Later Uses                                                                      |
+| -------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `templates/project-instructions.md`    | `setup configure` establishes root `AGENTS.md`.          | `product` and `architecture` add links. `scaffold` completes the scope index.   |
+| `templates/feature.yaml`               | `product features` creates the feature record.           | `spec`, `plan` and `ship` add references, ticket mappings and acceptance.       |
+| `templates/tracking/local-ticket.yaml` | `plan` creates a ticket in local tracking mode.          | `build` adds tasks. `review` and `ship` record decisions and outcomes.          |
+| `templates/tracking/native-ticket.md`  | `plan` drafts the remote ticket description.             | `build` uses the approved scope and acceptance references to plan tasks.        |
+| `templates/tracking/native-task.md`    | `build <ticket-id> tasks` drafts each child description. | `build` and `review` verify the task against its criteria and expected results. |
+
+GitHub Issues and Jira Cloud share the two `native-` templates. The [tracking adapters](#tracking-adapters) publish descriptions as Markdown on GitHub and convert them to Atlassian Document Format for Jira. Manage assignment, parent relationships and status through each provider's API.
+
 ### Portable Helpers
 
 Use [Python 3.11 or later](AGENIX.md#portable-helpers), pass explicit project paths and treat the installed plugin as read-only. Pin PyYAML and other required dependencies in `scripts/requirements.txt` for local and CI use. Keep schema, dependency and evidence checks in `scripts/helpers/`. Enforce the approved [YAML subset](AGENIX.md#sources-of-truth) by extending the [safe loader](https://pyyaml.org/wiki/PyYAMLDocumentation) to reject duplicate keys and ambiguous scalars while keeping unsafe tags disabled.
+
+In S02, test parsing and shared validation with isolated fixtures. Add checks for required fields, types and relationships as each phase defines its [records](#project-artifacts). Keep these rules in the helpers so local runs and CI apply them consistently without separate `.schema.json` files.
 
 - `validate-artifacts.py` validates records, identifiers, references, coverage and dependencies offline. Use the same rules locally and in CI. Reject references outside their owning root. Compare the candidate with its baseline and applicable phase requirements to detect missing or deleted records.
 - `verify-status.py` reads Git, PR, CI and tracker evidence without modifying state. Report declared status, verified completion, dependency readiness and missing evidence separately.
@@ -352,14 +369,14 @@ Apply the [record hierarchy](AGENIX.md#record-ownership), [status mapping](AGENI
 
 - **Local.** Validate tickets against the merged feature plan and embedded tasks against the approved task plan on the ticket branch. Check the merged revision, PR and CI evidence before confirming delivery.
 - **GitHub Issues.** Use authenticated `gh` requests for issues, sub-issues, assignees, dependencies, comments and closure reasons. Detect [issue status](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses) support and recheck automated changes after assignment or PR activity. Apply the [GitHub fallback](AGENIX.md#github-issues) when detailed statuses are unavailable.
-- **Jira Cloud.** Use the local Jira Cloud REST API v3 client to resolve status IDs and categories separately for each work type. After publication, verify the work type, parent, assignee, dependency direction and mapped state.
+- **Jira Cloud.** Use the local Jira Cloud REST API v3 client to resolve status IDs and categories separately for each work type. After publication, verify the work type, parent, assignee, dependency direction and mapped status.
 
 ### Jira Access
 
-Use [HTTP Basic authentication](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/) for the developer's local script. Store the account email and expiring [scoped API token](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/) in `.agenix/credentials/jira.yaml` within the current worktree. Protect this plaintext file with owner-only access and keep it separate from application secrets.
+Use [HTTP Basic authentication](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/) for the developer's local script. Store the account email and expiring [scoped API token](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/) in `.agenix/credentials/jira.yaml` within the current worktree. Keep this plaintext file separate from application secrets. The developer manages local access through the operating system.
 
 1. **Confirm the target.** In `setup configure`, verify the site URL, [cloud ID](https://support.atlassian.com/jira/kb/retrieve-my-atlassian-sites-cloud-id/) and project key. In `setup join`, use the merged settings and verify the same target.
-2. **Prepare storage.** Check that the path is ignored, untracked and contained in the private workspace. Reject symbolic links and unsafe permissions. Create a missing file with empty `email` and `api-token` fields, preserving existing credentials on retries.
+2. **Prepare storage.** Check that the path is ignored, untracked and contained in the private workspace. Reject symbolic links, linked files and paths that escape the worktree. Create a missing file with empty `email` and `api-token` fields, preserving existing credentials on retries.
 3. **Authenticate locally.** Pause for the developer to enter missing values privately. Only the helper reads the file and constructs the authorization header in memory. Keep credentials and headers out of prompts, arguments, logs, CI and responses.
 4. **Verify access.** Confirm the active account, project ID, permissions and [Jira mappings](AGENIX.md#jira-cloud). Only `setup configure` saves shared identifiers and approved mappings in `docs/project/settings.yaml`. Report untested transitions until an authorized issue exists.
 5. **Recover access.** If the token expires or is revoked, pause affected operations. After private replacement, repeat identity, project and permission checks before resuming.

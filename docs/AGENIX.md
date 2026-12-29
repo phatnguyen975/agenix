@@ -2,7 +2,7 @@
 
 > **Status:** Approved  
 > **Version:** 1.0.0  
-> **Last Updated:** 2026-12-29
+> **Last Updated:** 2026-12-30
 
 Agenix is a plugin that combines reusable agent skills to guide a team from product requirements to verified delivery. People choose the work, resolve trade-offs and approve the results. An AI agent investigates, proposes options, implements changes and verifies each outcome against the agreed requirements.
 
@@ -235,22 +235,22 @@ A ticket or feature can finish only if at least one child delivered work and the
 
 ## Lifecycle and Readiness
 
-### Lifecycle States
+### Lifecycle Statuses
 
-The same six states apply in every tracking mode. Git records them for features and, in local mode, for tickets and tasks. Remote tickets and tasks use the [native mapping](#native-status-mapping).
+Use the same six lifecycle statuses in every tracking mode. Record `status` in Git for each feature and, in local mode, for each ticket and task. Remote tickets and tasks use the [native mapping](#native-status-mapping).
 
-| State         | Meaning                                                                                                                         |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `BLOCKED`     | Work has yet to start and a known dependency remains unmet.                                                                     |
-| `READY`       | Work has yet to start and every dependency is verified complete, or there are none.                                             |
-| `IN-PROGRESS` | A feature enters this state when its behavior specification is approved. A ticket or task enters it when implementation starts. |
-| `IN-REVIEW`   | Integrated feature acceptance or ticket review is underway, or a task awaits human verification.                                |
-| `DONE`        | The record declares success, subject to [verified completion](#completion-and-recovery).                                        |
-| `CANCELED`    | A person approved withdrawal. The item remains in the historical record.                                                        |
+| Status        | Meaning                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `BLOCKED`     | Work has yet to start and a known dependency remains unmet.                                                  |
+| `READY`       | Work has yet to start and every dependency is verified complete, or there are none.                          |
+| `IN-PROGRESS` | The feature's behavior specification has been approved, or implementation of the ticket or task has started. |
+| `IN-REVIEW`   | Integrated feature acceptance or ticket review is underway, or a task awaits human verification.             |
+| `DONE`        | The record declares success, subject to [verified completion](#completion-and-recovery).                     |
+| `CANCELED`    | A person approved withdrawal. The item remains in the historical record.                                     |
 
 Task planning alone does not start ticket implementation. A ticket stays in review while findings are addressed. An automated task can finish directly from implementation, while a manual task returns to implementation if human verification fails.
 
-Missing permissions, environment failures, unresolved decisions and failed checks can interrupt any stage. Report the obstacle and what is needed to resume. Change the lifecycle state only when the item meets the criteria for a different state. Keep review and acceptance evidence with the candidate until publication.
+Missing permissions, environment failures, unresolved decisions and failed checks can interrupt any stage. Report the obstacle and what is needed to resume. Change an item's status only when it meets the criteria for the new status. Keep review and acceptance evidence with the candidate until publication.
 
 ### Automatic Dependency Evaluation
 
@@ -258,7 +258,7 @@ Evaluate dependencies when selecting or resuming work, before publication or mer
 
 1. **Resolve the graph.** Check the selected item, its parent where applicable, the approved definitions and all dependency mappings.
 2. **Check evidence.** For feature and ticket dependencies, use the refreshed default branch and applicable PR, CI and tracker evidence. For tasks, use the ticket branch or verified native child records.
-3. **Determine readiness.** Apply the [lifecycle states](#lifecycle-states) to unstarted work. If evidence is unavailable, retain the recorded state and explain the uncertainty. Pause only actions that depend on the missing evidence.
+3. **Determine readiness.** Apply the [lifecycle statuses](#lifecycle-statuses) to unstarted work. If evidence is unavailable, retain the recorded status and explain the uncertainty. Pause only actions that depend on the missing evidence.
 4. **Report and persist.** Use computed readiness immediately without starting or closing work. Save local changes with the next authorized update to the record, avoiding a status-only commit or PR. Apply authorized remote updates and verify the result.
 
 Within one `build <ticket-id> implement` invocation, a passing local check can provisionally unblock another task when it proves the planned prerequisite. Revalidate the result after an interruption or a relevant change. Outside that batch, rely on [verified completion](#completion-and-recovery).
@@ -279,9 +279,9 @@ For remote items, put the Agenix ID in the title and the dependencies and accept
 
 ### Native Status Mapping
 
-During `setup configure`, map the [lifecycle states](#lifecycle-states) to the existing workflows for tickets and tasks. Save the status mappings in project settings. Check permissions, required fields, transitions and automation, including whether a task can close while its ticket stays open. Leave the tracker configuration unchanged.
+During `setup configure`, map the [lifecycle statuses](#lifecycle-statuses) to the existing workflows for tickets and tasks. Save the status mappings in project settings. Check permissions, required fields, transitions and automation, including whether a task can close while its ticket stays open. Leave the tracker configuration unchanged.
 
-| Agenix State  | GitHub Issue Status | Jira Status | Jira Category |
+| Agenix Status | GitHub Issue Status | Jira Status | Jira Category |
 | ------------- | ------------------- | ----------- | ------------- |
 | `BLOCKED`     | Backlog             | Blocked     | To Do         |
 | `READY`       | Todo                | To Do       | To Do         |
@@ -300,7 +300,7 @@ If detailed statuses are unavailable, use the issue state, dependency links and 
 
 #### Jira Cloud
 
-For each work type, map the six lifecycle states one-to-one to existing Jira statuses in the [categories](https://support.atlassian.com/jira-software-cloud/docs/get-started-with-team-managed-projects) shown above. Pause Jira setup if any required mapping is missing or ambiguous.
+For each work type, map the six lifecycle statuses one-to-one to existing Jira statuses in the [categories](https://support.atlassian.com/jira-software-cloud/docs/get-started-with-team-managed-projects) shown above. Pause Jira setup if any required mapping is missing or ambiguous.
 
 For unstarted work, verify the direction of [blocking links](https://support.atlassian.com/jira-software-cloud/docs/link-issues/) and synchronize `Blocked` and `To Do` with [verified dependency readiness](#automatic-dependency-evaluation). Verify the terminal status against the approved outcome and supporting evidence. For cancellation, check the approval, reason and applicable replacement IDs.
 
@@ -310,7 +310,7 @@ Use the approved tracker mappings for every publication. For Jira, reuse the sav
 
 1. **Prepare.** Check permissions, limits, required fields, mappings and relationships for the full batch. Present readable drafts and the intended actions for approval.
 2. **Assign.** Resolve the ticket's current assignee before creating tasks. If ownership is missing, ambiguous or ineligible, pause child creation. Record the approved task plan on the parent and assign each new task to the same person at creation.
-3. **Verify.** Record returned IDs immediately. Read back the assignee, parent, dependencies and mapped state, including the work type ID for Jira items. Check all pages when listing items. Resolve automation conflicts and coordinate later reassignment of open tasks explicitly.
+3. **Verify.** Record returned IDs immediately. Read back the assignee, parent, dependencies and mapped status, including the work type ID for Jira items. Check all pages when listing items. Resolve automation conflicts and coordinate later reassignment of open tasks explicitly.
 4. **Recover.** After an uncertain write, reconcile the Agenix ID, parent and returned identifiers before retrying. Recheck ownership, allow for delayed visibility and preserve successful partial writes. Stop on unresolved matches to avoid duplicates.
 
 ### Parallel Work
@@ -330,7 +330,7 @@ Each decision has one authoritative record. Update catalogs and indexes as artif
 | Project settings           | Scope, targets, languages, repository identity, tracker mappings, tool compatibility and configured release operations                          |
 | Product requirements       | Users, outcomes, journeys, constraints, measurable quality goals and exclusions                                                                 |
 | Feature catalog            | Feature IDs, record locations and navigation by requirement                                                                                     |
-| Feature record             | Outcome, priority, dependencies, lifecycle state, specification references, delivery strategy, ticket mappings and acceptance                   |
+| Feature record             | Outcome, priority, dependencies, lifecycle status, specification references, delivery strategy, ticket mappings and acceptance                  |
 | Domain model               | Shared language, business rules, responsibilities and relationships                                                                             |
 | Architecture and decisions | System and client boundaries, technology choices, trade-offs and shared design constraints                                                      |
 | Engineering conventions    | Applicable engineering rules and enforcement methods                                                                                            |
@@ -422,7 +422,7 @@ Verify that each required job ran the intended checks and passed on the relevant
 
 Record the item, acceptance criterion, check, candidate, environment, mode, actual outcome and durable result reference. Preserve the relationship between the reviewed content, implementation commits, PR revisions and merged result. Store returned IDs in the PR or tracker discussion to avoid requiring a commit to reference itself.
 
-A read-only assessment reports declared state, verified completion, dependency readiness and blockers separately. For local items, inspect Git history and the actual PR and CI results. For remote items, also verify native relationships, transitions and closure evidence.
+A read-only assessment reports declared status, verified completion, dependency readiness and blockers separately. For local items, inspect Git history and the actual PR and CI results. For remote items, also verify native relationships, transitions and closure evidence.
 
 Workflows run product checks and the read-only verifier evaluates their recorded results. Distinguish pending checks and merges from failures. Inspect results behind each reference and reuse them only while the relevant inputs, candidate and environment remain equivalent.
 
@@ -548,7 +548,7 @@ Before releasing Agenix, use isolated fixtures to test individual rules and repr
 
 - **Portability.** Exercise each host's installation, discovery, explicit selection, argument handling, on-demand guidance, scope navigation and resource access. Verify CI in a clean environment.
 - **Project coverage.** Exercise each supported product boundary, conditional outputs, design replay, real integrations, clean setup and detection of intended failures.
-- **Tracking.** Test setup, joining, permissions, task assignment, partial writes, pagination and concurrent changes across tracking modes. Verify readiness after assignment and dependency changes. Verify review, completion and cancellation against the mapped states.
+- **Tracking.** Test setup, joining, permissions, task assignment, partial writes, pagination and concurrent changes across tracking modes. Verify readiness after assignment and dependency changes. Verify review, completion and cancellation against the mapped statuses.
 - **Integrity.** Reject malformed records, unsafe references, duplicate IDs, invalid dependencies and stale evidence. Verify that amendments, replacements and recovery preserve historical decisions.
 - **Delivery.** Verify merge commits, squash and rebase against reviewed content. Exercise parallel tickets, queue and merge order changes, corrections on an open PR, pending and failed checks, interrupted publication and post-merge repair. Verify acceptance when the last ticket ships or is canceled, automatic readiness evaluation and separately authorized exposure.
 - **Distribution.** Verify dependency pins, credential isolation, documentation accuracy, provenance and licenses. Pin third-party material to reviewed revisions, preserve required notices and exclude private and development-only content.
