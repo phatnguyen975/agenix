@@ -281,14 +281,14 @@ For remote items, put the Agenix ID in the title and the dependencies and accept
 
 During `setup configure`, map the [lifecycle states](#lifecycle-states) to the existing workflows for tickets and tasks. Save the status mappings in project settings. Check permissions, required fields, transitions and automation, including whether a task can close while its ticket stays open. Leave the tracker configuration unchanged.
 
-| Agenix State  | GitHub Issue Status | Jira Category |
-| ------------- | ------------------- | ------------- |
-| `BLOCKED`     | Backlog             | To Do         |
-| `READY`       | Todo                | To Do         |
-| `IN-PROGRESS` | In progress         | In Progress   |
-| `IN-REVIEW`   | In review           | In Progress   |
-| `DONE`        | Done                | Done          |
-| `CANCELED`    | Not planned         | Done          |
+| Agenix State  | GitHub Issue Status | Jira Status | Jira Category |
+| ------------- | ------------------- | ----------- | ------------- |
+| `BLOCKED`     | Backlog             | Blocked     | To Do         |
+| `READY`       | Todo                | To Do       | To Do         |
+| `IN-PROGRESS` | In progress         | In Progress | In Progress   |
+| `IN-REVIEW`   | In review           | In Review   | In Progress   |
+| `DONE`        | Done                | Done        | Done          |
+| `CANCELED`    | Not planned         | Canceled    | Done          |
 
 Use native blocking links where available and verify them against approved dependency IDs. Where links are unavailable, evaluate the IDs directly. If a required transition is ambiguous or unavailable, pause the affected action and report the discrepancy.
 
@@ -300,17 +300,13 @@ If detailed statuses are unavailable, use the issue state, dependency links and 
 
 #### Jira Cloud
 
-Map actual project statuses to the three [Jira categories](https://support.atlassian.com/jira-cloud-administration/docs/what-is-a-workflow-status/). When two Agenix states share a native status, use the following evidence to distinguish them.
+For each work type, map the six lifecycle states one-to-one to existing Jira statuses in the [categories](https://support.atlassian.com/jira-software-cloud/docs/get-started-with-team-managed-projects) shown above. Pause Jira setup if any required mapping is missing or ambiguous.
 
-- **To Do.** Check the configured direction of [blocking links](https://support.atlassian.com/jira-software-cloud/docs/link-issues/). If B depends on A, A blocks B. Once the last prerequisite is verified complete, B can become ready without a Jira transition.
-- **In Progress.** Use the current ticket review record or a pending human verification to identify work in review.
-- **Done.** Map existing [resolution values](https://support.atlassian.com/jira-cloud-administration/docs/what-is-a-resolution-in-jira/) or distinct terminal statuses to success and cancellation according to project policy. The category alone cannot establish the outcome.
-
-If a shared terminal status has no distinct resolutions, record the outcome and supporting evidence in a comment on the item as part of the approved closure. For cancellation, include the approval, reason and replacement IDs where applicable. Verify the comment together with the terminal state. Missing or conflicting evidence leaves the outcome unverified.
+For unstarted work, verify the direction of [blocking links](https://support.atlassian.com/jira-software-cloud/docs/link-issues/) and synchronize `Blocked` and `To Do` with [verified dependency readiness](#automatic-dependency-evaluation). Verify the terminal status against the approved outcome and supporting evidence. For cancellation, check the approval, reason and applicable replacement IDs.
 
 ### Assignment and Publication
 
-Use the approved tracker mappings for every publication. For Jira, reuse the saved work type IDs and pause affected writes if the mapping is no longer valid. A ticket can appear in the tracker before its plan merges. Verify its identity and mapping against the merged plan before starting work.
+Use the approved tracker mappings for every publication. For Jira, reuse the saved work type and status IDs and pause affected writes if the mapping is no longer valid. A ticket can appear in the tracker before its plan merges. Verify its identity and mapping against the merged plan before starting work.
 
 1. **Prepare.** Check permissions, limits, required fields, mappings and relationships for the full batch. Present readable drafts and the intended actions for approval.
 2. **Assign.** Resolve the ticket's current assignee before creating tasks. If ownership is missing, ambiguous or ineligible, pause child creation. Record the approved task plan on the parent and assign each new task to the same person at creation.
@@ -426,7 +422,7 @@ Verify that each required job ran the intended checks and passed on the relevant
 
 Record the item, acceptance criterion, check, candidate, environment, mode, actual outcome and durable result reference. Preserve the relationship between the reviewed content, implementation commits, PR revisions and merged result. Store returned IDs in the PR or tracker discussion to avoid requiring a commit to reference itself.
 
-A read-only assessment reports declared state, verified completion, dependency readiness and blockers separately. For local items, inspect Git history and the actual PR and CI results. For remote items, also verify native relationships, transitions and closure evidence, including any resolution or supporting comment.
+A read-only assessment reports declared state, verified completion, dependency readiness and blockers separately. For local items, inspect Git history and the actual PR and CI results. For remote items, also verify native relationships, transitions and closure evidence.
 
 Workflows run product checks and the read-only verifier evaluates their recorded results. Distinguish pending checks and merges from failures. Inspect results behind each reference and reuse them only while the relevant inputs, candidate and environment remain equivalent.
 
@@ -552,7 +548,7 @@ Before releasing Agenix, use isolated fixtures to test individual rules and repr
 
 - **Portability.** Exercise each host's installation, discovery, explicit selection, argument handling, on-demand guidance, scope navigation and resource access. Verify CI in a clean environment.
 - **Project coverage.** Exercise each supported product boundary, conditional outputs, design replay, real integrations, clean setup and detection of intended failures.
-- **Tracking.** Test setup, joining, permissions, task assignment, partial writes, pagination and concurrent changes across tracking modes. Verify readiness after assignment and dependency changes, review under a shared status and the distinction between completed and canceled work.
+- **Tracking.** Test setup, joining, permissions, task assignment, partial writes, pagination and concurrent changes across tracking modes. Verify readiness after assignment and dependency changes. Verify review, completion and cancellation against the mapped states.
 - **Integrity.** Reject malformed records, unsafe references, duplicate IDs, invalid dependencies and stale evidence. Verify that amendments, replacements and recovery preserve historical decisions.
 - **Delivery.** Verify merge commits, squash and rebase against reviewed content. Exercise parallel tickets, queue and merge order changes, corrections on an open PR, pending and failed checks, interrupted publication and post-merge repair. Verify acceptance when the last ticket ships or is canceled, automatic readiness evaluation and separately authorized exposure.
 - **Distribution.** Verify dependency pins, credential isolation, documentation accuracy, provenance and licenses. Pin third-party material to reviewed revisions, preserve required notices and exclude private and development-only content.
