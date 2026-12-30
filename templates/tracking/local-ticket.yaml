@@ -1,0 +1,87 @@
+id: "<Ticket ID, e.g. F003-T02>"
+title: "<Concise ticket title in sentence case>"
+outcome: >-
+  <What this ticket delivers, what remains out of scope and how completion is observed>
+type: "<feature | fix | refactor | test | chore>"
+scope: "<Affected module, path or release unit in lowercase>"
+priority: "<critical | high | medium | low>"
+status: "<blocked | ready | in-progress | in-review | done | canceled>"
+assignees:
+  - "<Owner name or username. Omit assignees until assigned.>"
+depends-on:
+  - "<Prerequisite ticket ID in this feature, e.g. F003-T01. Use [] if none.>"
+covers:
+  - "<Acceptance or integration check ID covered by this ticket, e.g. AC-01>"
+
+references:
+  - source: "<Project-relative path with optional #heading or pinned HTTPS URL>"
+    focus: "<Specific section, rule, symbol or item to read. Omit if self-explanatory.>"
+    purpose: "<Why this source matters for this ticket. Omit if self-explanatory.>"
+
+tasks:
+  - id: "<Task ID, e.g. F003-T02-02. Omit tasks until build tasks.>"
+    title: "<Concise task title in sentence case>"
+    outcome: >-
+      <What this task implements and existing behavior to preserve>
+    status: "<blocked | ready | in-progress | in-review | done | canceled>"
+    depends-on:
+      - "<Prerequisite task ID in this ticket, e.g. F003-T02-01. Use [] if none.>"
+    covers:
+      - "<Acceptance or integration check ID covered by this task, e.g. AC-01>"
+    references:
+      - source: "<Project-relative path with optional #heading or pinned HTTPS URL. Omit references if none beyond ticket.>"
+        focus: "<Specific section, rule, symbol or item to read. Omit if self-explanatory.>"
+        purpose: "<Why this source matters for this task. Omit if self-explanatory.>"
+    criteria:
+      - "<Starting condition, action and observable result, refusal or threshold>"
+    verification:
+      method: "<test-first | test-after | manual>"
+      level: "<unit | component | contract | integration | system | e2e>"
+      environment: "<Target unit, platform and isolation mode>"
+      checks:
+        - "<Verified check ID. Use [] only if manual with no automated checks.>"
+      exception: >-
+        <Approval and reason for test-after. Omit unless method is test-after.>
+      procedure: >-
+        <Reproducible steps, expected observation and reviewer. Omit unless method is manual.>
+    results:
+      - revision: "<Tested commit SHA or tree hash. Omit results until checks run.>"
+        check: "<Verified check ID or manual procedure name>"
+        verdict: "<pass | fail | blocked>"
+        observed: >-
+          <Actual result, including any failure, gap or reviewer judgment>
+        environment: "<Actual runtime, browser or fixture details. Omit if same as verification environment.>"
+        references:
+          - source: "<Durable HTTPS URL or project-relative path to the evidence. Omit references if none.>"
+            focus: "<Specific job, assertion, scenario or reviewer comment. Omit if self-explanatory.>"
+    cancellation:
+      reason: >-
+        <Why this task was withdrawn. Omit cancellation unless status is canceled.>
+      affected:
+        - "<Affected sibling task ID, disposition, replacement ID and retained effects. Use [] if none.>"
+      canceled-by: "<Person who authorized cancellation>"
+      canceled-at: "<ISO 8601 date or timestamp, e.g. 2026-12-30>"
+      references:
+        - source: "<Durable HTTPS URL or project-relative path to the cancellation decision>"
+          focus: "<Specific approval or decision record. Omit if self-explanatory.>"
+
+decisions:
+  - revision: "<Reviewed commit SHA or tree hash. Omit decisions until recorded.>"
+    outcome: >-
+      <Decision scope, e.g. review approval or change request, plus findings, accepted risks and pending actions>
+    confirmed-by: "<Person who approved the decision>"
+    confirmed-at: "<ISO 8601 date or timestamp, e.g. 2026-12-30>"
+    references:
+      - source: "<Durable HTTPS URL or project-relative path to the decision>"
+        focus: "<Specific approval, review or acceptance result. Omit if self-explanatory.>"
+
+cancellation:
+  reason: >-
+    <Why this ticket was withdrawn. Omit cancellation unless status is canceled.>
+  affected:
+    - "<Affected task or dependent ticket ID, disposition, replacement ID and retained effects. Use [] if none.>"
+  canceled-by: "<Person who authorized cancellation>"
+  canceled-at: "<ISO 8601 date or timestamp, e.g. 2026-12-30>"
+  references:
+    - source: "<Durable HTTPS URL or project-relative path to the cancellation decision>"
+      focus: "<Specific approval or decision record. Omit if self-explanatory.>"
