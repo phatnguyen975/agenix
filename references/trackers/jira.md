@@ -1,64 +1,60 @@
-# Jira Cloud Tracker
+# Jira Cloud
 
-Use this guide when `tracker: jira`. Map a ticket to one configured standard issue type and a task to a configured sub-task type. The feature stays in Git.
+Scope every Jira Cloud operation to the verified site, cloud ID and project key through `jira.py`, rendering descriptions from [native-ticket.md](../../templates/tracking/native-ticket.md) and [native-task.md](../../templates/tracking/native-task.md) under the [remote publication rules](../work-items.md#remote-publication). The helper automatically converts Markdown headings, paragraphs, lists, tables, code blocks, bold, inline code and links into [Atlassian Document Format](https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/) (ADF) and enforces work-item rules, mappings and read-back checks. It sends cloud-scoped HTTPS requests to `https://api.atlassian.com/ex/jira/{cloudId}/rest/api/3` with private authentication, full pagination, bounded retries on `Retry-After` and sanitized responses.
 
-## Verify Project and Access
+## Access and Configuration
 
-- During configure, verify and record three values in the working configuration. The site URL identifies the Jira site in the browser, the Cloud ID identifies that site at the API gateway, and the project key limits operations to the intended project. An issue key identifies one ticket or subtask within the project.
-- Initialize `.agenix/credentials/jira.json` from the packaged empty template only if absent. The developer fills `email` and `api-token` privately in each worktree. Only the helper reads the file. It validates the fixed project-relative location and the credential fields before sending requests and never falls back to environment variables, dotenv or other files.
-- Use `jira.py` for approved REST v3 operations. Authenticate over certificate-verified HTTPS using HTTP Basic with the Atlassian account email and its scoped Jira Cloud API token. Append each endpoint path to the gateway base `https://api.atlassian.com/ex/jira/<cloudId>`. For example, read an issue at `https://api.atlassian.com/ex/jira/<cloudId>/rest/api/3/issue/<issueKey>`. Use the configured Jira site URL for browser links only. Use bounded timeouts and sanitized results. Supply the project and operation inputs through the calling step without exposing credential values.
+1. **Confirm the target.** During `setup configure`, verify the site URL, cloud ID and project key; during `setup join`, verify those same identifiers against merged `docs/project/settings.yaml`.
+2. **Initialize private credentials.** Keep personal credentials in `.agenix/credentials/jira.yaml` under [private workspace rules](../project-content.md#private-workspace), running `jira.py --project "<worktree>" initialize --write` to create a missing file with empty `email` and `api-token` fields while preserving existing values.
+3. **Authenticate privately.** Pause for the developer to populate an expiring [scoped API token](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/) and email locally. Only the helper reads that file and builds the HTTP Basic header in memory; never place credentials or headers in prompts, arguments, logs, CI or outputs.
+4. **Verify and recover.** Confirm caller identity, project ID, permissions and mappings; only `setup configure` persists shared IDs and mappings in `docs/project/settings.yaml`. If a token expires or is revoked, pause affected writes until private replacement and repeat identity, project and permission checks.
 
-## Setup Mapping Defaults
+## Work Types and Statuses
 
-Configure records known values and reports unresolved mappings as pending. Verify uses the defaults below to select entries from the project's Jira metadata and records their actual IDs.
+Map tickets to Jira `Task` and tasks to Jira `Subtask` by default; if either type is missing or ambiguous, propose an existing pair at the same hierarchy levels for human approval, or pause setup if no compatible pair exists. Jira Cloud assigns one owner per item (`assignee`). Resolve a one-to-one `mapping` object with `ticket` and `task` entries, each pinning its Jira work type `id` and a `statuses` map from the six lowercase Agenix statuses to Jira status IDs in the required categories, and save it in `docs/project/settings.yaml` without altering Jira configuration:
 
-| Config Field         | Default Selection                                                                                                                                                            |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `issue-types.ticket` | Standard `Story`, then standard `Task` if `Story` is unavailable.                                                                                                            |
-| `issue-types.task`   | Native `Subtask` or `Sub-task`. Verify the type can be used under the selected ticket type.                                                                                  |
-| `dependency-link`    | The `Blocks` type with `inward` when the dependent sees `is blocked by`.                                                                                                     |
-| `status-targets`     | For each issue type, use `To Do`, `In Progress`, `Done`, and an explicit `Cancelled` target. The two issue types may use different IDs.                                      |
-| `field-defaults`     | Approved shared values for required create fields that Jira does not fill. Key by `ticket` or `task`, then by Jira field ID or key. Keep issue-specific values in the draft. |
+| Agenix Status | Jira Status | Jira Category |
+| ------------- | ----------- | ------------- |
+| `blocked`     | Blocked     | To Do         |
+| `ready`       | To Do       | To Do         |
+| `in-progress` | In Progress | In Progress   |
+| `in-review`   | In Review   | In Progress   |
+| `done`        | Done        | Done          |
+| `canceled`    | Canceled    | Done          |
 
-1. Use `discover`, `link-types` and `project-statuses` for the project. Read create metadata for the selected ticket and subtask types. Check that subtasks are enabled and that token scopes and Jira permissions allow browsing and creating issues.
-2. Verify that required transitions are available and that a subtask can complete while its parent remains open. Use authorized existing issues or administrator evidence. A status ID identifies a destination. A transition ID identifies an available action on an issue.
-3. Ask the human only when a compatible mapping is unclear or a required field needs a decision. Resolve a missing cancellation target before publication.
+During setup, verify required creation and transition fields, automation (including whether a subtask can close while its parent ticket stays open) and `Blocks` link support, recording verified capabilities in project settings. Report untested transitions until an authorized issue exists.
 
-## Create and Read Issues
+## CLI Operations
 
-1. Resolve the approved Agenix ID, project, issue type, native parent and dependencies. Check existing records and obtain approved values for any required custom fields. For sub-tasks, keep the approved plan snapshot and resulting mappings in parent comments.
-2. Supply the approved summary, ADF description, labels and any issue-specific fields in the draft. For a subtask, supply the Jira issue key of its existing parent. The helper resolves project and type from config and sets `fields.parent.key`. Draft fields take precedence over shared field defaults. Keep project, issue type, parent, summary, description and labels in their dedicated inputs.
-3. Record the returned key and read back the type, parent, labels, links and current status. Traverse every page for collections. Reconcile a partial or unknown create by exact ID and parent before attempting another write. If search can still be stale and direct reads cannot resolve the outcome, leave the create unresolved.
+Invoke [jira.py](../../scripts/jira.py) with `--project "<worktree>"`, one named operation, `--site`, `--cloud`, `--key` and a JSON object on standard input (`{}` when no operation arguments apply); omit `--site`, `--cloud`, `--key` and stdin only for `initialize`. Pass the saved `mapping` in the JSON payload for configured projects to pin work type and status IDs. Every Jira API write operation (all writes except `initialize`) additionally requires `--write` plus `actor` (verified account ID from `identity`), `project_id` and `mapping`, rejecting the call if any pinned value drifted:
 
-## Helper Operations
-
-Run the installed entry point with the absolute Git worktree root and private credential path. It reads project identity from `config.agenix.json`.
-
-```bash
-python "<plugin-root>/scripts/jira.py" --project-root "<project-root>" --credentials-file ".agenix/credentials/jira.json" <operation> [operation-arguments]
+```shell
+python -B "<installation>/scripts/jira.py" --project "<worktree>" get --site "<site-url>" --cloud "<cloud-id>" --key "<project-key>"
 ```
 
-| Operation                                      | Arguments and Result                                                                                                                                                                                                                                                                                                   |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `discover`, `link-types`                       | Read project issue types and link types. For `discover --issue-type <id>`, read the create fields for that type.                                                                                                                                                                                                       |
-| `project-statuses`                             | Read status names and IDs grouped by issue type for the selected project.                                                                                                                                                                                                                                              |
-| `issue`, `children`, `comments`, `transitions` | Pass `--key <issue-key>` to read the issue or its related records.                                                                                                                                                                                                                                                     |
-| `create`, `reconcile`                          | Pass `--input <draft-path>` containing `role`, `item`, `summary`, ADF `description` and `labels`. Include `parent` for a task and optional approved native `fields`. Only use `create` for a new approved write. After an uncertain outcome, use `issue` with the returned key or `reconcile` with the original draft. |
-| `comment`                                      | Pass `--key <issue-key> --input <draft-path>` containing the ADF checkpoint. After an uncertain write, inspect existing comments first.                                                                                                                                                                                |
-| `dependency`                                   | Pass `--key <dependent-key> --prerequisite <prerequisite-key>`. The helper checks for the existing link before writing.                                                                                                                                                                                                |
-| `status`                                       | Pass `--key <issue-key> --status <agenix-status>`. Use lowercase status values. Supply `--input <draft-path>` for required native transition fields, and `--transition-id <id>` when selecting an exact transition.                                                                                                    |
+| Operation                                                                | Write | JSON Arguments                                                                                                 |
+| ------------------------------------------------------------------------ | ----- | -------------------------------------------------------------------------------------------------------------- |
+| `initialize`                                                             | Yes   | None; requires `--write` only and omits `--site`, `--cloud`, `--key` and stdin                                 |
+| `identity`, `project`, `work_types`, `statuses`, `mapping`, `link_types` | No    | `{}` (plus optional `mapping` pin)                                                                             |
+| `permissions`                                                            | No    | Optional issue `key` (checks project permissions when omitted)                                                 |
+| `fields`                                                                 | No    | `role` (`ticket` or `task`)                                                                                    |
+| `assignees`                                                              | No    | Optional `account` ID or text `query` (returns `accountId` and `displayName` without email)                    |
+| `get`, `children`, `transitions`, `history`, `comments`                  | No    | Issue `key`                                                                                                    |
+| `list`                                                                   | No    | Optional `feature` ID and/or Agenix `status`                                                                   |
+| `search`, `get_link`, `get_comment`                                      | No    | Agenix `item` (`search`); `link_id` (`get_link`); `key` and `comment_id` (`get_comment`)                       |
+| `create`                                                                 | Yes   | `item`, `title` (no ID prefix), `description`, `assignee`, optional `parent` key and `"fresh": true` first try |
+| `edit`                                                                   | Yes   | Issue `key` plus `description` and/or `title` (no ID prefix; preserves `<item>: ` prefix)                      |
+| `assign`                                                                 | Yes   | Issue `key` and assignable `account` ID, or `null` to unassign                                                 |
+| `transition`                                                             | Yes   | Issue `key` and target Agenix `status`                                                                         |
+| `comment`                                                                | Yes   | Issue `key` and Markdown `text` (idempotent by author and rendered body)                                       |
+| `link`, `unlink`                                                         | Yes   | Issue keys `blocker` and `dependent` (`Blocks` direction); `unlink` also requires verified `link_id`           |
 
-Draft paths are project-relative JSON inputs. The calling step owns ADF rendering, the approved definition and write authority. The helper saves a private create receipt under `.agenix/issues/` before sending a new issue. It retains the known native key for direct read-back. An unresolved receipt blocks another create on a search miss. Preserve it and the draft until mappings and evidence are durable.
+## Verifying Changes
 
-## Confirm Native State
+Check project permissions before each batch and issue permissions before mutating an existing item, pausing affected writes whenever saved work type or status IDs drift:
 
-| Agenix State               | Configured Target for the Issue Type                                                    |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| `READY`, `BLOCKED`         | To Do target.                                                                           |
-| `IN-PROGRESS`, `IN-REVIEW` | In Progress target.                                                                     |
-| `DONE`                     | Successful completion target in the Done category with `status:done`.                   |
-| `CANCELLED`                | Explicit cancellation target with `status:cancelled` and approved disposition evidence. |
-
-Treat the names in the table as roles. Use the discovered status IDs. If the issue already has the target status, skip the transition. Otherwise find an available transition to that exact status and supply any required transition fields. Ask the human if no eligible transition exists or several eligible transitions remain ambiguous.
-
-Read back the lifecycle label and exact native target after updates. If either write failed or is uncertain, report the transition as incomplete and reconcile the existing issue. Close tasks when verified under their approved checks. Close the ticket as complete after verified delivery.
+- **Create and edit.** Include `"fresh": true` only on the first approved `create` attempt; omit it on recovery so delayed search indexing cannot create duplicates. At subtask creation, supply the parent key and the parent's current eligible `assignee` account ID, then verify the returned key, project, work type, parent, assignee, status and rendered text.
+- **Link and unlink.** `jira.py link` verifies the created `Blocks` link direction (`blocker` blocks `dependent`) by read-back and returns its `link_id`; after an uncertain write, inspect links via `get` or `get_link` before retrying. Call `unlink` only for a verified obsolete link under an approved amendment.
+- **Live transitions.** Follow [live status synchronization](../work-items.md#lifecycle-and-live-status) on active tickets and subtasks, including closing an automated subtask to `done` once all of its required checks pass locally. Inspect available transitions and required fields for the acting user, transition by mapped destination status ID and read back status and category; pause on missing, required-field or ambiguous transitions.
+- **Ticket closure and cancellation.** Keep the ticket open in `in-review` until post-merge verification completes. Close subtasks that awaited human or PR checks once those pass, and close the ticket (`done`) or cancel any item (`canceled`) only with explicit approval and [verified completion](../verification-and-evidence.md#completion-criteria) or approved cancellation; because both map to Jira's `Done` category, verify the exact mapped status ID.
+- **Recovery.** After any lost response or timeout, inspect the issue directly by key along with its links, comments and changelog (`history`), applying [recovery](../workflow-control.md#interruption-and-completion) before retrying.

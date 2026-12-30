@@ -1,25 +1,26 @@
-# GitHub Issues Tracker
+# GitHub Issues
 
-Use this guide when `tracker: github`. A ticket is a GitHub issue and each task is a native sub-issue. The feature stays in Git.
+Use an authenticated `gh` CLI session targeting the verified repository explicitly (`owner/repo` matching `origin`). Represent each ticket as an issue and each task as a [native sub-issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/adding-sub-issues), rendering descriptions from [native-ticket.md](../../templates/tracking/native-ticket.md) and [native-task.md](../../templates/tracking/native-task.md) under the [remote publication rules](../work-items.md#remote-publication). Workflows invoke `gh` directly for repository, PR, Actions and issue operations, while [verify-status.py](../../scripts/verify-status.py) handles repeatable read-only checks; store issue numbers as string keys and preserve numeric REST issue IDs for sub-issue attachment and dependency links.
 
-## Verify Setup
+## Status Mapping
 
-Use an authenticated `gh` session and explicitly select the configured repository. Confirm issue, label and sub-issue permissions. Verify that the installed `gh issue create --help` lists `--parent`. Check current platform limits before publishing a batch. If the batch exceeds a limit, present a revised plan before creating items. Create missing lifecycle or ticket labels during approved setup. Change existing label definitions only within the approved setup scope.
+During `setup configure`, confirm account permissions, sub-issue support, assignment (`assignees` supports one or more logins), limits, automation, blocking-link support and [issue status](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses) availability, including whether a sub-issue can close while its parent remains open. Save the verified mapping and link support in `docs/project/settings.yaml` without altering repository tracker configuration; during `setup join`, verify personal access against the merged settings.
 
-## Create and Read Issues
+| Agenix Status | GitHub Issue Status | Native State          |
+| ------------- | ------------------- | --------------------- |
+| `blocked`     | Backlog             | Open                  |
+| `ready`       | Todo                | Open                  |
+| `in-progress` | In progress         | Open                  |
+| `in-review`   | In review           | Open                  |
+| `done`        | Done                | Closed as completed   |
+| `canceled`    | Not planned         | Closed as not planned |
 
-1. Resolve the approved Agenix ID, feature mapping and, for a task, the verified parent issue number. Inspect existing issues and native parentage before creating anything. Preserve the approved parent body and put the task-plan snapshot and mappings in comments.
-2. Use `gh issue create` against the configured repository with the approved title, draft body and labels. For a task, pass `--parent <issue-number>`. Keep the issue number, REST numeric ID and GraphQL node ID distinct. Record the returned issue URL and verify its parent.
-3. Use `gh issue view` to check a known issue's state, `stateReason`, labels and body. Use `gh api --paginate` with the repository-specific issue/sub-issue endpoints to enumerate the entire collection. Resolve ambiguous creates by exact ID and parent before retrying. A search miss alone is insufficient when an earlier write may have succeeded.
+- **With issue statuses.** [Update the issue](https://docs.github.com/en/rest/issues/issues#update-an-issue) via `status` alone so GitHub synchronizes `state` and `state_reason`, then read back all three fields to verify agreement. If an open issue has no mapped status, `verify-status.py` reports `declared: null`; inspect [issue dependencies](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-issue-dependencies), approved IDs and recorded evidence, pausing if the stage remains unclear.
+- **Without issue statuses.** Track nonterminal stages through open state, dependencies and discussion evidence, and close terminal issues with `state: closed` plus `state_reason: completed` (`done`) or `state_reason: not_planned` (`canceled`). Always verify `state_reason` before treating a closed issue as `done` or `canceled`.
 
-## Confirm State and Closure
+## Operations and Verification
 
-| Agenix State                                   | GitHub State                                                                                 |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `READY`, `BLOCKED`, `IN-PROGRESS`, `IN-REVIEW` | `OPEN` with the corresponding single lifecycle label.                                        |
-| `DONE`                                         | `CLOSED` with completed reason and `status:done`.                                            |
-| `CANCELLED`                                    | `CLOSED` with not-planned reason and `status:cancelled`, with approved disposition evidence. |
-
-Use `gh issue edit` to update labels or allowed metadata. Use `gh issue close --reason completed` for verified completion or `gh issue close --reason "not planned"` for approved cancellation. Read back both label and native closure reason. If only one write succeeded, report incomplete publication and reconcile the existing issue before issuing another write.
-
-A verified task can close while its parent is still open. Close a ticket as completed after verified delivery. Use non-closing PR references such as `Refs #42` to preserve that sequence.
+- **Identity and creation.** Target the verified repository and issue number, keeping issue numbers, numeric REST IDs and GraphQL node IDs distinct, and verify the Agenix ID prefix and expected parent before any write. Before creating sub-issues, read the parent ticket's `assignees`, assign each child to those same logins, attach it as a sub-issue and read back all pages; if attachment fails, preserve the child number to reconcile before retrying.
+- **Links and discussions.** Create blocking dependencies (`blocked_by`) in the verified direction when supported, reading back all pages of sub-issues, blocking links and comments. Keep task plans, reviews, results and cancellation decisions in issue comments without duplicating existing entries.
+- **Live progress.** Apply [live status updates](../work-items.md#lifecycle-and-live-status) on active issues and sub-issues, including closing an automated sub-issue to `done` once all required checks pass locally, and read back the resulting status. Because GitHub automation can move a blocked issue from `Backlog` to `Todo` on assignment or PR activity, recheck readiness and restore the verified status within authorized scope.
+- **Closure and cancellation.** Keep tickets open in `in-review` through merge and post-merge checks using non-closing references in commits and PRs. Close sub-issues that awaited human or PR checks once those pass, and close a ticket (`done`) or cancel any item (`canceled`) only with explicit approval and [verified completion](../verification-and-evidence.md#completion-criteria) or approved cancellation, reading back `state`, `state_reason` and `status`.
