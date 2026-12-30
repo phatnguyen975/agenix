@@ -1,0 +1,54 @@
+id: "<Feature ID, e.g. F003>"
+title: "<Concise feature title in title case>"
+outcome: >-
+  <Who benefits, what changes and how success is observed>
+priority: "<critical | high | medium | low>"
+status: "<blocked | ready | in-progress | in-review | done | canceled>"
+depends-on:
+  - "<Prerequisite feature ID, e.g. F001. Use [] if none.>"
+
+requirements:
+  - "<Requirement ID covered by this feature, e.g. FR-01>"
+journeys:
+  - "<Journey ID involving this feature, e.g. UJ-01. Omit if none.>"
+quality-goals:
+  - "<Quality goal ID, target, unit and condition, e.g. NFR-01. Omit if none.>"
+exclusions:
+  - "<Scope limit or responsibility owned elsewhere. Omit if none.>"
+
+references:
+  - source: "<Project-relative path with optional #heading or pinned HTTPS URL>"
+    focus: "<Specific section, rule, symbol or item to read. Omit if self-explanatory.>"
+    purpose: "<Why this source matters for this feature. Omit if self-explanatory.>"
+
+acceptance:
+  - "<Acceptance or integration check ID, e.g. AC-01. Omit until spec.>"
+
+delivery-strategy: >-
+  <Slicing approach, delivery order, integration boundaries and rationale. Omit until plan.>
+tickets:
+  - id: "<Ticket ID, e.g. F003-T01. Omit tickets until plan.>"
+    path: "<Project-relative path to the local ticket record. Omit in remote mode.>"
+    key: "<Verified remote ticket key as a string, e.g. 12 or AGX-1. Omit in local mode.>"
+    url: "<Verified remote ticket HTTPS URL. Omit in local mode.>"
+
+decisions:
+  - revision: "<Reviewed commit SHA or tree hash. Omit decisions until recorded.>"
+    outcome: >-
+      <Decision scope, e.g. whole-feature acceptance or amendment, plus residual risks or deferred checks>
+    confirmed-by: "<Person who approved the decision>"
+    confirmed-at: "<ISO 8601 date or timestamp, e.g. 2026-12-30>"
+    references:
+      - source: "<Durable HTTPS URL or project-relative path to the decision>"
+        focus: "<Specific approval, review or acceptance result. Omit if self-explanatory.>"
+
+cancellation:
+  reason: >-
+    <Why this feature was withdrawn. Omit cancellation unless status is canceled.>
+  affected:
+    - "<Affected ticket or dependent feature ID, disposition, replacement ID and retained effects. Use [] if none.>"
+  canceled-by: "<Person who authorized cancellation>"
+  canceled-at: "<ISO 8601 date or timestamp, e.g. 2026-12-30>"
+  references:
+    - source: "<Durable HTTPS URL or project-relative path to the cancellation decision>"
+      focus: "<Specific approval or decision record. Omit if self-explanatory.>"

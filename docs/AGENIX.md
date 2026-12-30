@@ -241,12 +241,12 @@ Use the same six lifecycle statuses in every tracking mode. Record `status` in G
 
 | Status        | Meaning                                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------------------ |
-| `BLOCKED`     | Work has yet to start and a known dependency remains unmet.                                                  |
-| `READY`       | Work has yet to start and every dependency is verified complete, or there are none.                          |
-| `IN-PROGRESS` | The feature's behavior specification has been approved, or implementation of the ticket or task has started. |
-| `IN-REVIEW`   | Integrated feature acceptance or ticket review is underway, or a task awaits human verification.             |
-| `DONE`        | The record declares success, subject to [verified completion](#completion-and-recovery).                     |
-| `CANCELED`    | A person approved withdrawal. The item remains in the historical record.                                     |
+| `blocked`     | Work has yet to start and a known dependency remains unmet.                                                  |
+| `ready`       | Work has yet to start and every dependency is verified complete, or there are none.                          |
+| `in-progress` | The feature's behavior specification has been approved, or implementation of the ticket or task has started. |
+| `in-review`   | Integrated feature acceptance or ticket review is underway, or a task awaits human verification.             |
+| `done`        | The record declares success, subject to [verified completion](#completion-and-recovery).                     |
+| `canceled`    | A person approved withdrawal. The item remains in the historical record.                                     |
 
 Task planning alone does not start ticket implementation. A ticket stays in review while findings are addressed. An automated task can finish directly from implementation, while a manual task returns to implementation if human verification fails.
 
@@ -254,7 +254,7 @@ Missing permissions, environment failures, unresolved decisions and failed check
 
 ### Automatic Dependency Evaluation
 
-Evaluate dependencies when selecting or resuming work, before publication or merge and when a prerequisite changes. Recheck affected direct dependents and report newly eligible work. Stored readiness can lag behind current evidence. A ticket can be `READY` before the feature plan merges, but `build` still requires the merged plan.
+Evaluate dependencies when selecting or resuming work, before publication or merge and when a prerequisite changes. Recheck affected direct dependents and report newly eligible work. Stored readiness can lag behind current evidence. A ticket can be `ready` before the feature plan merges, but `build` still requires the merged plan.
 
 1. **Resolve the graph.** Check the selected item, its parent where applicable, the approved definitions and all dependency mappings.
 2. **Check evidence.** For feature and ticket dependencies, use the refreshed default branch and applicable PR, CI and tracker evidence. For tasks, use the ticket branch or verified native child records.
@@ -283,12 +283,12 @@ During `setup configure`, map the [lifecycle statuses](#lifecycle-statuses) to t
 
 | Agenix Status | GitHub Issue Status | Jira Status | Jira Category |
 | ------------- | ------------------- | ----------- | ------------- |
-| `BLOCKED`     | Backlog             | Blocked     | To Do         |
-| `READY`       | Todo                | To Do       | To Do         |
-| `IN-PROGRESS` | In progress         | In Progress | In Progress   |
-| `IN-REVIEW`   | In review           | In Review   | In Progress   |
-| `DONE`        | Done                | Done        | Done          |
-| `CANCELED`    | Not planned         | Canceled    | Done          |
+| `blocked`     | Backlog             | Blocked     | To Do         |
+| `ready`       | Todo                | To Do       | To Do         |
+| `in-progress` | In progress         | In Progress | In Progress   |
+| `in-review`   | In review           | In Review   | In Progress   |
+| `done`        | Done                | Done        | Done          |
+| `canceled`    | Not planned         | Canceled    | Done          |
 
 Use native blocking links where available and verify them against approved dependency IDs. Where links are unavailable, evaluate the IDs directly. If a required transition is ambiguous or unavailable, pause the affected action and report the discrepancy.
 
@@ -471,7 +471,7 @@ Use non-closing issue references in commits and PRs. Check links and automation 
 
 Before opening an implementation PR or resuming delivery on an existing one, confirm that the approved scope is covered, dependencies are complete, review is current and required local and human checks pass. Include any required feature acceptance in the same delivery decision. List outstanding CI checks by the stage at which they can run.
 
-In local mode, include proposed `DONE` values for the ticket and any tasks awaiting PR checks in the implementation PR. In remote modes, keep the ticket open through merge and follow the [completion criteria](#completion-and-recovery) before closing it.
+In local mode, include proposed `done` values for the ticket and any tasks awaiting PR checks in the implementation PR. In remote modes, keep the ticket open through merge and follow the [completion criteria](#completion-and-recovery) before closing it.
 
 ### Identifying the Last Ticket
 
@@ -488,7 +488,7 @@ When canceling the last open ticket, apply the [coverage requirements](#approved
 
 Test the proposed changes together with the current default branch. Verify the approved outcome across all tickets, including shared quality goals, real integrations and manual acceptance. Exercise distinct applicable ticket checks and feature journeys in isolation from real users and production resources. Record why any historical checks no longer apply.
 
-Present the integrated result, evidence, pending CI jobs and residual risks for human acceptance. After local checks pass and a person accepts the result, include the feature record with proposed `DONE` in the same PR. If the base or queue changes the integrated result, repeat affected checks and renew acceptance for material changes.
+Present the integrated result, evidence, pending CI jobs and residual risks for human acceptance. After local checks pass and a person accepts the result, include the feature record with proposed `done` in the same PR. If the base or queue changes the integrated result, repeat affected checks and renew acceptance for material changes.
 
 For findings within an open implementation ticket, return to `build` and `review`. If the feature needs additional tickets, revisit `plan` and reassess which ticket will finish it. An otherwise complete ticket can ship independently once the revised plan merges and unfinished behavior remains isolated.
 
@@ -498,9 +498,9 @@ Apply the same completion criteria in every tracking mode. Tasks can finish duri
 
 1. **Tasks before merge.** For each required task, verify the committed implementation, passing checks and any required human acceptance. Reconcile outstanding PR checks, close eligible remote tasks and verify that each owning record confirms success. Confirm the [merge requirements](#merge-authority).
 2. **Ticket after merge.** Verify the integrated revision and revalidate affected behavior if it differs from the tested result. Confirm required post-merge checks, then close the remote ticket where applicable. Verify successful completion in the merged local record or through the [native mapping](#native-status-mapping).
-3. **Feature after ticket verification.** Confirm that every required ticket is complete and the merged feature record declares `DONE`. Verify that [whole-feature acceptance](#whole-feature-acceptance) covers the actual integrated result and that all required feature checks have passed.
+3. **Feature after ticket verification.** Confirm that every required ticket is complete and the merged feature record declares `done`. Verify that [whole-feature acceptance](#whole-feature-acceptance) covers the actual integrated result and that all required feature checks have passed.
 
-Reevaluate [dependent work](#automatic-dependency-evaluation) as each prerequisite reaches verified completion. Pending or failed checks, missing evidence or an unconfirmed tracker update leave completion unverified even if a record says `DONE`. Report the obstacle, withhold dependent work and exposure, and resume verification or tracker updates from the last confirmed result.
+Reevaluate [dependent work](#automatic-dependency-evaluation) as each prerequisite reaches verified completion. Pending or failed checks, missing evidence or an unconfirmed tracker update leave completion unverified even if a record says `done`. Report the obstacle, withhold dependent work and exposure, and resume verification or tracker updates from the last confirmed result.
 
 - **Finding before merge.** Return new findings to `review`. For a known fix, follow the [review decision](#review) to select the build step. Publish the approved fix on the ticket branch, review the revised candidate and resume `ship` on the same PR.
 - **Defect after merge.** Preserve the failure against its original revision. Use `plan` to approve a linked repair ticket against the merged baseline. Link it to the original ticket without making its execution depend on that ticket's closure.
