@@ -1,14 +1,36 @@
-"""Validate managed project artifacts at an explicit stage.
+"""Validate project records offline, optionally at a phase boundary."""
 
-Usage:
-    python "<script-path>" --project-root "<absolute-project-root>" --stage "<stage>"
-    python "<script-path>" --project-root "<absolute-project-root>" --stage "<stage>" --item "<item-id>"
+from helpers.cli import main, parser
+from helpers.core import Record, project, require
+from helpers.records import PHASES, Records, document
 
-Select the stage for the current gate. Supply the owning item ID when the stage
-requires one. Resolve placeholders before invoking. Run with --help for options.
-"""
 
-from helpers.cli import main, validate
+def execute() -> Record:
+    arg = parser(__doc__ or "Validate artifacts")
+    arg.add_argument("--baseline", help="Full Git commit SHA to compare")
+    arg.add_argument("--phase", choices=PHASES)
+    arg.add_argument("--scope", help="Full feature or ticket ID")
+    arg.add_argument(
+        "--record",
+        help="One rendered YAML or Markdown file, relative to the project root",
+    )
+    args = arg.parse_args()
+    root = project(args.project)
+    if args.record:
+        require(
+            not (args.baseline or args.scope or args.phase),
+            "Use --record independently",
+        )
+        document(root, args.record)
+        return {"ok": True, "record": args.record}
+    records = Records(root, args.phase, args.scope, args.baseline)
+    records.validate()
+    return {
+        "ok": True,
+        "artifacts": sorted(records.documents),
+        "items": sorted(records.items),
+    }
+
 
 if __name__ == "__main__":
-    raise SystemExit(main(validate))
+    main(execute)

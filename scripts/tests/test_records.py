@@ -1,0 +1,612 @@
+import os
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from helpers.core import Invalid, Record, Unavailable, inside, iso_date, project
+from helpers.records import (
+    CATALOG,
+    ENVIRONMENT,
+    SETTINGS,
+    Records,
+    document,
+    graph,
+    references,
+)
+from helpers.workspace import credentials, draft, private_path
+from helpers.yaml_io import load
+
+from .support import Case
+
+
+class YamlTests(unittest.TestCase):
+    def test_types(self) -> None:
+        data = load(
+            'items: [true, false, null, -42, 2.5, 2e3, "01", "yes", "On", "2026-01-01", Việt]'.encode()
+        )
+        self.assertEqual(
+            data["items"],
+            [
+                True,
+                False,
+                None,
+                -42,
+                2.5,
+                2000.0,
+                "01",
+                "yes",
+                "On",
+                "2026-01-01",
+                "Việt",
+            ],
+        )
+        self.assertIs(type(data["items"][0]), bool)
+
+    def test_multiline_folded_scalar(self) -> None:
+        data = load(b"outcome: >-\n  First sentence.\n  Second sentence.\n\n  Second paragraph.\n")
+        self.assertEqual(data["outcome"], "First sentence. Second sentence.\nSecond paragraph.")
+
+    def test_invalid(self) -> None:
+        for raw in [
+            b"",
+            b"[]",
+            b"2: true",
+            b"key:",
+            b"k: 1\nk: 2",
+            b"a: {a: 1, a: 1}",
+            b"x: [",
+            b"---\nx: 2\n---\nx: 3",
+            b"x: \xff",
+            b"v: !!str 3",
+            b"v: &v [*v]",
+            b"x: {<<: 1}",
+            b"a: *missing",
+            b"x: !tag hi",
+        ]:
+            with self.subTest(raw=raw), self.assertRaises(Invalid):
+                load(raw)
+
+    def test_ambiguous(self) -> None:
+        for token in [
+            "01",
+            "0xFF",
+            "on",
+            "False",
+            "YES",
+            "2025-01-01",
+            "1:30",
+            "1_000",
+            ".inf",
+            "~",
+            "+2",
+            "1e99999",
+            ".Nan",
+            "12.",
+        ]:
+            with self.subTest(token=token), self.assertRaises(Invalid):
+                load(f"value: {token}".encode())
+
+    def test_iso_dates(self) -> None:
+        for good in ("2026-12-30", "2026-12-30T07:30:00Z", "2026-12-30T07:30:00+07:00"):
+            self.assertEqual(iso_date(good, "date"), good)
+        for bad in (
+            "",
+            " 2026-12-30",
+            "2026-13-01",
+            "30-12-2026",
+            "20261230",
+            20261230,
+        ):
+            with self.subTest(bad=bad), self.assertRaises(Invalid):
+                iso_date(bad, "date")
+
+
+class WorkspaceTests(Case):
+    def test_escapes(self) -> None:
+        for ref in (
+            "../out",
+            "a/../b",
+            "a//b",
+            "C:/data",
+            r"a\b",
+            "/absolute",
+            ".git/config",
+            ".AGENIX/private",
+            "name:stream",
+            "con.txt",
+            "folder./a",
+        ):
+            with self.subTest(ref=ref), self.assertRaises(Invalid):
+                inside(self.root, ref)
+        with self.assertRaises(Invalid):
+            project(self.write("sub/file", "").parent)
+
+    def test_private(self) -> None:
+        for kind in ("issues", "pull-requests", "reviews"):
+            self.assertEqual(draft(self.root, kind, "F003-T02", kind), kind)
+        draft(self.root, "issues", "F003-T02-01", "Một")
+        self.assertEqual(draft(self.root, "pull-requests", "F003-spec", "Spec"), "Spec")
+        with self.assertRaises(Invalid):
+            draft(self.root, "pull-requests", "F01-spec", "Bad ID")
+        self.git("switch", "-qc", "other")
+        with self.assertRaises(FileExistsError):
+            draft(self.root, "issues", "F003-T02", "overwritten")
+        self.assertEqual(draft(self.root, "issues", "F003-T02-01"), "Một")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.git("add", "-f", ".agenix/drafts/issues/F003-T02.md")
+        with self.assertRaises(Invalid):
+            draft(self.root, "issues", "F003-T02")
+        self.write(".gitignore", "")
+        with self.assertRaises((Invalid, Unavailable)):
+            private_path(self.root, "scratch/results")
+
+    def test_link(self) -> None:
+        original = self.write(".agenix/scratch/one", "content")
+        os.link(original, original.parent / "two")
+        with self.assertRaises(Invalid):
+            private_path(self.root, "scratch/one")
+        with (
+            patch.object(Path, "is_symlink", return_value=True),
+            self.assertRaises(Invalid),
+        ):
+            inside(self.root, ".gitignore")
+
+    def test_storage(self) -> None:
+        with patch.dict(os.environ, {"CI": ""}):
+            path = credentials(self.root, initialize=True)
+            self.assertEqual(load(path.read_bytes()), {"email": "", "api-token": ""})
+            before = path.stat().st_mtime_ns
+            credentials(self.root, initialize=True)
+            self.assertEqual(path.stat().st_mtime_ns, before)
+        with patch.dict(os.environ, {"CI": "true"}), self.assertRaises(Invalid):
+            credentials(self.root)
+
+    def test_private_file_is_preserved(self) -> None:
+        with patch.dict(os.environ, {"CI": ""}):
+            path = self.write(".agenix/credentials/jira.yaml", "fixture content")
+            before = path.stat()
+            self.assertEqual(credentials(self.root, initialize=True), path)
+            self.assertEqual(path.stat().st_mode, before.st_mode)
+            self.assertEqual(path.stat().st_mtime_ns, before.st_mtime_ns)
+            self.assertEqual(path.read_text(encoding="utf8"), "fixture content")
+            self.git("add", "-f", ".agenix/credentials/jira.yaml")
+            with self.assertRaises(Invalid):
+                credentials(self.root)
+
+    def test_generic_cli(self) -> None:
+        self.write("custom.yaml", {"operations": [{"id": "run", "path": ".gitignore"}]})
+        self.cli("validate-artifacts.py", "--record", "custom.yaml")
+        self.write("custom.yaml", "id: 1\nid: 1")
+        self.cli("validate-artifacts.py", "--record", "custom.yaml", expect=1)
+        self.cli("jira.py", "initialize", expect=1)
+        self.cli("jira.py", "create", stdin="{}", expect=1)
+        self.cli(
+            "validate-artifacts.py",
+            "--record",
+            "custom.yaml",
+            "--phase",
+            "setup",
+            expect=1,
+        )
+        self.cli("jira.py", "identity", stdin="not-json", expect=2)
+        self.assertFalse((self.root / ".agenix").exists())
+
+
+FEATURE_FILE = "docs/features/F001/feature.yaml"
+TICKET_FILE = "docs/features/F001/tickets/F001-T01.yaml"
+
+
+class RecordsCase(Case):
+    def setUp(self) -> None:
+        super().setUp()
+        self.write(SETTINGS, {"tracking": "local", "repository": "example/demo"})
+        self.write(ENVIRONMENT, {"operations": [{"id": "unit"}]})
+        self.write(CATALOG, {"features": [{"id": "F001", "path": FEATURE_FILE}]})
+        self.write("docs/PRD.md", "# Product\n\n## Search\n\nFR-01\n")
+        self.write("docs/features/F001/spec.md", "# Search\n\nAC-01\n")
+        self.task: Record = {
+            "id": "F001-T01-01",
+            "title": "Build search index",
+            "outcome": "Build the search index while keeping existing lookups intact.",
+            "status": "ready",
+            "depends-on": [],
+            "covers": ["AC-01"],
+            "criteria": ["Given sample docs, searching returns matching IDs."],
+            "verification": {
+                "method": "test-first",
+                "level": "unit",
+                "environment": "api / isolated",
+                "checks": ["unit"],
+            },
+        }
+        self.ticket: Record = {
+            "id": "F001-T01",
+            "title": "Implement search index",
+            "outcome": "Deliver search indexing; UI stays out of scope.",
+            "type": "feature",
+            "scope": "core",
+            "priority": "high",
+            "status": "ready",
+            "assignees": ["owner"],
+            "depends-on": [],
+            "covers": ["AC-01"],
+            "references": [{"source": "docs/features/F001/spec.md#search", "focus": "AC-01"}],
+            "tasks": [self.task],
+        }
+        self.feature: Record = {
+            "id": "F001",
+            "title": "Product Search",
+            "outcome": "Users can find items by keyword.",
+            "priority": "high",
+            "status": "in-progress",
+            "depends-on": [],
+            "requirements": ["FR-01"],
+            "references": [
+                {"source": "docs/PRD.md#search", "focus": "FR-01"},
+                {"source": "docs/features/F001/spec.md#search", "focus": "AC-01"},
+            ],
+            "acceptance": ["AC-01"],
+            "delivery-strategy": "Deliver core search indexing in one vertical slice.",
+            "tickets": [{"id": "F001-T01", "path": TICKET_FILE}],
+        }
+        self.save()
+
+    def save(self) -> None:
+        self.write(TICKET_FILE, self.ticket)
+        self.write(FEATURE_FILE, self.feature)
+
+
+class ValidationTests(RecordsCase):
+    def test_baseline(self) -> None:
+        base = self.commit()
+        self.task["status"] = "in-progress"
+        self.save()
+        self.cli(
+            "validate-artifacts.py",
+            "--phase",
+            "build",
+            "--scope",
+            "F001-T01",
+            "--baseline",
+            base,
+        )
+        self.task["criteria"] = ["Different"]
+        self.save()
+        self.cli("validate-artifacts.py", "--baseline", base, expect=1)
+        self.write(TICKET_FILE, {k: v for k, v in self.ticket.items() if k != "tasks"})
+        self.cli("validate-artifacts.py", "--baseline", base, expect=1)
+        self.task["criteria"] = ["Given sample docs, searching returns matching IDs."]
+        self.save()
+        (self.root / ENVIRONMENT).unlink()
+        self.assertIn("Deleted", self.cli("validate-artifacts.py", "--baseline", base, expect=1))
+
+    def test_graph(self) -> None:
+        for deps in [["F002"], ["F001"]]:
+            with self.assertRaises(Invalid):
+                graph({"F001": {"status": "ready", "depends-on": deps}})
+        for status in ("ready", "canceled"):
+            with self.assertRaises(Invalid):
+                graph(
+                    {
+                        "F001": {"status": "ready", "depends-on": ["F002"]},
+                        "F002": {
+                            "status": status,
+                            "depends-on": ["F001"] if status == "ready" else [],
+                        },
+                    }
+                )
+        with self.assertRaisesRegex(Invalid, "Human-only prerequisite"):
+            graph(
+                {
+                    "F001-T01-01": {
+                        "status": "ready",
+                        "depends-on": [],
+                        "verification": {"method": "manual", "checks": []},
+                    },
+                    "F001-T01-02": {
+                        "status": "ready",
+                        "depends-on": ["F001-T01-01"],
+                        "verification": {"method": "test-first", "checks": ["unit"]},
+                    },
+                }
+            )
+
+    def test_coverage_and_enums(self) -> None:
+        for key, value in (
+            ("covers", ["AC-02"]),
+            ("status", "canceled"),
+            ("status", "READY"),
+            ("depends-on", ["F002-T01-02"]),
+            ("depends-on", ["F001-T01-01"]),
+            ("id", "F01-T1-1"),
+            ("id", 2),
+            ("criteria", []),
+            ("unknown", "bad"),
+            ("assignee", "owner"),
+        ):
+            with self.subTest(field=key, value=value), self.assertRaises(Invalid):
+                self.write(TICKET_FILE, {**self.ticket, "tasks": [{**self.task, key: value}]})
+                Records(self.root).validate()
+        for verification in (
+            {**self.task["verification"], "checks": []},
+            {**self.task["verification"], "method": "test-after"},
+            {**self.task["verification"], "method": "manual"},
+            {**self.task["verification"], "level": "manual"},
+            {**self.task["verification"], "exception": "Not test-after"},
+            {**self.task["verification"], "procedure": "Not manual"},
+        ):
+            with self.subTest(verification=verification), self.assertRaises(Invalid):
+                self.write(
+                    TICKET_FILE,
+                    {
+                        **self.ticket,
+                        "tasks": [{**self.task, "verification": verification}],
+                    },
+                )
+                Records(self.root).validate()
+        for change in (
+            {"tasks": [self.task, self.task]},
+            {"status": "done"},
+            {"status": "CANCELLED"},
+            {"id": "F001-T02"},
+            {"type": "docs"},
+            {"scope": "Core"},
+            {"priority": "urgent"},
+            {"assignees": []},
+            {"extra": True},
+        ):
+            with self.subTest(change=change), self.assertRaises(Invalid):
+                self.write(TICKET_FILE, {**self.ticket, **change})
+                Records(self.root).validate()
+
+    def test_valid_test_after_and_manual_tasks(self) -> None:
+        self.ticket["tasks"] = [
+            self.task,
+            {
+                **self.task,
+                "id": "F001-T01-02",
+                "verification": {
+                    "method": "test-after",
+                    "level": "system",
+                    "environment": "cli / isolated",
+                    "checks": ["unit"],
+                    "exception": "Approved during task planning for exploratory CLI wiring.",
+                },
+            },
+            {
+                **self.task,
+                "id": "F001-T01-03",
+                "verification": {
+                    "method": "manual",
+                    "level": "e2e",
+                    "environment": "web / desktop",
+                    "checks": [],
+                    "procedure": "Run checkout flow and verify visual focus order with reviewer.",
+                },
+            },
+        ]
+        self.save()
+        Records(self.root).validate()
+
+    def test_later_phase(self) -> None:
+        (self.root / ENVIRONMENT).unlink()
+        Records(self.root, "product").validate()
+        with self.assertRaises(Invalid):
+            Records(self.root, "scaffold").validate()
+        self.write(CATALOG, {"features": []})
+        with self.assertRaises(Invalid):
+            Records(self.root).validate()
+
+    def test_selection(self) -> None:
+        self.write("docs/features/F002/feature.yaml", "invalid: [")
+        Records(self.root, scope="F001-T01").validate(selected_only=True)
+        with self.assertRaises(Invalid):
+            Records(self.root).validate()
+        self.feature["depends-on"] = ["F002"]
+        self.save()
+        with self.assertRaises(Invalid):
+            Records(self.root, scope="F001-T01").validate(selected_only=True)
+
+    def test_history_decisions_and_results(self) -> None:
+        results: list[Record] = [
+            {
+                "revision": "a" * 40,
+                "check": "unit",
+                "verdict": "fail",
+                "observed": "Expected assertion failed in TDD red phase.",
+            }
+        ]
+        self.task["results"] = results
+        self.ticket["decisions"] = [
+            {
+                "revision": "a" * 40,
+                "outcome": "Approved task plan.",
+                "confirmed-by": "reviewer",
+                "confirmed-at": "2026-12-30",
+                "references": [{"source": "https://example.org/pr/1", "focus": "comment 1"}],
+            }
+        ]
+        self.save()
+        base = self.commit()
+        self.task["results"].append(
+            {
+                "revision": "b" * 40,
+                "check": "unit",
+                "verdict": "pass",
+                "observed": "All unit assertions passed.",
+                "environment": "api / isolated",
+                "references": [{"source": "https://example.org/run/2"}],
+            }
+        )
+        self.save()
+        Records(self.root, baseline=base).validate()
+        self.task["results"].pop(0)
+        self.save()
+        with self.assertRaises(Invalid):
+            Records(self.root, baseline=base).validate()
+
+    def test_markdown_and_code_placeholders(self) -> None:
+        self.write(
+            "AGENTS.md",
+            "# Project\n\nRead [settings](docs/project/settings.yaml) or <https://example.org>.\n"
+            "Use `Array<string>` and `ship <ticket-id>`.\n\n"
+            "```ts\nconst items: Array<number> = []; // <!-- example -->\n```\n",
+        )
+        self.cli("validate-artifacts.py", "--record", "AGENTS.md")
+        for body in (
+            "<Replace me>",
+            "<!-- Private -->",
+            "[Broken](missing.md)",
+            "[Unsafe](.agenix/scratch/a)",
+        ):
+            self.write("AGENTS.md", body)
+            self.cli("validate-artifacts.py", "--record", "AGENTS.md", expect=1)
+
+    def test_references(self) -> None:
+        references(self.root, {"references": ["docs/features/F001/spec.md#search"]})
+        for key in ("id", "ticket-id", "project-id"):
+            with self.assertRaises(Invalid):
+                references(self.root, {key: 123})
+        for ref in (
+            "<path>",
+            "missing",
+            "../other",
+            "docs/features/F001/spec.md#unknown",
+        ):
+            with self.assertRaises(Invalid):
+                references(self.root, {"references": [ref]})
+
+    def test_precise_references(self) -> None:
+        target = "docs/PRD.md#payment-rules"
+        self.write("docs/PRD.md", "# Rules\n\n## Payment Rules\n\nR-17\nR-18\n")
+        refs = [
+            {"source": target, "focus": "R-17", "purpose": "Partial refund"},
+            {"source": target, "focus": "R-18"},
+        ]
+        self.feature["references"] = [*refs, "docs/features/F001/spec.md#search"]
+        self.ticket["references"] = refs
+        self.task["results"] = [
+            {
+                "revision": "abc",
+                "check": "unit",
+                "verdict": "pass",
+                "observed": "pass",
+                "references": [{"source": "https://example.org/report", "focus": "case 2"}],
+            }
+        ]
+        self.save()
+        Records(self.root).validate()
+        for bad in (
+            [{"source": target, "focus": ""}],
+            [{"source": target, "purpose": False}],
+            [{"source": "../outside"}],
+            [{"focus": "R-17"}],
+            [{"source": target, "fokus": "R-17"}],
+            [{"source": target, "purpose": "<Confirm>"}],
+            [refs[0], refs[0]],
+            [target, {"source": target}],
+        ):
+            with self.subTest(ref=bad), self.assertRaises(Invalid):
+                references(self.root, {"references": bad})
+
+    def test_markdown_fragments(self) -> None:
+        self.write("rules.md", "# Kiểm tra\n~~~text\n## Example\n~~~\n## Limits\n## Limits\n")
+        references(
+            self.root,
+            {"references": ["rules.md#ki%E1%BB%83m-tra", "rules.md#limits-1"]},
+        )
+        document(self.root, "rules.md")
+        for target in (
+            "rules.md#",
+            "rules.md#example",
+            "rules.md#limits-2",
+            "docs/features/catalog.yaml#missing",
+        ):
+            with self.subTest(target=target), self.assertRaises(Invalid):
+                references(self.root, {"references": [{"source": target, "focus": "row 4"}]})
+
+    def test_jira_mapping(self) -> None:
+        (self.root / TICKET_FILE).unlink()
+        (self.root / TICKET_FILE).parent.rmdir()
+        self.write(
+            SETTINGS,
+            {
+                "tracking": "jira",
+                "jira": {
+                    "site-url": "https://example.atlassian.net",
+                    "project-key": "EX",
+                },
+            },
+        )
+        self.feature["tickets"] = [
+            {
+                "id": "F001-T01",
+                "key": "EX-12",
+                "url": "https://example.atlassian.net/browse/EX-12",
+            }
+        ]
+        self.write(FEATURE_FILE, self.feature)
+        Records(self.root).validate()
+        self.feature["tickets"] = [
+            {
+                "id": "F001-T01",
+                "key": "XX-12",
+                "url": "https://example.atlassian.net/browse/XX-12",
+            }
+        ]
+        self.write(FEATURE_FILE, self.feature)
+        with self.assertRaises(Invalid):
+            Records(self.root).validate()
+
+    def test_cancellation(self) -> None:
+        self.ticket["tasks"].append(
+            {
+                **self.task,
+                "id": "F001-T01-02",
+                "status": "canceled",
+                "cancellation": {
+                    "reason": "Duplicate",
+                    "affected": [],
+                    "canceled-by": "maintainer",
+                    "canceled-at": "2026-12-30",
+                    "references": [{"source": "https://example.org/pr/9"}],
+                },
+            }
+        )
+        self.save()
+        Records(self.root).validate()
+        self.task["depends-on"] = ["F001-T01-02"]
+        self.save()
+        with self.assertRaisesRegex(Invalid, "Canceled prerequisite"):
+            Records(self.root).validate()
+
+    def test_remote(self) -> None:
+        (self.root / TICKET_FILE).unlink()
+        (self.root / TICKET_FILE).parent.rmdir()
+        self.write(SETTINGS, {"tracking": "github", "repository": "example/demo"})
+        self.feature["tickets"] = [
+            {
+                "id": "F001-T01",
+                "key": "12",
+                "url": "https://github.com/example/demo/issues/12",
+            }
+        ]
+        self.write(FEATURE_FILE, self.feature)
+        Records(self.root).validate()
+        for bad in (
+            {
+                "id": "F001-T01",
+                "key": 12,
+                "url": "https://github.com/example/demo/issues/12",
+            },
+            {
+                "id": "F001-T01",
+                "path": TICKET_FILE,
+                "key": "12",
+                "url": "https://github.com/example/demo/issues/12",
+            },
+        ):
+            self.feature["tickets"] = [bad]
+            self.write(FEATURE_FILE, self.feature)
+            with self.assertRaises(Invalid):
+                Records(self.root).validate()

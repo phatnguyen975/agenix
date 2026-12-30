@@ -1,220 +1,176 @@
-"""Strict input, contained paths and read-only Git access."""
+"""Common boundaries for untrusted project data and external commands."""
 
-import argparse
+import datetime
 import json
 import os
 import re
 import subprocess
-from functools import cache
-from pathlib import Path, PureWindowsPath
-from urllib.parse import urlsplit
+from pathlib import Path
+from typing import Any
+
+Record = dict[str, Any]
+MAX_BYTES = 4 * 1024 * 1024
+FEATURE = r"F(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2,})"
+NUMBER = r"(?:0[1-9]|[1-9][0-9]+)"
+TICKET = FEATURE + "-T" + NUMBER
+TASK = TICKET + "-" + NUMBER
+ITEM = rf"(?:{FEATURE}|{TICKET}|{TASK})"
+SHA = r"[0-9a-f]{40}"
+STATUSES = ("blocked", "ready", "in-progress", "in-review", "done", "canceled")
+TERMINAL_STATUSES = ("done", "canceled")
+PRIORITIES = ("critical", "high", "medium", "low")
+TICKET_TYPES = ("feature", "fix", "refactor", "test", "chore")
+METHODS = ("test-first", "test-after", "manual")
+TEST_LEVELS = ("unit", "component", "contract", "integration", "system", "e2e")
+VERDICTS = ("pass", "fail", "blocked")
 
 
 class Invalid(ValueError):
-    """Input or evidence contradicts the expected contract."""
+    """A precondition failed before a write."""
 
 
-class Unavailable(Exception):
-    """A prerequisite could not be evaluated."""
+class Unavailable(RuntimeError):
+    """Missing evidence or an uncertain remote outcome. Reconcile before retry."""
 
 
-def unique_pairs(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise Invalid(f"Duplicate JSON key: {key}")
-        result[key] = value
+def require(condition: object, message: str) -> None:
+    if not condition:
+        raise Invalid(message)
+
+
+def match(pattern: str, value: object, field: str) -> str:
+    if not isinstance(value, str) or not re.fullmatch(pattern, value):
+        raise Invalid(f"Invalid {field}")
+    return value
+
+
+def choice(value: object, allowed: tuple[str, ...], field: str) -> str:
+    if not isinstance(value, str) or value not in allowed:
+        raise Invalid(f"Invalid {field}")
+    return value
+
+
+def iso_date(value: object, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise Invalid(f"Invalid {field}")
+    raw = value.strip()
+    if raw != value:
+        raise Invalid(f"Invalid {field}")
+    try:
+        if len(raw) == 10:
+            datetime.date.fromisoformat(raw)
+        else:
+            parsed = datetime.datetime.fromisoformat(raw)
+            require("T" in raw or " " in raw, f"Invalid {field}")
+            require(parsed.year >= 1970, f"Invalid {field}")
+    except ValueError:
+        raise Invalid(f"Invalid {field}") from None
+    return raw
+
+
+def mapping(value: object, field: str = "record") -> Record:
+    if not isinstance(value, dict) or any(not isinstance(k, str) for k in value):
+        raise Invalid(f"Expected a mapping for {field}")
+    return value
+
+
+def rows(value: object, field: str = "items") -> list[Record]:
+    if not isinstance(value, list):
+        raise Invalid(f"Expected a list for {field}")
+    return [mapping(row, field) for row in value]
+
+
+def one(values: list[Record], field: str) -> Record:
+    require(len(values) == 1, f"Missing or ambiguous {field}")
+    return values[0]
+
+
+def unique(pairs: list[tuple[str, Any]]) -> Record:
+    result = dict(pairs)
+    require(len(result) == len(pairs), "Duplicate key")
     return result
 
 
-def finite_number(value):
-    number = float(value)
-    if not -float("inf") < number < float("inf"):
-        raise Invalid("Non-finite JSON number")
-    return number
-
-
-def strict_json(raw):
+def decode(data: bytes) -> Any:
     try:
-        return json.loads(
-            raw.decode("utf-8"),
-            object_pairs_hook=unique_pairs,
-            parse_constant=finite_number,
-            parse_float=finite_number,
-        )
-    except Invalid:
-        raise
-    except (ValueError, RecursionError) as exc:
-        raise Invalid("Expected strict UTF-8 JSON") from exc
+        return json.loads(data.decode("utf-8"), object_pairs_hook=unique)
+    except (ValueError, RecursionError):
+        raise Unavailable("Invalid JSON response") from None
 
 
-def read_json(path):
-    try:
-        return strict_json(path.read_bytes())
-    except OSError as exc:
-        raise Unavailable(f"Cannot read {path.name}") from exc
-
-
-def contained(root, relative, *, private=False):
-    parts = relative.split("/")
-    if (
-        not relative
-        or PureWindowsPath(relative).drive
-        or any(
-            part in {"", ".."}
-            or part.endswith((" ", "."))
-            and part != "."
-            or any(ord(ch) < 32 or ch in '\\:*?"<>|' for ch in part)
-            or re.fullmatch(
-                r"(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9\u00b9\u00b2\u00b3])",
-                part.partition(".")[0].rstrip().upper(),
-            )
-            for part in parts
-        )
-    ):
-        raise Invalid(f"Invalid relative path: {relative}")
-    path = root.joinpath(*parts).resolve()
-    if not path.is_relative_to(root):
-        raise Invalid("Path escapes its root")
-    if not private and any(
-        part.casefold() in {".git", ".agenix"}
-        for part in [*parts, *path.relative_to(root).parts]
-    ):
-        raise Invalid("Managed paths cannot access private project storage")
-    return path
-
-
-def https(value):
-    try:
-        url = urlsplit(value)
-        return (
-            url.scheme == "https"
-            and bool(url.hostname)
-            and url.username is None
-            and url.password is None
-            and not re.search(r"[\s\\\x00-\x1f]", value)
-        )
-    except ValueError:
-        return False
-
-
-def run(root, *argv):
-    try:
-        environment = {
-            key: value
-            for key, value in os.environ.items()
-            if key.upper()
-            not in {
+def run(root: Path, args: list[str], body: Record | None = None) -> bytes:
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.upper().startswith(
+            (
                 "GIT_DIR",
+                "GIT_INDEX",
                 "GIT_WORK_TREE",
-                "GIT_INDEX_FILE",
-                "GIT_COMMON_DIR",
-                "GIT_NAMESPACE",
-            }
-        }
-        environment.update(
-            GIT_OPTIONAL_LOCKS="0",
-            GIT_NO_REPLACE_OBJECTS="1",
-            GIT_NO_LAZY_FETCH="1",
-            GH_PROMPT_DISABLED="1",
+                "GIT_COMMON",
+                "GIT_OBJECT",
+                "GH_DEBUG",
+                "GH_REPO",
+            )
         )
+    }
+    env.update(GIT_OPTIONAL_LOCKS="0", GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1")
+    try:
         result = subprocess.run(
-            argv,
+            args,
             cwd=root,
-            env=environment,
+            env=env,
+            input=json.dumps(body).encode() if body is not None else b"",
             capture_output=True,
-            timeout=30,
+            timeout=45,
             check=False,
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise Unavailable(f"{argv[0]} could not be run") from exc
+    except (OSError, subprocess.TimeoutExpired):
+        raise Unavailable(f"{args[0]} unavailable or timed out") from None
     if result.returncode:
-        raise Unavailable(f"{argv[0]} {argv[1]} failed (exit {result.returncode})")
+        raise Unavailable(f"{args[0]} {args[1]} failed (exit {result.returncode})")
     return result.stdout
 
 
-class Repository:
-    def __init__(self, root):
-        if not root.is_absolute():
-            raise Invalid("Project root must be absolute")
-        self.root = root.resolve()
-        self.oid = cache(self.oid)
-        self.tree = cache(self.tree)
-        self.read_blob = cache(self.read_blob)
-        actual = self.git("rev-parse", "--show-toplevel").decode("utf-8").rstrip("\r\n")
-        if Path(actual).resolve() != self.root:
-            raise Invalid("Project root must be the Git worktree root")
-        object_format = self.git("rev-parse", "--show-object-format").strip()
-        self.oid_length = {b"sha1": 40, b"sha256": 64}.get(object_format)
-        if not self.oid_length:
-            raise Unavailable("Unsupported Git object format")
+def git(root: Path, *args: str) -> str:
+    flags = ["-c", "core.quotepath=false"]
+    if args[0] != "check-ignore":
+        flags.append("--literal-pathspecs")
+    return run(root, ["git", *flags, *args]).decode("utf-8").rstrip("\r\n")
 
-    def git(self, *args):
-        return run(self.root, "git", *args)
 
-    def oid(self, value, kind):
-        if not isinstance(value, str) or not re.fullmatch(
-            rf"[0-9a-f]{{{self.oid_length}}}", value
-        ):
-            raise Invalid(f"Expected a full Git {kind} object ID")
-        if self.git("cat-file", "-t", value).decode().strip() != kind:
-            raise Invalid(f"Git object is not a {kind}: {value}")
-        return value
+def project(path: Path) -> Path:
+    root = path.resolve(strict=True)
+    require(
+        root.is_dir() and Path(git(root, "rev-parse", "--show-toplevel")).resolve() == root,
+        "Expected the consuming Git worktree root",
+    )
+    return root
 
-    def tree(self, commit):
-        return (
-            self.git("rev-parse", f"{self.oid(commit, 'commit')}^{{tree}}")
-            .decode()
-            .strip()
+
+def inside(root: Path, name: str, *, private: bool = False) -> Path:
+    require(
+        isinstance(name, str) and name and not re.search(r"[\\:\x00-\x1f*?<>|\"]", name),
+        "Unsafe project path",
+    )
+    current = root
+    for part in name.split("/"):
+        require(
+            part and part == part.rstrip(" .") and part.casefold() not in (".git", ".agenix"),
+            "Unsafe path component",
         )
-
-    def baseline(self, config):
-        branch = config["default-branch"]
-        ref = f"refs/remotes/origin/{branch}"
-        self.git("check-ref-format", ref)
-        expected = config["github-repo"]
-        origin = self.git("remote", "get-url", "origin").decode().strip()
-        match = re.fullmatch(
-            r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+)",
-            origin,
+        require(
+            not re.fullmatch(r"(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?", part),
+            "Reserved path",
         )
-        if not match or match[1].removesuffix(".git").casefold() != expected.casefold():
-            raise Invalid("origin does not match the configured GitHub repository")
-        return self.oid(
-            self.git("rev-parse", "--verify", ref).decode().strip(), "commit"
-        )
-
-    def snapshot(self, revision, path, kind="commit"):
-        contained(self.root, path)
-        return self.read_blob(revision, path, kind)
-
-    def read_blob(self, revision, path, kind):
-        entry = self.git(
-            "ls-tree", "-z", self.oid(revision, kind), "--", f":(literal){path}"
-        )
-        if not entry:
-            raise Unavailable(f"Path absent from Git snapshot: {path}")
-        metadata = entry.split(b"\t", 1)[0].split()
-        if metadata[:2] not in ([b"100644", b"blob"], [b"100755", b"blob"]):
-            raise Invalid(f"Expected a regular file in Git snapshot: {path}")
-        return self.git("cat-file", "blob", metadata[2].decode())
-
-
-def parser(description):
-    cli = argparse.ArgumentParser(description=description)
-    cli.add_argument("--project-root", type=Path, required=True)
-    return cli
-
-
-def emit(function, args):
-    try:
-        result = function(args)
-        code = result.pop("exit-code", 0)
-    except (Invalid, Unavailable, OSError, RuntimeError) as exc:
-        code = 2 if isinstance(exc, Invalid) else 3
-        result = {
-            "result": "invalid" if code == 2 else "unavailable",
-            "detail": str(exc),
-        }
-    print(json.dumps(result, ensure_ascii=True))
-    return code
+        current /= part
+        if current.exists() or current.is_symlink():
+            info = current.lstat()
+            require(
+                not current.is_symlink() and not getattr(info, "st_file_attributes", 0) & 0x400,
+                "Links are not permitted",
+            )
+            if private and current.is_file():
+                require(info.st_nlink == 1, "Unsafe private file")
+    require(current.resolve().is_relative_to(root), "Path outside owning root")
+    return current

@@ -1,0 +1,132 @@
+"""Render representative project data through the shared templates."""
+
+import re
+from pathlib import Path
+
+from helpers.core import Invalid
+from helpers.records import Records, document
+from helpers.tracking import adf, parse_remote_metadata, plain
+from helpers.yaml_io import load
+
+from .test_records import FEATURE_FILE, TICKET_FILE, RecordsCase
+
+TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
+
+
+class TemplateTests(RecordsCase):
+    def test_markdown_templates(self) -> None:
+        for template in (
+            "project-instructions.md",
+            "tracking/native-ticket.md",
+            "tracking/native-task.md",
+        ):
+            raw = (TEMPLATES / template).read_text(encoding="utf8")
+            self.assertNotIn("<!--", raw)
+            self.write("example.md", raw)
+            with self.assertRaises(Invalid):
+                document(self.root, "example.md")
+            rendered = re.sub(r"<[^<>]+>", "Verified content", raw)
+            self.assertNotRegex(rendered, r"[<>]")
+            self.write("example.md", rendered)
+            document(self.root, "example.md")
+            if template.startswith("tracking/"):
+                doc = adf(rendered)
+                text = plain(doc)
+                self.assertIn("Verified content", text)
+                self.assertTrue(any(node["type"] == "table" for node in doc["content"]))
+                with self.assertRaises(Invalid):
+                    adf("<Incomplete instructions\non two lines>")
+
+    def test_native_ticket_metadata_roundtrip(self) -> None:
+        body = (
+            "## Outcome\n\nDeliver search index.\n\n"
+            "## Details\n\n"
+            "- **Feature:** [F001](https://github.com/example/demo/blob/main/docs/features/F001/feature.yaml)\n"
+            "- **Type:** feature\n"
+            "- **Scope:** core\n"
+            "- **Priority:** high\n"
+            "- **Covers:** AC-01, AC-02\n\n"
+            "## Dependencies\n\n"
+            "- [F001-T01](https://github.com/example/demo/issues/11)\n\n"
+            "## References\n\n"
+            "| Source | Focus | Purpose |\n"
+            "| ------ | ----- | ------- |\n"
+            "| https://github.com/example/demo | AC-01 | — |\n"
+        )
+        doc = adf(body)
+        covers, deps = parse_remote_metadata(plain(doc), "F001-T02")
+        self.assertEqual(covers, ["AC-01", "AC-02"])
+        self.assertEqual(deps, ["F001-T01"])
+
+    def test_feature_at_product_and_planning(self) -> None:
+        feature = load((TEMPLATES / "feature.yaml").read_bytes())
+        ticket = load((TEMPLATES / "tracking/local-ticket.yaml").read_bytes())
+        self.assertLessEqual(self.feature.keys(), feature.keys())
+        self.assertLessEqual(self.ticket.keys(), ticket.keys())
+        self.assertLessEqual(self.task.keys(), ticket["tasks"][0].keys())
+        self.assertLessEqual(
+            self.task["verification"].keys(), ticket["tasks"][0]["verification"].keys()
+        )
+        self.write(FEATURE_FILE, feature)
+        with self.assertRaises(Invalid):
+            Records(self.root).validate()
+        product = {
+            k: v
+            for k, v in self.feature.items()
+            if k not in ("acceptance", "delivery-strategy", "tickets")
+        }
+        product.update(
+            status="ready",
+            references=[{"source": "docs/PRD.md#search", "focus": "FR-01"}],
+        )
+        self.write(FEATURE_FILE, product)
+        (self.root / TICKET_FILE).unlink()
+        Records(self.root, "product").validate()
+        with self.assertRaises(Invalid):
+            Records(self.root, "plan", "F001").validate()
+        self.ticket.pop("tasks")
+        self.save()
+        Records(self.root, "plan", "F001").validate()
+        with self.assertRaises(Invalid):
+            Records(self.root, "build", "F001-T01").validate()
+
+    def test_status_is_the_only_lifecycle_field(self) -> None:
+        feature = load((TEMPLATES / "feature.yaml").read_bytes())
+        ticket = load((TEMPLATES / "tracking/local-ticket.yaml").read_bytes())
+        for template in (feature, ticket, ticket["tasks"][0]):
+            self.assertIn("status", template)
+            self.assertNotIn("state", template)
+        for record in (self.feature, self.ticket, self.task):
+            status = record["status"]
+            record["status"] = None
+            self.save()
+            with self.assertRaises(Invalid):
+                Records(self.root).validate()
+            del record["status"]
+            record["state"] = status
+            self.save()
+            with self.assertRaises(Invalid):
+                Records(self.root).validate()
+            record["status"] = record["state"]
+            self.save()
+            with self.assertRaises(Invalid):
+                Records(self.root).validate()
+            del record["state"]
+        for field in ("state", "status"):
+            self.feature["tickets"][0][field] = "ready"
+            self.save()
+            with self.assertRaises(Invalid):
+                Records(self.root).validate()
+            del self.feature["tickets"][0][field]
+
+    def test_optional_fields(self) -> None:
+        for field, value in (
+            ("journeys", []),
+            ("quality-goals", False),
+            ("exclusions", []),
+            ("delivery-strategy", ""),
+            ("unknown-field", "bad"),
+        ):
+            with self.subTest(field=field), self.assertRaises(Invalid):
+                self.write(FEATURE_FILE, {**self.feature, field: value})
+                Records(self.root).validate()

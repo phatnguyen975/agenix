@@ -1,4 +1,4 @@
-# Agenix
+# Agenix Specification
 
 > **Status:** Approved  
 > **Version:** 1.0.0  
@@ -183,7 +183,7 @@ Select an eligible ticket from the merged plan and verify its dependencies and b
 
 **Tasks** — Define each task's acceptance criteria, dependencies, [verification method](#verification-methods) and check IDs or manual procedure. Identify a local check for each prerequisite and reserve human-only judgments for tasks with no dependents. Verify coverage, dependency order and [check timing](#continuous-integration), then obtain approval and publish the plan in the [owning record](#record-ownership).
 
-**Implement** — Revalidate the plan and work through all eligible tasks in one invocation. At each iteration, choose the task with the lowest numeric ID among those that can proceed locally. Apply the approved method, record results and [reassess dependencies](#automatic-dependency-evaluation). Skip tasks waiting only for human verification or PR checks and continue until no eligible local work remains.
+**Implement** — Revalidate the plan and work through all eligible tasks in one invocation. At each iteration, choose the task with the lowest numeric ID among those that can proceed locally, update [live statuses](#lifecycle-statuses) as work starts and moves to review, apply the approved method, record results and [reassess dependencies](#automatic-dependency-evaluation). Skip tasks waiting only for human verification or PR checks and continue until no eligible local work remains.
 
 Review the combined changes and run regression checks. Report any blockers, human judgments needed in `review` and PR checks pending in `ship`. Present the implementation, evidence, [proposed commits](#publishing-an-approved-candidate) and publication actions together for a single approval.
 
@@ -210,11 +210,11 @@ Use the reviewed ticket and current delivery plan to [identify the last ticket](
 
 A feature delivers an outcome, a ticket contributes a safely mergeable change and a task defines one observable behavior or verification cycle. Each child references the relevant part of its parent's scope. Parentage establishes coverage, while explicit dependencies determine execution order.
 
-| Item    | Example ID    | Required Definition                                                               | May Depend On               |
-| ------- | ------------- | --------------------------------------------------------------------------------- | --------------------------- |
-| Feature | `F003`        | Outcome, priority, requirements, journeys and acceptance scope                    | Other features              |
-| Ticket  | `F003-T02`    | Parent feature, scope, type, priority, responsibilities and acceptance references | Tickets in the same feature |
-| Task    | `F003-T02-01` | Parent ticket, acceptance references, verification method and expected results    | Tasks in the same ticket    |
+| Item    | Example ID    | Required Definition                                                                             | May Depend On               |
+| ------- | ------------- | ----------------------------------------------------------------------------------------------- | --------------------------- |
+| Feature | `F003`        | Outcome, priority, requirements, references and acceptance scope                                | Other features              |
+| Ticket  | `F003-T02`    | Parent feature, outcome, type, scope, priority, acceptance references and source references     | Tickets in the same feature |
+| Task    | `F003-T02-01` | Parent ticket, outcome, acceptance references, observable criteria and verification commitments | Tasks in the same ticket    |
 
 The ticket type describes the work and is independent of the [tracker's work type](#record-ownership). Record dependency IDs on each item and reject missing, duplicate, self-referential or out-of-scope links and cycles. Use the full Agenix ID in invocations, branches, commits, reviews and tracker mappings.
 
@@ -222,7 +222,7 @@ Allocate feature numbers within the project, ticket numbers within a feature and
 
 ### Approved Scope and Amendments
 
-Approval fixes the outcome, scope, responsibilities, dependencies, acceptance criteria and verification commitments defined at that stage. Later planning supplies details such as a ticket's initial tasks. Assignment, progress, evidence and external mappings may change while the approved definition stays intact.
+Approval fixes the outcome, scope, dependencies, acceptance criteria and verification commitments defined at that stage. Later planning supplies details such as a ticket's initial tasks. Assignment, progress, evidence and external mappings may change while the approved definition stays intact.
 
 - **Correction.** Fix the implementation within an active task until its existing criteria pass. A failed check alone creates no new work item.
 - **Addition.** Use `build <ticket-id> tasks` for new obligations within an open, unmerged ticket and `plan <feature-id>` for additional tickets within an open feature. Use `product features` for a new outcome or work after feature completion. Link additions to their origin and reassess coverage and dependencies.
@@ -244,13 +244,20 @@ Use the same six lifecycle statuses in every tracking mode. Record `status` in G
 | `blocked`     | Work has yet to start and a known dependency remains unmet.                                                  |
 | `ready`       | Work has yet to start and every dependency is verified complete, or there are none.                          |
 | `in-progress` | The feature's behavior specification has been approved, or implementation of the ticket or task has started. |
-| `in-review`   | Integrated feature acceptance or ticket review is underway, or a task awaits human verification.             |
+| `in-review`   | Work is ready for or undergoing review, human verification, merge or integrated feature acceptance.          |
 | `done`        | The record declares success, subject to [verified completion](#completion-and-recovery).                     |
 | `canceled`    | A person approved withdrawal. The item remains in the historical record.                                     |
 
-Task planning alone does not start ticket implementation. A ticket stays in review while findings are addressed. An automated task can finish directly from implementation, while a manual task returns to implementation if human verification fails.
+Task planning alone does not start ticket implementation. Update nonterminal statuses (`blocked`, `ready`, `in-progress`, `in-review`) live as work progresses in every tracking mode. In local mode, write status updates directly to the owned ticket record in the worktree and commit them with the next authorized publication, avoiding status-only commits or PRs. In remote modes, apply nonterminal tracker transitions at each stage change and confirm them by read-back; never close an item (`done` or `canceled`) without explicit approval and verified evidence.
 
-Missing permissions, environment failures, unresolved decisions and failed checks can interrupt any stage. Report the obstacle and what is needed to resume. Change an item's status only when it meets the criteria for the new status. Keep review and acceptance evidence with the candidate until publication.
+Keep parent and child statuses synchronized as delivery advances:
+
+- **Implementation starts.** Starting the first task of a ticket moves both that task and its parent ticket (if still `ready`) to `in-progress`.
+- **Task local work finishes.** Move a task to `in-review` once local checks pass while it awaits publication approval, human verification or PR checks; a failed human check returns a manual task to `in-progress`. An automated task may move to `done` directly once its approved evidence is verified.
+- **Ticket ready for review.** Once no tasks remain `ready` or `in-progress` and local work is ready for handoff, move the ticket to `in-review` and keep it there through `review`, finding fixes and `ship` until verified post-merge completion allows closing it to `done`.
+- **Feature lifecycle.** Move the feature record to `in-progress` when `spec behavior` is approved, to `in-review` when [whole-feature acceptance](#whole-feature-acceptance) begins on the final ticket and propose `done` on that final PR once acceptance passes.
+
+Missing permissions, environment failures, unresolved decisions and failed checks can interrupt any stage. Report the obstacle and what is needed to resume without advancing status prematurely. Keep review and acceptance evidence with the candidate until publication.
 
 ### Automatic Dependency Evaluation
 
@@ -259,7 +266,7 @@ Evaluate dependencies when selecting or resuming work, before publication or mer
 1. **Resolve the graph.** Check the selected item, its parent where applicable, the approved definitions and all dependency mappings.
 2. **Check evidence.** For feature and ticket dependencies, use the refreshed default branch and applicable PR, CI and tracker evidence. For tasks, use the ticket branch or verified native child records.
 3. **Determine readiness.** Apply the [lifecycle statuses](#lifecycle-statuses) to unstarted work. If evidence is unavailable, retain the recorded status and explain the uncertainty. Pause only actions that depend on the missing evidence.
-4. **Report and persist.** Use computed readiness immediately without starting or closing work. Save local changes with the next authorized update to the record, avoiding a status-only commit or PR. Apply authorized remote updates and verify the result.
+4. **Report and persist.** Use computed readiness immediately without starting or closing work, and persist updates under the [lifecycle rules](#lifecycle-statuses).
 
 Within one `build <ticket-id> implement` invocation, a passing local check can provisionally unblock another task when it proves the planned prerequisite. Revalidate the result after an interruption or a relevant change. Outside that batch, rely on [verified completion](#completion-and-recovery).
 
@@ -275,7 +282,7 @@ Git holds [shared project knowledge](#sources-of-truth) and feature records in e
 
 If a default Jira work type is missing or ambiguous, propose an existing equivalent at the same hierarchy level for human approval. Pause Jira setup if no compatible pair exists. Once the pair is confirmed, save both work type IDs in project settings.
 
-For remote items, put the Agenix ID in the title and the dependencies and acceptance references in the description. Include scope and priority for tickets. Map ticket keys and URLs in the feature plan and task keys and URLs in the parent discussion. Keep plan approvals and review evidence in the discussion so the approved description stays intact.
+For remote items, put the Agenix ID in the title and the approved outcome, parent link, dependencies, acceptance references and source references in the description. Include type, scope and priority for tickets, and observable criteria and verification commitments for tasks. Map ticket keys and URLs in the feature plan and task keys and URLs in the parent discussion. Keep plan approvals, results, decisions and cancellations in tracker discussions so the approved description stays intact.
 
 ### Native Status Mapping
 
@@ -300,7 +307,7 @@ If detailed statuses are unavailable, use the issue state, dependency links and 
 
 #### Jira Cloud
 
-For each work type, map the six lifecycle statuses one-to-one to existing Jira statuses in the [categories](https://support.atlassian.com/jira-software-cloud/docs/get-started-with-team-managed-projects) shown above. Pause Jira setup if any required mapping is missing or ambiguous.
+For each work type, map the six lifecycle statuses one-to-one to existing Jira statuses in the [categories](https://support.atlassian.com/jira-software-cloud/docs/get-started-with-team-managed-projects) shown above. Pause Jira setup if any required mapping is missing or ambiguous. Jira Cloud assigns one owner per item.
 
 For unstarted work, verify the direction of [blocking links](https://support.atlassian.com/jira-software-cloud/docs/link-issues/) and synchronize `Blocked` and `To Do` with [verified dependency readiness](#automatic-dependency-evaluation). Verify the terminal status against the approved outcome and supporting evidence. For cancellation, check the approval, reason and applicable replacement IDs.
 
@@ -309,8 +316,8 @@ For unstarted work, verify the direction of [blocking links](https://support.atl
 Use the approved tracker mappings for every publication. For Jira, reuse the saved work type and status IDs and pause affected writes if the mapping is no longer valid. A ticket can appear in the tracker before its plan merges. Verify its identity and mapping against the merged plan before starting work.
 
 1. **Prepare.** Check permissions, limits, required fields, mappings and relationships for the full batch. Present readable drafts and the intended actions for approval.
-2. **Assign.** Resolve the ticket's current assignee before creating tasks. If ownership is missing, ambiguous or ineligible, pause child creation. Record the approved task plan on the parent and assign each new task to the same person at creation.
-3. **Verify.** Record returned IDs immediately. Read back the assignee, parent, dependencies and mapped status, including the work type ID for Jira items. Check all pages when listing items. Resolve automation conflicts and coordinate later reassignment of open tasks explicitly.
+2. **Assign.** Resolve the ticket's current assignees before creating tasks. If ownership is missing, ambiguous or ineligible, pause child creation. Record the approved task plan on the parent and assign each new task to the same owners at creation.
+3. **Verify.** Record returned IDs immediately. Read back the assignees, parent, dependencies and mapped status, including the work type ID for Jira items. Check all pages when listing items. Resolve automation conflicts and coordinate later reassignment of open tasks explicitly.
 4. **Recover.** After an uncertain write, reconcile the Agenix ID, parent and returned identifiers before retrying. Recheck ownership, allow for delayed visibility and preserve successful partial writes. Stop on unresolved matches to avoid duplicates.
 
 ### Parallel Work
@@ -330,7 +337,7 @@ Each decision has one authoritative record. Update catalogs and indexes as artif
 | Project settings           | Scope, targets, languages, repository identity, tracker mappings, tool compatibility and configured release operations                          |
 | Product requirements       | Users, outcomes, journeys, constraints, measurable quality goals and exclusions                                                                 |
 | Feature catalog            | Feature IDs, record locations and navigation by requirement                                                                                     |
-| Feature record             | Outcome, priority, dependencies, lifecycle status, specification references, delivery strategy, ticket mappings and acceptance                  |
+| Feature record             | Outcome, priority, dependencies, lifecycle status, scope, references, acceptance, delivery strategy, ticket mappings and decisions              |
 | Domain model               | Shared language, business rules, responsibilities and relationships                                                                             |
 | Architecture and decisions | System and client boundaries, technology choices, trade-offs and shared design constraints                                                      |
 | Engineering conventions    | Applicable engineering rules and enforcement methods                                                                                            |
@@ -436,7 +443,7 @@ A candidate is the exact set of changes presented for review. Each approval iden
 - **Drafts.** With approval, open the shared PR early for collaboration, handoff or CI verification. Continue on that PR until the phase is complete.
 - **Ticket work.** Keep `build`, `review` and `ship` on the same ticket branch. Publish the task plan, implementation and review evidence as each receives approval. Open the implementation PR in `ship`. Subsequent [pushes to the same branch](https://docs.github.com/en/pull-requests/get-started/pull-request-quickstart) update that PR automatically.
 - **Amendments.** Update the owning PR while it remains open. For a merged baseline, publish a scoped amendment and verify the effect on consumers.
-- **Remote items.** An active request permits accurate, nonterminal progress updates on the selected existing items. Creating or closing items, changing approved definitions or shared settings and publishing plans require approval of the specific actions.
+- **Remote items.** An active request permits accurate, [live nonterminal progress updates](#lifecycle-statuses) on the selected existing items and their parent ticket. Creating or closing items, changing approved definitions or shared settings and publishing plans require approval of the specific actions.
 - **Read-only and personal work.** `guide` and `setup join` require no publication.
 
 ### Publishing an Approved Candidate

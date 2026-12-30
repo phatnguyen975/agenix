@@ -1,0 +1,476 @@
+from unittest.mock import Mock
+
+from helpers.core import Invalid, Record
+from helpers.evidence import Assessment, publication, verify_jobs
+from helpers.records import Records
+
+from .test_records import FEATURE_FILE, TICKET_FILE, RecordsCase
+
+
+class EvidenceTests(RecordsCase):
+    def test_read_only(self) -> None:
+        self.commit()
+        before = self.git("status", "--porcelain")
+        self.assertIn('"ready": true', self.cli("verify-status.py", "F001-T01"))
+        self.assertIn('"verified": false', self.cli("verify-status.py", "F001-T01-01"))
+        self.cli("verify-status.py", "F999", expect=1)
+        self.cli("verify-status.py", "F001", "--repository", "unrelated/demo", expect=1)
+        self.assertEqual(self.git("status", "--porcelain"), before)
+
+    def test_declared_success_insufficient(self) -> None:
+        self.task.update(status="done")
+        self.ticket.update(status="done")
+        self.feature.update(status="done")
+        self.save()
+        records = Records(self.root)
+        records.validate()
+        records.items["F002"] = {
+            "id": "F002",
+            "status": "ready",
+            "depends-on": ["F001"],
+        }
+        assessment = Assessment(records, {})
+        self.assertFalse(assessment.assess("F002")["ready"])
+        self.assertFalse(assessment.assess("F001")["verified"])
+        self.assertEqual(assessment.assess("F001")["declared"], "done")
+        self.assertIn("GitHub evidence required", assessment.assess("F001")["blockers"])
+
+    def test_required_jobs(self) -> None:
+        gh = Mock()
+        job = {
+            "name": "tests",
+            "head_sha": "a" * 40,
+            "status": "completed",
+            "conclusion": "success",
+        }
+        for override in (
+            {"conclusion": "failure"},
+            {"conclusion": "skipped"},
+            {"status": "pending"},
+            {"head_sha": "b" * 40},
+            {"name": "wrong"},
+        ):
+            gh.api.return_value = {
+                "check_runs": [{**job, **override}],
+                "total_count": 1,
+            }
+            with self.assertRaises(Invalid):
+                verify_jobs(gh, "a" * 40, ["tests"])
+        gh.api.return_value = {"check_runs": [job, job], "total_count": 2}
+        with self.assertRaises(Invalid):
+            verify_jobs(gh, "a" * 40, ["tests"])
+        gh.api.side_effect = [
+            {"check_runs": [job], "total_count": 2},
+            {"check_runs": [{**job, "name": "lint"}], "total_count": 2},
+        ]
+        verify_jobs(gh, "a" * 40, ["lint", "tests"])
+
+    def test_local_delivery(self) -> None:
+        self.feature["status"] = self.ticket["status"] = self.task["status"] = "done"
+        self.save()
+        self.git("add", "--all")
+        self.git("commit", "-qm", "Implement F001-T01 F001-T01-01")
+        head = self.git("rev-parse", "HEAD")
+        gh = Mock(root=self.root, repo="example/demo")
+        gh.check.return_value = {"branch": "main"}
+        pr: Record = {
+            "base": {"ref": "main", "repo": {"full_name": "example/demo"}},
+            "head": {"sha": head, "repo": {"full_name": "example/demo"}},
+            "merged": True,
+            "merge_commit_sha": head,
+        }
+        job = {
+            "name": "unit",
+            "head_sha": head,
+            "status": "completed",
+            "conclusion": "success",
+        }
+
+        def remote(path: str) -> Record:
+            if path.startswith("commits/"):
+                return {"check_runs": [job], "total_count": 1}
+            if path.startswith("branches/"):
+                return {"commit": {"sha": head}}
+            return pr
+
+        gh.api.side_effect = remote
+        decision = {
+            "id": "8",
+            "author": "approver",
+            "body": f"Approved F001 F001-T01 at {head}",
+        }
+        gh.comments.return_value = [decision]
+        proof = {
+            "head": head,
+            "integration": head,
+            "pr": "12",
+            "decision": decision,
+            "checks": ["unit"],
+            "post-checks": ["unit"],
+        }
+        proofs = {
+            "F001": proof,
+            "F001-T01": proof,
+            "F001-T01-01": {"commit": head, "head": head},
+        }
+        records = Records(self.root)
+        records.validate()
+        result = Assessment(records, proofs, gh).assess("F001")
+        self.assertTrue(result["verified"], result)
+        for change in (
+            {"head": "b" * 40},
+            {"pr": 1},
+            {"post-checks": ["absent"]},
+            {"decision": {**decision, "author": "other"}},
+        ):
+            with self.assertRaises(Invalid):
+                publication(gh, self.feature, {**proof, **change})
+        pr["merged"] = False
+        self.assertFalse(Assessment(records, proofs, gh).assess("F001")["verified"])
+
+    def test_remote_unconfirmed(self) -> None:
+        (self.root / TICKET_FILE).unlink()
+        (self.root / TICKET_FILE).parent.rmdir()
+        self.write(
+            "docs/project/settings.yaml",
+            {"tracking": "github", "repository": "example/demo"},
+        )
+        self.feature["tickets"] = [
+            {
+                "id": "F001-T01",
+                "key": "42",
+                "url": "https://github.com/example/demo/issues/42",
+            }
+        ]
+        self.write(FEATURE_FILE, self.feature)
+        records = Records(self.root)
+        records.validate()
+        tracker = Mock()
+        tracker.prerequisites.return_value = set()
+        tracker.get.return_value = {"item": "F002-T01", "status": "done"}
+        report = Assessment(records, {}, Mock(), tracker).assess("F001-T01")
+        self.assertFalse(report["verified"])
+        self.assertIsNone(report["ready"])
+        tracker.get.return_value = {
+            "item": "F001-T01",
+            "status": "done",
+            "url": "https://github.com/example/demo/issues/42",
+            "description": "- **Covers:** AC-01\n\n## Dependencies\n\nNone\n",
+        }
+        tracker.children.return_value = []
+        report = Assessment(records, {"F001-T01": {"tasks": [self.task]}}, Mock(), tracker).assess(
+            "F001-T01"
+        )
+        self.assertIn("Incomplete child mapping", report["blockers"])
+
+    def test_remote_task_plan(self) -> None:
+        (self.root / TICKET_FILE).unlink()
+        (self.root / TICKET_FILE).parent.rmdir()
+        self.write(
+            "docs/project/settings.yaml",
+            {"tracking": "github", "repository": "example/demo"},
+        )
+        self.feature["tickets"] = [
+            {
+                "id": "F001-T01",
+                "key": "42",
+                "url": "https://github.com/example/demo/issues/42",
+            }
+        ]
+        self.write(FEATURE_FILE, self.feature)
+        records = Records(self.root)
+        records.validate()
+        native = {
+            "key": "43",
+            "parent": "42",
+            "url": "https://github.com/example/demo/issues/43",
+            "item": self.task["id"],
+            "status": "ready",
+        }
+        tracker = Mock()
+        tracker.get.return_value = native
+        tracker.prerequisites.return_value = set()
+        tracker.children.return_value = [native]
+        plan = {
+            "id": "5",
+            "author": "owner",
+            "body": f"Approved {self.task['id']} {native['url']}",
+        }
+        tracker.comments.return_value = [plan]
+        proof = {"F001-T01": {"plan": plan, "tasks": [{**self.task, "key": "43"}]}}
+        result = Assessment(records, proof, Mock(), tracker).assess(self.task["id"])
+        self.assertEqual(result["declared"], "ready", result)
+        self.assertTrue(result["ready"])
+        records.items.pop(self.task["id"])
+        native["status"] = None
+        result = Assessment(records, proof, Mock(), tracker).assess(self.task["id"])
+        self.assertIsNone(result["declared"])
+        self.assertTrue(result["ready"])
+        self.assertFalse(result["verified"])
+        records.items.pop(self.task["id"])
+        tracker.comments.return_value = [{**plan, "author": "other"}]
+        self.assertIsNone(
+            Assessment(records, proof, Mock(), tracker).assess(self.task["id"])["ready"]
+        )
+
+    def test_remote_delivery_and_manual_task(self) -> None:
+        (self.root / TICKET_FILE).unlink()
+        (self.root / TICKET_FILE).parent.rmdir()
+        self.write(
+            "docs/project/settings.yaml",
+            {"tracking": "github", "repository": "example/demo"},
+        )
+        self.feature["status"] = "done"
+        self.feature["tickets"] = [
+            {
+                "id": "F001-T01",
+                "key": "42",
+                "url": "https://github.com/example/demo/issues/42",
+            }
+        ]
+        self.write(FEATURE_FILE, self.feature)
+        self.git("add", "--all")
+        self.git("commit", "-qm", "Ship F001 F001-T01 F001-T01-01")
+        head = self.git("rev-parse", "HEAD")
+        manual_task: Record = {
+            **self.task,
+            "verification": {
+                "method": "manual",
+                "level": "e2e",
+                "environment": "web / desktop",
+                "checks": [],
+                "procedure": "Confirm search UX with reviewer.",
+            },
+        }
+        gh = Mock(root=self.root, repo="example/demo")
+        gh.check.return_value = {"branch": "main"}
+        pr: Record = {
+            "base": {"ref": "main", "repo": {"full_name": "example/demo"}},
+            "head": {"sha": head, "repo": {"full_name": "example/demo"}},
+            "merged": True,
+            "merge_commit_sha": head,
+        }
+        job = {
+            "name": "ci",
+            "head_sha": head,
+            "status": "completed",
+            "conclusion": "success",
+        }
+
+        def remote(path: str) -> Record:
+            if path.startswith("commits/"):
+                return {"check_runs": [job], "total_count": 1}
+            if path.startswith("branches/"):
+                return {"commit": {"sha": head}}
+            return pr
+
+        gh.api.side_effect = remote
+        decision = {
+            "id": "9",
+            "author": "approver",
+            "body": f"Approved F001 F001-T01 F001-T01-01 at {head}",
+        }
+        gh.comments.return_value = [decision]
+        native_ticket: Record = {
+            "key": "42",
+            "item": "F001-T01",
+            "status": "done",
+            "url": "https://github.com/example/demo/issues/42",
+            "description": "- **Covers:** AC-01\n\n## Dependencies\n\nNone\n",
+        }
+        native_task: Record = {
+            "key": "43",
+            "parent": "42",
+            "url": "https://github.com/example/demo/issues/43",
+            "item": "F001-T01-01",
+            "status": "done",
+        }
+        plan = {
+            "id": "5",
+            "author": "owner",
+            "body": f"Approved F001-T01-01 {native_task['url']}",
+        }
+        tracker = Mock()
+        tracker.get.side_effect = lambda key: native_ticket if key == "42" else native_task
+        tracker.prerequisites.return_value = set()
+        tracker.children.return_value = [native_task]
+        tracker.comments.return_value = [plan]
+        proof = {
+            "head": head,
+            "integration": head,
+            "pr": "12",
+            "decision": decision,
+            "checks": ["ci"],
+            "post-checks": ["ci"],
+        }
+        proofs = {
+            "F001": proof,
+            "F001-T01": {
+                **proof,
+                "plan": plan,
+                "tasks": [{**manual_task, "key": "43"}],
+            },
+            "F001-T01-01": {
+                "commit": head,
+                "head": head,
+                "pr": "12",
+                "decision": decision,
+            },
+        }
+        records = Records(self.root)
+        records.validate()
+        result = Assessment(records, proofs, gh, tracker).assess("F001")
+        self.assertTrue(result["verified"], result)
+
+    def test_remote_canceled_sibling_and_cancellation_proof(self) -> None:
+        (self.root / TICKET_FILE).unlink()
+        (self.root / TICKET_FILE).parent.rmdir()
+        self.write(
+            "docs/project/settings.yaml",
+            {"tracking": "github", "repository": "example/demo"},
+        )
+        self.feature["status"] = "in-progress"
+        self.feature["tickets"] = [
+            {
+                "id": "F001-T01",
+                "key": "42",
+                "url": "https://github.com/example/demo/issues/42",
+            }
+        ]
+        self.write(FEATURE_FILE, self.feature)
+        self.git("add", "--all")
+        self.git("commit", "-qm", "Implement F001-T01 F001-T01-01")
+        head = self.git("rev-parse", "HEAD")
+        gh = Mock(root=self.root, repo="example/demo")
+        gh.check.return_value = {"branch": "main"}
+        pr: Record = {
+            "base": {"ref": "main", "repo": {"full_name": "example/demo"}},
+            "head": {"sha": head, "repo": {"full_name": "example/demo"}},
+            "merged": True,
+            "merge_commit_sha": head,
+        }
+        job = {
+            "name": "unit",
+            "head_sha": head,
+            "status": "completed",
+            "conclusion": "success",
+        }
+
+        def remote(path: str) -> Record:
+            if path.startswith("commits/"):
+                return {"check_runs": [job], "total_count": 1}
+            if path.startswith("branches/"):
+                return {"commit": {"sha": head}}
+            return pr
+
+        gh.api.side_effect = remote
+        decision = {
+            "id": "9",
+            "author": "approver",
+            "body": f"Approved F001-T01 at {head}",
+        }
+        gh.comments.return_value = [decision]
+        native_ticket: Record = {
+            "key": "42",
+            "item": "F001-T01",
+            "status": "done",
+            "url": "https://github.com/example/demo/issues/42",
+            "description": "- **Covers:** AC-01\n\n## Dependencies\n\nNone\n",
+        }
+        native_task1: Record = {
+            "key": "43",
+            "parent": "42",
+            "url": "https://github.com/example/demo/issues/43",
+            "item": "F001-T01-01",
+            "status": "done",
+        }
+        native_task2: Record = {
+            "key": "44",
+            "parent": "42",
+            "url": "https://github.com/example/demo/issues/44",
+            "item": "F001-T01-02",
+            "status": "canceled",
+        }
+        plan = {
+            "id": "5",
+            "author": "owner",
+            "body": (
+                f"Approved F001-T01-01 {native_task1['url']} and F001-T01-02 {native_task2['url']}"
+            ),
+        }
+        by_key = {"42": native_ticket, "43": native_task1, "44": native_task2}
+        tracker = Mock()
+        tracker.get.side_effect = lambda key: by_key[key]
+        tracker.prerequisites.return_value = set()
+        tracker.children.return_value = [native_task1, native_task2]
+        tracker.comments.return_value = [plan]
+        task2: Record = {
+            **self.task,
+            "id": "F001-T01-02",
+            "title": "Superseded task",
+            "status": "canceled",
+            "key": "44",
+        }
+        base_proofs: Record = {
+            "F001-T01": {
+                "head": head,
+                "integration": head,
+                "pr": "12",
+                "decision": decision,
+                "checks": ["unit"],
+                "post-checks": ["unit"],
+                "plan": plan,
+                "tasks": [{**self.task, "key": "43"}, task2],
+            },
+            "F001-T01-01": {"commit": head, "head": head, "pr": "12"},
+        }
+        # Sibling task1 assesses cleanly even though task2 is canceled without local cancellation
+        records = Records(self.root)
+        records.validate()
+        r1 = Assessment(records, base_proofs, gh, tracker).assess("F001-T01-01")
+        self.assertEqual(r1["declared"], "done", r1)
+        self.assertTrue(r1["ready"], r1)
+        self.assertTrue(r1["verified"], r1)
+        # Canceled task2 reports declared=canceled instead of crashing _tasks()
+        records = Records(self.root)
+        records.validate()
+        r2 = Assessment(records, base_proofs, gh, tracker).assess("F001-T01-02")
+        self.assertEqual(r2["declared"], "canceled", r2)
+        self.assertFalse(r2["verified"])
+        self.assertIn("Canceled work cannot satisfy dependencies", r2["blockers"])
+        # Parent ticket rejects missing cancellation decision
+        records = Records(self.root)
+        records.validate()
+        missing = Assessment(records, base_proofs, gh, tracker).assess("F001-T01")
+        self.assertFalse(missing["verified"])
+        self.assertIn("Missing cancellation decision", missing["blockers"])
+        # Parent ticket rejects malformed cancellation proof
+        records = Records(self.root)
+        records.validate()
+        bad_proofs = {**base_proofs, "F001-T01-02": {"cancellation": {"reason": "incomplete"}}}
+        malformed = Assessment(records, bad_proofs, gh, tracker).assess("F001-T01")
+        self.assertFalse(malformed["verified"])
+        self.assertIn("Expected list for affected items", malformed["blockers"])
+        # Parent ticket rejects non-HTTPS / missing reference in remote cancellation proof
+        valid_cancel = {
+            "reason": "Superseded by F001-T01-01",
+            "affected": [],
+            "canceled-by": "reviewer",
+            "canceled-at": "2026-12-30",
+            "references": [{"source": "https://github.com/example/demo/issues/44#issuecomment-1"}],
+        }
+        records = Records(self.root)
+        records.validate()
+        bad_ref = {
+            **base_proofs,
+            "F001-T01-02": {
+                "cancellation": {**valid_cancel, "references": [{"source": "missing.md"}]}
+            },
+        }
+        self.assertFalse(Assessment(records, bad_ref, gh, tracker).assess("F001-T01")["verified"])
+        # Parent ticket verifies when valid remote cancellation proof is supplied
+        records = Records(self.root)
+        records.validate()
+        good_proofs = {**base_proofs, "F001-T01-02": {"cancellation": valid_cancel}}
+        verified = Assessment(records, good_proofs, gh, tracker).assess("F001-T01")
+        self.assertTrue(verified["verified"], verified)

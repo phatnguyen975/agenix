@@ -1,369 +1,737 @@
-"""Managed records, relationships and artifact references."""
+"""Phase-aware artifact discovery and offline integrity checks."""
 
 import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from graphlib import CycleError, TopologicalSorter
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
-from .core import Invalid, Unavailable, contained, https, read_json, strict_json
-from .schema import Schemas
+from .core import (
+    FEATURE,
+    ITEM,
+    METHODS,
+    PRIORITIES,
+    SHA,
+    STATUSES,
+    TASK,
+    TERMINAL_STATUSES,
+    TEST_LEVELS,
+    TICKET,
+    TICKET_TYPES,
+    VERDICTS,
+    Invalid,
+    Record,
+    choice,
+    git,
+    inside,
+    iso_date,
+    mapping,
+    match,
+    require,
+    rows,
+)
+from .tracking import has_placeholder, strip_code
+from .yaml_io import load
 
-FEATURE = r"F(?:00[1-9]|0[1-9][0-9]|[1-9][0-9]{2,})"
-CHILD_NUMBER = r"(?:0[1-9]|[1-9][0-9]+)"
-TICKET = FEATURE + "-T" + CHILD_NUMBER
-TASK = TICKET + "-" + CHILD_NUMBER
-GITHUB_REPO = r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+"
-CONFIG = "config.agenix.json"
-ENVIRONMENT = "environment.agenix.json"
-CATALOG = "docs/features/catalog.agenix.json"
-SCHEMAS = {
-    "config": "skills/workflows/setup/assets/config.schema.json",
-    "environment": "skills/workflows/scaffold/assets/environment.schema.json",
-    "catalog": "skills/workflows/feature/assets/feature-catalog.schema.json",
-    "feature": "templates/records/feature.schema.json",
-    "ticket": "templates/records/local-ticket.schema.json",
-}
+SETTINGS = "docs/project/settings.yaml"
+CATALOG = "docs/features/catalog.yaml"
+ENVIRONMENT = "docs/project/environment.yaml"
+PHASES = (
+    "setup",
+    "product",
+    "architecture",
+    "scaffold",
+    "spec",
+    "plan",
+    "build",
+    "review",
+    "ship",
+)
+REMOTE = ("github", "jira")
+FEATURE_PATH = rf"docs/features/({FEATURE})/feature\.yaml"
+TICKET_PATH = rf"docs/features/({FEATURE})/tickets/({TICKET})\.yaml"
+
+FEATURE_KEYS = frozenset(
+    {
+        "id",
+        "title",
+        "outcome",
+        "priority",
+        "status",
+        "depends-on",
+        "requirements",
+        "journeys",
+        "quality-goals",
+        "exclusions",
+        "references",
+        "acceptance",
+        "delivery-strategy",
+        "tickets",
+        "decisions",
+        "cancellation",
+    }
+)
+LOCAL_TICKET_MAP_KEYS = frozenset({"id", "path"})
+REMOTE_TICKET_MAP_KEYS = frozenset({"id", "key", "url"})
+TICKET_KEYS = frozenset(
+    {
+        "id",
+        "title",
+        "outcome",
+        "type",
+        "scope",
+        "priority",
+        "status",
+        "assignees",
+        "depends-on",
+        "covers",
+        "references",
+        "tasks",
+        "decisions",
+        "cancellation",
+    }
+)
+TASK_KEYS = frozenset(
+    {
+        "id",
+        "title",
+        "outcome",
+        "status",
+        "depends-on",
+        "covers",
+        "references",
+        "criteria",
+        "verification",
+        "results",
+        "cancellation",
+    }
+)
+VERIFICATION_KEYS = frozenset(
+    {"method", "level", "environment", "checks", "exception", "procedure"}
+)
+RESULT_KEYS = frozenset({"revision", "check", "verdict", "observed", "environment", "references"})
+DECISION_KEYS = frozenset({"revision", "outcome", "confirmed-by", "confirmed-at", "references"})
+CANCELLATION_KEYS = frozenset({"reason", "affected", "canceled-by", "canceled-at", "references"})
 
 
-def feature_path(item):
-    return f"docs/features/{item}/feature.agenix.json"
+def allowed_keys(record: Record, allowed: frozenset[str], label: str) -> None:
+    require("state" not in record, "Use status as the only lifecycle field")
+    unknown = set(record) - allowed
+    require(not unknown, f"Unknown {label} fields: {', '.join(sorted(unknown))}")
 
 
-def ticket_path(parent, item):
-    return f"docs/features/{parent}/tickets/{item}.agenix.json"
+def text(value: object, name: str) -> str:
+    require(
+        isinstance(value, str) and value.strip() and not has_placeholder(value),
+        f"Missing or invalid {name}",
+    )
+    return str(value)
 
 
-def object_record(value, kind):
-    if (
-        not isinstance(value, dict)
-        or value.get("kind") != kind
-        or type(value.get("schema-version")) is not int
-        or value["schema-version"] != 1
-    ):
-        raise Invalid(f"Expected a version 1 {kind} record")
-    return value
-
-
-def indexed(items, key="id"):
-    result = {}
-    for item in items:
-        name = item[key]
-        if name in result:
-            raise Invalid(f"Duplicate {key}: {name}")
-        result[name] = item
+def strings(value: object, name: str, *, empty: bool = False) -> list[str]:
+    if not isinstance(value, list) or (not value and not empty):
+        raise Invalid(f"Expected list for {name}")
+    result = [text(v, name) for v in value]
+    require(len(result) == len(set(result)), f"Duplicate {name}")
     return result
 
 
-def check_graph(by_id):
-    pending = {name: set(item["depends-on"]) for name, item in by_id.items()}
-    for name, dependencies in pending.items():
-        if name in dependencies:
-            raise Invalid(f"Self-dependency: {name}")
-        if missing := dependencies - by_id.keys():
-            raise Invalid(f"{name} has unknown dependency {min(missing)}")
-    try:
-        tuple(TopologicalSorter(pending).static_order())
-    except CycleError as exc:
-        raise Invalid("Work-item dependency cycle") from exc
+def url(value: object) -> str:
+    target = text(value, "URL")
+    parsed = urlsplit(target)
+    require(
+        parsed.scheme == "https"
+        and parsed.hostname
+        and parsed.username is None
+        and not parsed.password
+        and not re.search(r"[\s\\]", target),
+        "Expected HTTPS URL",
+    )
+    return target
 
 
-def validate_config(config):
-    if (
-        config.get("tracker") not in {"local", "github", "jira"}
-        or not isinstance(config.get("github-repo"), str)
-        or not re.fullmatch(GITHUB_REPO, config["github-repo"])
-        or not isinstance(config.get("default-branch"), str)
-        or not config["default-branch"]
-    ):
-        raise Invalid("Invalid tracker, GitHub repository or default branch")
+def reference_targets(value: object, *, empty: bool = False) -> list[str]:
+    """A section may support several decisions through distinct rows or symbols."""
+    if not isinstance(value, list) or (not value and not empty):
+        raise Invalid("Expected a list of references")
+    seen: set[tuple[str, str]] = set()
+    targets: list[str] = []
+    for entry in value:
+        ref = {"source": entry} if isinstance(entry, str) else mapping(entry, "reference")
+        require(ref.keys() <= {"source", "focus", "purpose"}, "Unknown reference field")
+        source = text(ref.get("source"), "reference source")
+        for name in ("focus", "purpose"):
+            if name in ref:
+                text(ref[name], f"reference {name}")
+        identity = (source, ref.get("focus", ""))
+        require(identity not in seen, "Duplicate reference")
+        seen.add(identity)
+        targets.append(source)
+    return targets
 
 
-class Records:
-    def __init__(self, repository, bundle, *, revision=None, schemas=None):
-        self.repo = repository
-        self.root = repository.root
-        self.schemas = Schemas(bundle)
-        self.paths = SCHEMAS | (schemas or {})
-        self.revision = revision
-        self.cache = {}
-
-    def exists(self, path):
-        if self.revision is None:
-            return contained(self.root, path).is_file()
-        try:
-            self.repo.snapshot(self.revision, path)
-        except Unavailable:
-            return False
-        return True
-
-    def record(self, kind, path):
-        if path not in self.cache:
-            if self.revision:
-                value = strict_json(self.repo.snapshot(self.revision, path))
-            else:
-                value = read_json(contained(self.root, path))
-            self.cache[path] = object_record(value, kind)
-            self.schemas.validate(self.paths[kind], value)
-        return self.cache[path]
-
-    def validate_target(self, ref):
-        target = ref["target"]
-        if https(target):
-            return
-        path, _, anchor = target.partition("#")
-        location = contained(self.root, path)
-        revision = ref.get("revision") or self.revision
-        raw = None
-        if revision:
-            raw = self.repo.snapshot(revision, path)
-        elif not location.is_file():
-            raise Unavailable(f"Artifact missing: {path}")
-        if anchor or ref.get("acceptance-ids"):
-            if raw is None:
-                raw = location.read_bytes()
-            try:
-                source = raw.decode("utf-8")
-            except UnicodeError as exc:
-                raise Invalid(f"Referenced document is not UTF-8: {path}") from exc
-            explicit = re.search(
-                rf"""\b(?:id|name)=["']{re.escape(anchor)}["']""", source
-            )
-            if anchor and not explicit and anchor not in heading_anchors(source):
-                raise Unavailable(f"Anchor cannot be resolved: {target}")
-            for criterion in ref.get("acceptance-ids", []):
-                if not re.search(rf"(?<![\w-]){re.escape(criterion)}(?![\w-])", source):
-                    raise Unavailable(
-                        f"Acceptance ID {criterion} cannot be resolved: {target}"
-                    )
-        if "checkpoint-id" in ref:
-            if raw is None:
-                raw = location.read_bytes()
-            data = strict_json(raw)
-            if not isinstance(data, dict):
-                raise Invalid("Checkpoint reference must point to a JSON record")
-            checkpoints = data.get("checkpoints", []) + [
-                cp
-                for task in data.get("tasks", [])
-                for cp in task.get("checkpoints", [])
-            ]
-            if (
-                sum(cp["checkpoint-id"] == ref["checkpoint-id"] for cp in checkpoints)
-                != 1
-            ):
-                raise Invalid(f"Missing or ambiguous checkpoint at {target}")
-
-    def config(self):
-        config = self.record("config", CONFIG)
-        validate_config(config)
-        return config
-
-    def environment(self):
-        value = self.record("environment", ENVIRONMENT)
-        units = indexed(value["units"])
-        commands = indexed(value["commands"])
-        services = indexed(value["services"])
-        permissions = indexed(value["permissions"])
-        contained(self.root, value["instruction-entry"])
-        if not self.exists(value["instruction-entry"]):
-            raise Unavailable("Environment instruction entry is missing")
-        for unit in units.values():
-            for path in [unit["root"], *unit["owned-modules"]]:
-                contained(self.root, path)
-        operations = set()
-        command_slots = set()
-        for command in commands.values():
-            unit = units.get(command["unit-id"])
-            if not unit or command["target"] not in unit["targets"]:
-                raise Invalid("Command unit or target is unresolved")
-            if (
-                set(command.get("service-ids", [])) - services.keys()
-                or set(command.get("permission-ids", [])) - permissions.keys()
-            ):
-                raise Invalid("Command service or permission is unresolved")
-            if (
-                not command["argv"]
-                or not command["argv"][0]
-                or "\0" in "".join(command["argv"])
-            ):
-                raise Invalid("Invalid command argument vector")
-            if command["operation"] == "check" and not command.get("check-level"):
-                raise Invalid("Check command requires a level")
-            slot = tuple(
-                command[key] for key in ("operation", "unit-id", "target", "mode")
-            )
-            if slot in command_slots:
-                raise Invalid(
-                    "Duplicate command for the same operation, unit, target and mode"
-                )
-            command_slots.add(slot)
-            operations.add(command["operation"])
-            contained(self.root, command["cwd"])
-        for service in services.values():
-            if set(service["operations"].values()) - commands.keys():
-                raise Invalid("Service command is unresolved")
-            for ref in service.get("fixtures", []):
-                self.validate_target(ref)
-        for permission in permissions.values():
-            if set(permission["operation-ids"]) - operations - commands.keys():
-                raise Invalid("Permission operation is unresolved")
-            for path in permission["boundary"].get("roots", []):
-                contained(self.root, path)
-            ref = permission.get("evidence-ref")
-            if permission["enforcement"] == "verified" and not ref:
-                raise Invalid("Verified permission requires evidence")
-            if ref:
-                self.validate_target(ref)
-        for ref in value["evidence"]:
-            self.validate_target(ref)
-        return commands
-
-    def work_items(self, tracker, commands):
-        catalog = self.record("catalog", CATALOG)
-        config = self.config()
-        native_ids = set()
-        features = {
-            item: self.feature(mapping, tracker, commands, config, native_ids)
-            for item, mapping in indexed(catalog["features"]).items()
-        }
-        check_graph(features)
-        return features
-
-    def feature(self, mapping, tracker, commands, config, native_ids):
-        item, path = mapping["id"], mapping["path"]
-        if not re.fullmatch(FEATURE, item) or path != feature_path(item):
-            raise Invalid("Catalog feature path or ID mismatch")
-        feature = self.record("feature", path)
-        if item != feature["id"]:
-            raise Invalid("Feature ID does not match its record path")
-        self.references(feature)
-        strategy = feature.get("delivery-strategy", {})
-        for ref in strategy.get("integration-coverage", []):
-            self.validate_target(ref)
-        tickets = {}
-        for ticket_id, ticket in indexed(feature.get("tickets", [])).items():
-            if not ticket_id.startswith(item + "-"):
-                raise Invalid("Ticket mapping belongs to another feature")
-            if tracker == "local":
-                expected = ticket_path(item, ticket_id)
-                if ticket.get("path") != expected:
-                    raise Invalid("Invalid local ticket mapping")
-                record = self.record("ticket", expected)
-                self.ticket(record, ticket_id, item, commands)
-                tickets[ticket_id] = record
-            else:
-                ref = ticket.get("native-ref", {})
-                keys = {
-                    "github": {"number", "url"},
-                    "jira": {"key", "native-id", "url"},
-                }
-                if ref.keys() != keys[tracker]:
-                    raise Invalid("Ticket mapping does not match tracker mode")
-                if tracker == "github":
-                    expected = f"https://github.com/{config['github-repo']}/issues/{ref['number']}"
-                    if ref["url"].casefold() != expected.casefold():
-                        raise Invalid(
-                            "Native ticket URL is outside the configured GitHub repository"
-                        )
-                else:
-                    jira = config.get("jira", {})
-                    if not jira.get("site-url") or not jira.get("project-key"):
-                        raise Unavailable(
-                            "Jira site URL and project key are required to verify ticket mappings"
-                        )
-                    expected = f"{jira['site-url'].rstrip('/')}/browse/{ref['key']}"
-                    if (
-                        not ref["key"].startswith(jira["project-key"] + "-")
-                        or ref["url"] != expected
-                    ):
-                        raise Invalid(
-                            "Native ticket URL or key is outside the configured Jira project"
-                        )
-                identity = (
-                    ref.get("number") if tracker == "github" else ref["native-id"]
-                )
-                if identity in native_ids:
-                    raise Invalid("Native ticket is mapped more than once")
-                native_ids.add(identity)
-        check_graph(tickets)
-        return feature
-
-    def ticket(self, ticket, item, parent, commands):
-        if (
-            ticket["id"] != item
-            or ticket["feature-id"] != parent
-            or ticket["feature-ref"]["target"] != feature_path(parent)
-        ):
-            raise Invalid("Ticket identity or feature reference mismatch")
-        self.references(ticket)
-        self.validate_target(ticket["feature-ref"])
-        tasks = indexed(ticket.get("tasks", []))
-        check_graph(tasks)
-        covered = {
-            criterion
-            for ref in ticket["references"]
-            for criterion in ref.get("acceptance-ids", [])
-        }
-        checkpoint_ids = set()
-        for owner in [ticket, *tasks.values()]:
-            current = set(indexed(owner.get("checkpoints", []), "checkpoint-id"))
-            if current & checkpoint_ids:
-                raise Invalid("Duplicate checkpoint ID in ticket record")
-            checkpoint_ids.update(current)
-        for task_id, task in tasks.items():
-            if not task_id.startswith(item + "-"):
-                raise Invalid("Task ID does not match its parent ticket")
-            for dependency in task["depends-on"]:
-                if tasks[dependency]["verification"]["method"] == "manual":
-                    raise Invalid(f"Task {task_id} depends on manual task {dependency}")
-            self.references(task)
-            for criterion in indexed(task["acceptance"]).values():
-                if set(criterion["covers"]) - covered:
-                    raise Invalid("Task coverage refers outside its ticket")
-            checks = task["verification"]["checks"]
-            if checks and commands is None:
-                raise Unavailable(
-                    "Task check IDs require the verified environment record"
-                )
-            for check in checks:
-                if check not in commands or not commands[check].get("check-level"):
-                    raise Invalid(f"Unresolved task check: {check}")
-
-    def references(self, owner):
-        for key in ("requirements", "journeys", "references", "checkpoint-refs"):
-            for ref in owner.get(key, []):
-                self.validate_target(ref)
-        for key in ("approval-ref", "origin-ref"):
-            if key in owner:
-                self.validate_target(owner[key])
-        for allocation in owner.get("quality-allocations", []):
-            self.validate_target(allocation["requirement-ref"])
-        for checkpoint in indexed(
-            owner.get("checkpoints", []), "checkpoint-id"
-        ).values():
-            if checkpoint.get("item-id") != owner["id"]:
-                raise Invalid("Checkpoint item does not match its owner")
-            for ref in checkpoint["references"]:
-                self.validate_target(ref)
-
-
-def heading_anchors(source):
-    seen = set()
+def markdown_anchors(body: str) -> set[str]:
+    anchors: set[str] = set()
     fence = ""
-    for line in source.splitlines():
-        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
-        if marker:
-            if not fence:
-                fence = marker[1]
-            elif marker[1].startswith(fence) and not marker[2].strip():
-                fence = ""
-            continue
+    for line in body.splitlines():
+        delimiter = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
         if fence:
+            if re.fullmatch(rf" {{0,3}}{fence[0]}{{{len(fence)},}}\s*", line):
+                fence = ""
+        elif delimiter:
+            fence = delimiter[1]
+        elif heading := re.match(r"^ {0,3}#{1,6}[ \t]+(.+)", line):
+            title = re.sub(r"\s+#+\s*$", "", heading[1]).strip()
+            title = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", title)
+            base = re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+            slug = base
+            suffix = 0
+            while slug in anchors:
+                suffix += 1
+                slug = f"{base}-{suffix}"
+            anchors.add(slug)
+    return anchors
+
+
+def check_target(root: Path, ref: str) -> None:
+    if ref.startswith("https://"):
+        url(ref)
+        return
+    path, separator, fragment = ref.partition("#")
+    target = inside(root, path)
+    require(target.is_file(), f"Missing referenced file {path}")
+    if separator:
+        require(
+            target.suffix.lower() == ".md" and fragment,
+            "Use a Markdown heading or specify focus separately",
+        )
+        require(
+            unquote(fragment) in markdown_anchors(target.read_text("utf-8")),
+            f"Unknown heading in {path}",
+        )
+
+
+def references(root: Path, value: object) -> None:
+    if isinstance(value, dict):
+        for key, child in value.items():
+            if key == "id" or key.endswith("-id"):
+                text(child, key)
+            elif key == "path":
+                check_target(root, text(child, key))
+            elif key == "references":
+                for source in reference_targets(child, empty=True):
+                    check_target(root, source)
+            elif key == "url":
+                url(child)
+            else:
+                references(root, child)
+    elif isinstance(value, list):
+        for child in value:
+            references(root, child)
+    elif isinstance(value, str):
+        require(not has_placeholder(value), "Unfilled placeholder")
+
+
+def document(root: Path, name: str) -> None:
+    """Check a rendered artifact without assuming a phase-specific schema."""
+    file = inside(root, name)
+    require(file.is_file(), "Missing document")
+    if file.suffix in {".yaml", ".yml"}:
+        references(root, load(file.read_bytes()))
+        return
+    require(file.suffix == ".md", "Expected Markdown or YAML")
+    body = file.read_text(encoding="utf-8")
+    prose = strip_code(body)
+    require(body.strip() and "<!--" not in prose, "Missing content or author comments")
+    require(not has_placeholder(body, markdown=True), "Unfilled placeholder")
+    for ref in re.findall(r"\]\(([^)\s]+)\)", prose):
+        if ref.startswith("https://"):
+            url(ref)
             continue
-        heading = re.match(r"^ {0,3}#{1,6}[ \t]+(.+?)\s*#*\s*$", line)
-        if heading:
-            slug = re.sub(r"[^\w -]", "", heading[1].lower()).replace(" ", "-")
-            candidate = slug
-            index = 0
-            while candidate in seen:
-                index += 1
-                candidate = f"{slug}-{index}"
-            seen.add(candidate)
-    return seen
+        path, separator, anchor = ref.partition("#")
+        target = file.parent / path if path else file
+        require(target.resolve().is_relative_to(root), "External path")
+        relative = target.resolve().relative_to(root).as_posix()
+        check_target(root, relative + separator + anchor)
+
+
+def entries(doc: Record, name: str) -> dict[str, Record]:
+    result: dict[str, Record] = {}
+    for row in rows(doc.get(name), name):
+        key = text(row.get("id"), "ID")
+        require(key not in result, f"Duplicate ID in {name}")
+        result[key] = row
+    return result
+
+
+def settings(doc: Record) -> None:
+    require(doc.get("tracking") in ("local", *REMOTE), "Missing or unknown tracking mode")
+    if "native-links" in doc:
+        require(type(doc["native-links"]) is bool, "Expected native-links boolean")
+    if doc["tracking"] == "github":
+        match(r"[\w-]+/[\w.-]+", doc.get("repository"), "repository")
+    if doc["tracking"] == "jira":
+        provider = mapping(doc.get("jira"), "Jira settings")
+        match(r"https://[a-z0-9-]+\.atlassian\.net", provider.get("site-url"), "site URL")
+        match(r"[A-Z][A-Z0-9_]+", provider.get("project-key"), "project key")
+    if "helper-revision" in doc:
+        match(SHA, doc["helper-revision"], "helper revision")
+
+
+def catalog(doc: Record) -> None:
+    for item, row in entries(doc, "features").items():
+        match(FEATURE, item, "feature ID")
+        require(
+            row.get("path") == f"docs/features/{item}/feature.yaml",
+            "Catalog path mismatch",
+        )
+
+
+def environment(doc: Record) -> None:
+    if "operations" in doc:
+        entries(doc, "operations")
+
+
+@dataclass(frozen=True)
+class Artifact:
+    path: str
+    due: str
+    check: Callable[[Record], None]
+
+
+REGISTRY = (
+    Artifact(SETTINGS, "setup", settings),
+    Artifact(CATALOG, "product", catalog),
+    Artifact(ENVIRONMENT, "scaffold", environment),
+)
+
+
+def _check_decisions(value: object) -> None:
+    items = rows(value, "decisions")
+    require(bool(items), "Omit decisions until recorded")
+    for entry in items:
+        allowed_keys(entry, DECISION_KEYS, "decision")
+        text(entry.get("revision"), "decision revision")
+        text(entry.get("outcome"), "decision outcome")
+        text(entry.get("confirmed-by"), "decision confirmed-by")
+        iso_date(entry.get("confirmed-at"), "decision confirmed-at")
+        reference_targets(entry.get("references"))
+
+
+def check_cancellation(value: object) -> None:
+    decision = mapping(value, "cancellation")
+    allowed_keys(decision, CANCELLATION_KEYS, "cancellation")
+    text(decision.get("reason"), "cancellation reason")
+    strings(decision.get("affected"), "affected items", empty=True)
+    text(decision.get("canceled-by"), "canceled-by")
+    iso_date(decision.get("canceled-at"), "canceled-at")
+    reference_targets(decision.get("references"))
+
+
+def _check_verification(value: object) -> None:
+    plan = mapping(value, "verification")
+    allowed_keys(plan, VERIFICATION_KEYS, "verification")
+    method = choice(plan.get("method"), METHODS, "verification method")
+    choice(plan.get("level"), TEST_LEVELS, "verification level")
+    text(plan.get("environment"), "verification environment")
+    strings(plan.get("checks"), "verification checks", empty=method == "manual")
+    if method == "test-after":
+        text(plan.get("exception"), "test-after exception")
+    else:
+        require("exception" not in plan, "Omit exception unless method is test-after")
+    if method == "manual":
+        text(plan.get("procedure"), "manual procedure")
+    else:
+        require("procedure" not in plan, "Omit procedure unless method is manual")
+
+
+def _check_results(value: object) -> None:
+    items = rows(value, "results")
+    require(bool(items), "Omit results until checks run")
+    for entry in items:
+        allowed_keys(entry, RESULT_KEYS, "result")
+        text(entry.get("revision"), "result revision")
+        text(entry.get("check"), "result check")
+        choice(entry.get("verdict"), VERDICTS, "result verdict")
+        text(entry.get("observed"), "result observed")
+        if "environment" in entry:
+            text(entry["environment"], "result environment")
+        if "references" in entry:
+            reference_targets(entry["references"])
+
+
+def validate_item(
+    item: Record,
+    expected: str,
+    parent: str = "",
+    *,
+    allow_unknown_status: bool = False,
+    require_cancellation: bool = True,
+    extra_keys: frozenset[str] = frozenset(),
+) -> None:
+    key = match(ITEM, item.get("id"), "item ID")
+    require(
+        key == expected and (not parent or key.rsplit("-", 1)[0] == parent),
+        "Item path or parent mismatch",
+    )
+    if not parent:
+        allowed_keys(item, FEATURE_KEYS | extra_keys, "feature")
+    elif re.fullmatch(TICKET, key):
+        allowed_keys(item, TICKET_KEYS | extra_keys, "ticket")
+    else:
+        allowed_keys(item, TASK_KEYS | extra_keys, "task")
+    require(
+        "status" in item
+        and (item["status"] in STATUSES or (allow_unknown_status and item["status"] is None)),
+        "Invalid lifecycle status",
+    )
+    text(item.get("title"), "title")
+    text(item.get("outcome"), "outcome")
+    deps = strings(item.get("depends-on"), "dependencies", empty=True)
+    for dep in deps:
+        match(ITEM, dep, "dependency")
+        require(
+            dep != key
+            and (dep.rsplit("-", 1)[0] == parent if parent else re.fullmatch(FEATURE, dep)),
+            "Self or foreign dependency",
+        )
+    if item["status"] != "canceled":
+        require("cancellation" not in item, "Cancellation on active work")
+    elif require_cancellation or "cancellation" in item:
+        check_cancellation(item.get("cancellation"))
+    if not parent:
+        choice(item.get("priority"), PRIORITIES, "priority")
+        strings(item.get("requirements"), "requirements")
+        for name in ("journeys", "quality-goals", "exclusions"):
+            if name in item:
+                strings(item[name], name)
+        reference_targets(item.get("references"))
+        if "acceptance" in item:
+            strings(item["acceptance"], "acceptance")
+        if "delivery-strategy" in item:
+            text(item["delivery-strategy"], "delivery-strategy")
+            require("acceptance" in item, "delivery-strategy requires acceptance")
+        if "tickets" in item:
+            require(
+                "acceptance" in item and "delivery-strategy" in item,
+                "tickets require acceptance and delivery-strategy",
+            )
+            require(bool(rows(item["tickets"], "tickets")), "Omit tickets until plan")
+        if "decisions" in item:
+            _check_decisions(item["decisions"])
+    elif re.fullmatch(TICKET, key):
+        choice(item.get("type"), TICKET_TYPES, "ticket type")
+        scope = text(item.get("scope"), "scope")
+        require(scope == scope.lower(), "Scope must be lowercase")
+        choice(item.get("priority"), PRIORITIES, "priority")
+        if "assignees" in item:
+            strings(item["assignees"], "assignees")
+        strings(item.get("covers"), "coverage")
+        reference_targets(item.get("references"))
+        if "tasks" in item:
+            require(bool(rows(item["tasks"], "tasks")), "Omit tasks until build tasks")
+        if "decisions" in item:
+            _check_decisions(item["decisions"])
+    else:
+        strings(item.get("covers"), "coverage")
+        if "references" in item:
+            reference_targets(item["references"])
+        strings(item.get("criteria"), "criteria")
+        _check_verification(item.get("verification"))
+        if "results" in item:
+            _check_results(item["results"])
+
+
+def graph(items: dict[str, Record]) -> None:
+    deps: dict[str, list[str]] = {}
+    for key, item in items.items():
+        deps[key] = item["depends-on"]
+        for target in deps[key]:
+            require(target in items, "Missing dependency")
+            if item["status"] != "canceled":
+                require(items[target]["status"] != "canceled", "Canceled prerequisite")
+                verification = items[target].get("verification")
+                if isinstance(verification, dict):
+                    require(
+                        verification.get("method") != "manual" or verification.get("checks"),
+                        "Human-only prerequisite",
+                    )
+    try:
+        TopologicalSorter(deps).prepare()
+    except CycleError:
+        raise Invalid("Dependency cycle") from None
+
+
+def related(items: dict[str, Record], selected: str) -> dict[str, Record]:
+    """Follow only prerequisite edges when checking one item outside CI."""
+    result: dict[str, Record] = {}
+    queue = [selected]
+    while queue:
+        key = queue.pop()
+        if key in result:
+            continue
+        require(key in items, "Missing item or dependency")
+        result[key] = items[key]
+        queue.extend(strings(items[key].get("depends-on"), "dependencies", empty=True))
+    return result
+
+
+def coverage(expected: list[str], children: dict[str, Record], *, complete: bool) -> None:
+    delivered: set[str] = set()
+    for child in children.values():
+        covered = set(strings(child.get("covers"), "coverage"))
+        require(covered.issubset(expected), "Unknown acceptance reference")
+        if child.get("status") != "canceled":
+            delivered.update(covered)
+            if complete:
+                require(child.get("status") == "done", "Unfinished child")
+    require(bool(delivered) and delivered == set(expected), "Incomplete coverage")
+
+
+def changed(old: Record, new: Record) -> None:
+    for name in (
+        "id",
+        "title",
+        "outcome",
+        "type",
+        "scope",
+        "priority",
+        "requirements",
+        "journeys",
+        "quality-goals",
+        "exclusions",
+        "depends-on",
+        "covers",
+        "acceptance",
+        "delivery-strategy",
+        "criteria",
+        "verification",
+        "cancellation",
+        "path",
+        "key",
+        "url",
+    ):
+        if name in old:
+            require(old[name] == new.get(name), f"Approved {name} changed")
+    for history in ("decisions", "results"):
+        if history in old:
+            prior = rows(old[history], history)
+            require(
+                rows(new.get(history), history)[: len(prior)] == prior,
+                "Historical evidence changed",
+            )
+    if old.get("status") in TERMINAL_STATUSES:
+        require(old.get("status") == new.get("status"), "Terminal item reopened")
+    for group in ("tasks", "tickets"):
+        if group in old:
+            current = entries(new, group)
+            for key, row in entries(old, group).items():
+                require(key in current, "Historical item removed")
+                changed(row, current[key])
+
+
+@dataclass
+class Records:
+    root: Path
+    phase: str | None = None
+    scope: str | None = None
+    baseline: str | None = None
+    documents: dict[str, Record] = field(default_factory=dict)
+    items: dict[str, Record] = field(default_factory=dict)
+    mode: str = "local"
+
+    def due(self, phase: str) -> bool:
+        return self.phase is not None and PHASES.index(self.phase) >= PHASES.index(phase)
+
+    def read(self, path: str) -> Record:
+        file = inside(self.root, path)
+        require(file.is_file(), f"Missing artifact {path}")
+        try:
+            data = load(file.read_bytes())
+            references(self.root, data)
+        except Invalid as e:
+            raise Invalid(f"{path}: {e}") from e
+        self.documents[path] = data
+        return data
+
+    def validate(self, *, selected_only: bool = False) -> None:
+        self.documents.clear()
+        self.items.clear()
+        if self.scope:
+            match(ITEM, self.scope, "scope")
+        target = self.scope if selected_only else None
+        if selected_only:
+            require(
+                target and not self.baseline and not self.phase,
+                "Expected one status scope",
+            )
+        if self.due("spec"):
+            match(TICKET if self.due("build") else FEATURE, self.scope, "phase scope")
+        for rule in REGISTRY:
+            if self.due(rule.due) or inside(self.root, rule.path).exists():
+                if target and rule.path == CATALOG:
+                    self.documents[CATALOG] = load(inside(self.root, CATALOG).read_bytes())
+                else:
+                    rule.check(self.read(rule.path))
+        self.mode = self.documents.get(SETTINGS, {}).get("tracking", "local")
+        folder = inside(self.root, "docs/features")
+        features: dict[str, Record] = {}
+        native: set[str] = set()
+        if target:
+            pending = [target.split("-")[0]]
+            while pending:
+                feature = match(FEATURE, pending.pop(), "feature")
+                if feature in features:
+                    continue
+                path = f"docs/features/{feature}/feature.yaml"
+                doc = self.read(path)
+                validate_item(doc, feature)
+                features[feature] = doc
+                pending.extend(doc["depends-on"])
+        elif folder.exists():
+            for directory in folder.iterdir():
+                if directory.is_dir() or directory.is_symlink():
+                    feature = match(FEATURE, directory.name, "feature directory")
+                    path = f"docs/features/{feature}/feature.yaml"
+                    doc = self.read(path)
+                    validate_item(doc, feature)
+                    features[feature] = doc
+        if CATALOG in self.documents:
+            listed = entries(self.documents[CATALOG], "features")
+            if target:
+                require(features.keys() <= listed.keys(), "Feature missing from catalog")
+                catalog({"features": [listed[k] for k in features]})
+            else:
+                require(
+                    listed and listed.keys() == features.keys(),
+                    "Feature catalog mismatch",
+                )
+        graph(features)
+        self.items.update(features)
+        for feature, doc in features.items():
+            selected = target if target and target.startswith(feature + "-") else None
+            self._feature(feature, doc, native, selected)
+        if self.scope and not (self.mode in REMOTE and re.fullmatch(TASK, self.scope)):
+            require(self.scope in self.items, "Unknown scope")
+        if self.baseline:
+            self._compare()
+
+    def _feature(self, key: str, doc: Record, native: set[str], target: str | None) -> None:
+        selected = self.scope is not None and self.scope.split("-")[0] == key
+        if selected and self.due("spec"):
+            strings(doc.get("acceptance"), "acceptance criteria")
+            require(
+                inside(self.root, f"docs/features/{key}/spec.md").is_file(),
+                "Missing specification",
+            )
+        if (selected and self.due("plan")) or doc["status"] == "done":
+            text(doc.get("delivery-strategy"), "delivery-strategy")
+            require("tickets" in doc, "Missing planned tickets")
+        planned = entries(doc, "tickets") if "tickets" in doc else {}
+        folder = inside(self.root, f"docs/features/{key}/tickets")
+        if not target and folder.exists():
+            require(self.mode == "local", "Remote tickets must stay in their tracker")
+            require(
+                {p.name for p in folder.iterdir()} == {f"{k}.yaml" for k in planned},
+                "Ticket set mismatch",
+            )
+        if not planned:
+            return
+        if self.mode == "local":
+            self._local_tickets(key, doc, planned, target)
+        else:
+            self._remote_tickets(key, planned, native)
+
+    def _local_tickets(
+        self, key: str, doc: Record, planned: dict[str, Record], target: str | None
+    ) -> None:
+        loaded: dict[str, Record] = {}
+        to_load = [("-".join(target.split("-")[:2]))] if target else list(planned)
+        while to_load:
+            ticket = to_load.pop()
+            if ticket in loaded:
+                continue
+            require(ticket in planned, "Missing ticket or dependency")
+            row = planned[ticket]
+            match(TICKET, ticket, "ticket ID")
+            require(ticket.startswith(key + "-T"), "Incorrect feature")
+            allowed_keys(row, LOCAL_TICKET_MAP_KEYS, "local ticket mapping")
+            expected_path = f"docs/features/{key}/tickets/{ticket}.yaml"
+            require(row.get("path") == expected_path, "Local ticket path mismatch")
+            record = self.read(expected_path)
+            validate_item(record, ticket, key)
+            self._tasks(ticket, record)
+            loaded[ticket] = record
+            if target:
+                to_load.extend(record["depends-on"])
+        graph(loaded)
+        self.items.update(loaded)
+        if not target and doc["status"] != "canceled":
+            coverage(
+                strings(doc.get("acceptance"), "acceptance criteria"),
+                loaded,
+                complete=doc["status"] == "done",
+            )
+
+    def _remote_tickets(self, key: str, planned: dict[str, Record], native: set[str]) -> None:
+        for ticket, row in planned.items():
+            match(TICKET, ticket, "ticket ID")
+            require(ticket.startswith(key + "-T"), "Incorrect feature")
+            allowed_keys(row, REMOTE_TICKET_MAP_KEYS, "remote ticket mapping")
+            match(
+                r"[1-9]\d*" if self.mode == "github" else r"[A-Z][A-Z0-9_]+-[1-9]\d*",
+                row.get("key"),
+                "native key",
+            )
+            require(
+                row["key"] not in native and url(row.get("url")) == self._native_url(row["key"]),
+                "Native mapping mismatch",
+            )
+            native.add(row["key"])
+            self.items[ticket] = {**row, "status": None, "depends-on": []}
+
+    def _native_url(self, key: str) -> str:
+        config = self.documents[SETTINGS]
+        if self.mode == "github":
+            return f"https://github.com/{config.get('repository')}/issues/{key}"
+        target = mapping(config.get("jira"), "Jira settings")
+        require(key.split("-")[0] == target.get("project-key"), "Wrong Jira project")
+        return f"{target.get('site-url')}/browse/{key}"
+
+    def _tasks(self, key: str, ticket: Record) -> None:
+        if "tasks" not in ticket:
+            if ticket["status"] != "canceled" and (
+                ticket["status"] == "done" or (self.scope == key and self.due("build"))
+            ):
+                raise Invalid("Missing task plan")
+            return
+        tasks = entries(ticket, "tasks")
+        for task, data in tasks.items():
+            match(TASK, task, "task ID")
+            validate_item(data, task, key)
+        graph(tasks)
+        if ticket["status"] != "canceled":
+            coverage(ticket["covers"], tasks, complete=ticket["status"] == "done")
+        self.items.update(tasks)
+
+    def _compare(self) -> None:
+        sha = match(SHA, self.baseline, "baseline SHA")
+        history = git(
+            self.root,
+            "ls-tree",
+            "-r",
+            "--name-only",
+            sha,
+            "--",
+            "docs/project",
+            "docs/features",
+        )
+        for path in history.splitlines():
+            if path in {a.path for a in REGISTRY} or re.fullmatch(
+                FEATURE_PATH + "|" + TICKET_PATH, path
+            ):
+                require(path in self.documents, f"Deleted record {path}")
+                if path.endswith("feature.yaml") or "/tickets/" in path:
+                    old = load(git(self.root, "show", f"{sha}:{path}").encode())
+                    changed(old, self.documents[path])
