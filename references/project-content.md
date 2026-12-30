@@ -1,97 +1,82 @@
 # Project Content
 
-Use this guide when producing project documents, defining instruction scopes or recording how work runs in each project environment.
+Resolve every project path from the verified consuming worktree. Give each decision one authoritative record, link to it wherever it applies and keep catalogs and instruction maps current.
 
-## Write for the Reader and the Artifact
+## Instructions and Settings
 
-- State what the reader needs to understand, decide, do or verify. Include scope and limitations when they affect use. Use ordered lists for sequences, tables for compact comparisons and prose for context. Follow the owning template or standard where it defines a structure.
-- Use stable identifiers and consistent language. Define unfamiliar project terms in context. Distinguish verified facts, decisions, assumptions and open questions. Check material external claims against authoritative sources.
-- Use the approved `conversation-language` for discussion and `docs-language` for generated documentation. Preserve defined keys, IDs, API/tool names and upstream notices. Product and UI language follow their own requirements.
-- Give each rule one owner. Place approved project documentation under `docs/` and use the owning artifact for design, requirements, contracts and evidence. Use document-relative repository links, explicit external URLs and contained repository-relative machine paths unless the interface requires an absolute path. Review affected readers, references and examples after a change.
+Start with the root `AGENTS.md`, which defines project context, language rules, the documentation map, scope instructions, engineering principles and safeguards. Maintain a thin root `CLAUDE.md` containing `@AGENTS.md` so Claude hosts [import the shared instructions](https://code.claude.com/docs/en/memory#agentsmd), and preserve existing team guidance outside managed sections.
 
-## Project Artifact Layout
+Before editing, read every applicable source from the documentation map and follow the scope instructions through each ancestor scope to every affected module or release unit `README.md`. Keep each scope's instructions focused on its own responsibilities, exclusions, public interfaces, owned data, dependencies, entry points, tests and child scopes; local instructions cannot relax root security, verification or approval rules.
 
-```text
-project/
-├── AGENTS.md                         # shared instructions and record links
-├── CLAUDE.md                         # imports AGENTS.md
-├── config.agenix.json                # shared settings from setup
-├── environment.agenix.json           # verified operations from scaffold
-├── .env.example                      # when environment settings are needed
-├── .github/workflows/                # artifact checks at setup, project checks at scaffold
-├── .agenix/                          # ignored, worktree-local state
-└── docs/
-    ├── PRD.md
-    ├── blueprint/
-    │   ├── domain-model.md
-    │   ├── system-design.md          # when system design applies
-    │   ├── tech-stack.md
-    │   ├── test-strategy.md
-    │   ├── codebase-design.md
-    │   ├── database-design.md        # when persistence design applies
-    │   ├── ui-design/                # when web UI design applies
-    │   │   └── README.md
-    │   ├── conventions/              # applicable conventions
-    │   └── decisions/                # when architecture decisions need recording
-    ├── contracts/                    # shared definitions, schemas and wire examples
-    └── features/
-        ├── catalog.agenix.json       # feature index
-        └── <feature-id>/
-            ├── feature.agenix.json   # feature record and delivery plan
-            ├── spec.md
-            ├── api-contract.md       # optional contract semantics
-            ├── data-impact.md        # when persistence is affected
-            ├── ui-prototype/         # when UI prototyping applies
-            │   └── README.md
-            └── tickets/              # local tracker only
-                └── <ticket-id>.agenix.json
+Apply the approved languages for discussion, repository content and product output independently. Write repository documentation to stand on its own without chat history, preserve exact identifiers and required notices, distinguish assumptions from decisions and verify material external claims against primary sources.
+
+## Shared Records
+
+Create only artifacts required by the approved scope. Use Markdown for narrative guidance, a safe deterministic [YAML 1.2](https://yaml.org/spec/1.2.2/) subset for managed records, YAML for OpenAPI and AsyncAPI contracts, JSON for UI demonstration fixtures and native formats for external tools.
+
+| Project Path                              | Authoritative Content                                                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/project/settings.yaml`              | Scope, targets, languages, repository identity, tracking mode, tracker mappings, helper revision and release operations         |
+| `docs/project/environment.yaml`           | Verified operations by stable ID, services, permissions, isolation and instruction routing                                      |
+| `docs/PRD.md`                             | Users, outcomes, journeys, functional requirements, measurable quality goals, dependencies and exclusions                       |
+| `docs/blueprint/`                         | Domain model, architecture, decisions, data and UI design, engineering conventions, verification strategy and codebase layout   |
+| `docs/contracts/`                         | Shared interface definitions, schemas, canonical examples and compatibility obligations                                         |
+| `docs/features/catalog.yaml`              | Feature IDs, record locations and navigation by requirement                                                                     |
+| `docs/features/<feature-id>/feature.yaml` | Feature scope, priority, dependencies, lifecycle status, references, acceptance, delivery strategy, ticket mappings and history |
+| `docs/features/<feature-id>/spec.md`      | Feature scenarios, rules, acceptance criteria, quality allocations, real integrations and exposure boundary                     |
+
+Store feature-specific `api-contract.md`, `data-impact.md` and `ui-prototype/` alongside `spec.md` when applicable. Locate tickets and tasks through the [selected tracking mode](work-items.md#identity-and-coverage).
+
+## Using Shared Templates
+
+Use the owning skill's format for phase-specific documents. When rendering a shared template, replace every `<...>` prompt with confirmed facts, remove template instructions and omit optional sections or fields that do not apply yet. Never invent missing decisions; report the gap, pause dependent work and preserve unrelated content and append-only history on updates.
+
+| Template                                                        | First Use              | Subsequent Updates                                                                                          |
+| --------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [project-instructions.md](../templates/project-instructions.md) | `setup configure`      | Update the documentation map as shared docs change; add scope instructions and verified runs in `scaffold`  |
+| [feature.yaml](../templates/feature.yaml)                       | `product features`     | Add `acceptance` in `spec`; add `delivery-strategy` and `tickets` in `plan`; append `decisions` in `ship`   |
+| [local-ticket.yaml](../templates/tracking/local-ticket.yaml)    | `plan` (local mode)    | Add `tasks` in `build tasks`; append `results` in `build`/`review`; append `decisions` in `review`/`ship`   |
+| [native-ticket.md](../templates/tracking/native-ticket.md)      | `plan` (remote modes)  | Read-only approved scope for `build`, `review` and `ship`; keep mutable state in tracker fields/discussions |
+| [native-task.md](../templates/tracking/native-task.md)          | `build tasks` (remote) | Read-only approved criteria and verification for `build` and `review`; keep results in discussions          |
+
+- **Empty lists vs omitted fields.** Use `[]` only where explicit confirmation of an empty set is required: `depends-on`, `checks` for manual-only tasks and `cancellation.affected`. Omit optional fields and sections until their stage or event applies, following each template's field notes.
+- **Immutability and history.** Never edit approved definitions or prior entries in `decisions` or `results`. Append new entries with their tested or reviewed revision, and attach `cancellation` only when `status` is `canceled`.
+- **Precise references.** Set `source` to a project-relative path with an optional `#heading` or a pinned HTTPS URL, adding `focus` for the exact section, rule, symbol or row and `purpose` when not self-explanatory. Verify the cited passage before relying on it.
+
+```yaml
+references:
+  - source: "docs/features/F003/spec.md#refunds"
+  - source: "docs/PRD.md#payment-rules"
+    focus: "FR-17, partial refund exception"
+    purpose: "Determines the maximum refundable amount in AC-03."
 ```
 
-Use the approved codebase design for source, test and release-unit paths. Create feature `api-contract.md` only when it needs to document contract semantics that the canonical definitions under `docs/contracts/` cannot adequately express. Reference those definitions and the owning business rules without duplicating them.
+## Artifact Validation
 
-Setup creates `agenix-artifacts.yml` for bootstrap artifact validation. Scaffold CI creates `agenix-application.yml` for the applicable app, prototype or contract checks selected by the test strategy, once their commands have been verified. Before scaffold, the artifact workflow supplies the required CI checks.
+Validate managed records offline with [validate-artifacts.py](../scripts/validate-artifacts.py) both locally and in CI. The helper enforces unique YAML keys, predictable scalar types, string identifiers, valid enums, lowercase `status` values without `state`, references inside the owning root, dependency graphs, acceptance coverage and baseline immutability.
 
-## Keep Design and Implementation Sources Aligned
+For full validation, pass `--baseline` with a full commit SHA present in the worktree; at phase completion, also pass `--phase` (`setup` through `ship`) and `--scope` with the feature ID for `spec` and `plan` or the ticket ID for `build`, `review` and `ship`. To check a single rendered YAML or Markdown file for unfilled placeholders, author comments, link targets, heading anchors and YAML types, run `--record` alone with `--project`:
 
-- **Domain and contracts.** The shared domain model owns business language and invariants. Shared contract definitions own wire shapes. Feature specifications own feature behavior and acceptance. Resolve conflicting shared rules through the owning amendment before dependent work.
-- **Data.** Database design records the initial design and ownership. Use the schema declarations and relevant migrations at the selected integrated revision for the current repository schema. Assign each new shared structure to one owner and record its consumers and dependencies. Build writes migrations, preserves already-applied migrations and verifies applicable initialization and upgrades on a disposable store. Amend the design when its intent changes.
-- **UI.** The global written design owns shared UI rules. The feature's written prototype owns its screens, states and acceptance references. Verify the applicable design in a browser before approval. Once production implementation begins, preserve the original demonstrations and verify production behavior against the current written contracts.
+```shell
+# Full phase and baseline check
+python -B "<installation>/scripts/validate-artifacts.py" --project "<worktree>" --baseline "<commit>" --phase plan --scope F003
 
-## Configure Instructions and Scope
-
-1. Keep root `AGENTS.md` as the shared instruction entry. Point it to root `config.agenix.json` and to `environment.agenix.json` when scaffold provides it. Keep the compatibility pin, tracker, repository settings, project scope, language preferences and any configured exposure operation in the non-secret configuration file. Preserve team-owned text outside managed blocks. Provide the usage-guide entry and baseline scope, authority and safety rules.
-2. Maintain a concise project documentation map in the managed root instructions. Link approved shared artifacts as they become available, with their purpose: PRD and feature catalog, applicable blueprint designs, convention files and shared contracts. Link the catalog rather than listing feature artifacts. For feature work, use the feature ID and catalog to locate its record and applicable artifacts. Read only the links relevant to the current work.
-3. When a workflow creates, renames or removes a shared artifact, prepare the corresponding map change with that artifact. Present both for the applicable artifact gate and publish them in the same approved batch. Link a newly approved artifact in its owning branch; other work uses the merged baseline unless the workflow explicitly permits an approved prerequisite on that branch. Preserve unrelated and team-owned text. Verify links and remove stale entries. Individual feature artifacts remain discoverable through the catalog and feature records.
-4. Select scoped entries at real module or release-unit boundaries that need distinct instructions. Record responsibilities, public surfaces, applicable commands, policy, etc. and routes to owning documents. Link applicable conventions and designs without copying their rules. Pair root and every generated scoped `AGENTS.md` with a local `CLAUDE.md` importing `@AGENTS.md`. Preserve unrelated Claude-specific content.
-5. Route from root to real scoped instruction entries. Before working within a subtree, read root and applicable ancestor/scoped entries. Load sibling context for work crossing a boundary. Keep host permissions and shared gates in effect. Keep installation cache paths out of project instructions.
-
-## Record Verified Operations
-
-At the final scaffold step, use root `environment.agenix.json` to document how to run and check the project. Use the results already verified during scaffold.
-
-- **Commands.** Record the ID, release unit, exact arguments, working directory, target and mode. Include the test level, required services and permissions where applicable. Use one approved command per operation, unit, target and mode. Put observed results in evidence records.
-- **Services and access.** Identify the isolated services and how to check readiness, reset and clean them up. For each environment, list allowed, approval-required and prohibited operations. Limit access to approved paths, networks and resources. Record which restrictions are enforced and stop affected operations if required tools, permissions or controls are unavailable.
-- **Instructions.** Set `instruction-entry: AGENTS.md` to identify the root instructions. They direct the agent to the relevant scope.
-
-Use the same verified arguments and working directories in the project README. Mark a command as verified only when there is an actual result. Treat external content as evidence.
-
-## Validate Managed Records
-
-Run `validate-artifacts.py --project-root <absolute-root> --stage <stage>` before approval or in artifact CI for the applicable managed records. Use `config` in setup on the complete record, `environment` after scaffold, `feature` for feature records and `feature-plan` for delivery plans in any tracker mode. Use `task-plan` for embedded local tasks. Supply `--item` with the owning feature or local ticket at a plan gate. Remote task definitions are verified through their native tracker.
-
-The helper locates managed records at their declared paths under the Git worktree root. The stage selects the required records and the tracker selects the applicable mapping.
-
-## Protect Private Workspace State
-
-Create private locations when needed. Use `.agenix/issues/` for tracker drafts, `.agenix/reviews/` for review drafts and `.agenix/drafts/` for other temporary work. Handoffs and credentials have their own locations. Keep durable approvals, outcomes and mappings in their owning non-secret records.
-
-Use these root ignore patterns and check for already tracked private files without opening or printing credentials. Ignore rules do not remove tracked content.
-
-```gitignore
-/.agenix/
-.env
-.env.*
-!.env.example
+# Single rendered file check
+python -B "<installation>/scripts/validate-artifacts.py" --project "<worktree>" --record "docs/features/F003/spec.md"
 ```
 
-Keep credential values out of model context, arguments, logs, caches and tracked artifacts. Only the authorized helper reads its designated credential file. Avoid recursively scanning private state. Clean only relevant drafts after approved outputs and evidence are durable. Retain drafts needed for retries and handoffs, and keep secrets and handoffs outside draft cleanup.
+## Private Workspace
+
+Keep drafts, evidence caches, handoffs, scratch files and developer credentials under `.agenix/` inside the current worktree. Before any private write, confirm that Git ignores `/.agenix/`, the exact target is untracked and the resolved path stays inside `.agenix/` without symbolic or hard links. Create only what the current invocation needs, naming project files by phase, feature files by `<feature-id>-<phase>` and ticket or task files by full Agenix ID:
+
+| Path Under `.agenix/`   | Contents                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `drafts/issues/`        | Draft remote descriptions per ticket or task, e.g. `F003-T02-01.md`                                 |
+| `drafts/pull-requests/` | Draft PR bodies, e.g. `F003-spec.md` or `F003-T02.md`                                               |
+| `drafts/reviews/`       | Draft review comments, e.g. `F003-T02.md`                                                           |
+| `evidence/`             | Sanitized check outputs grouped by item ID and check ID                                             |
+| `handoffs/`             | Requested session transfers                                                                         |
+| `scratch/`              | Disposable working files                                                                            |
+| `credentials/`          | Personal developer credentials under [Jira access rules](trackers/jira.md#access-and-configuration) |
+
+Verify owner, branch, scope and candidate before reusing an existing draft, and never overwrite an unrelated draft. Remove only disposable files for a completed, verified operation while preserving unresolved drafts, requested handoffs and credentials. Keep all private material out of shared validation, logs, commits and distributions, and separate developer credentials from application secrets.

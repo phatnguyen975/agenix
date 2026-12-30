@@ -183,9 +183,9 @@ Select an eligible ticket from the merged plan and verify its dependencies and b
 
 **Tasks** — Define each task's acceptance criteria, dependencies, [verification method](#verification-methods) and check IDs or manual procedure. Identify a local check for each prerequisite and reserve human-only judgments for tasks with no dependents. Verify coverage, dependency order and [check timing](#continuous-integration), then obtain approval and publish the plan in the [owning record](#record-ownership).
 
-**Implement** — Revalidate the plan and work through all eligible tasks in one invocation. At each iteration, choose the task with the lowest numeric ID among those that can proceed locally, update [live statuses](#lifecycle-statuses) as work starts and moves to review, apply the approved method, record results and [reassess dependencies](#automatic-dependency-evaluation). Skip tasks waiting only for human verification or PR checks and continue until no eligible local work remains.
+**Implement** — Revalidate the plan and work through all eligible tasks in one invocation. At each iteration, choose the task with the lowest numeric ID among those that can proceed locally, update [live statuses](#lifecycle-statuses) as work progresses, apply the approved method, record results and [reassess dependencies](#automatic-dependency-evaluation). Skip tasks waiting only for human verification or PR checks and continue until no eligible local work remains.
 
-Review the combined changes and run regression checks. Report any blockers, human judgments needed in `review` and PR checks pending in `ship`. Present the implementation, evidence, [proposed commits](#publishing-an-approved-candidate) and publication actions together for a single approval.
+Review the combined changes and run regression checks, moving the ticket to `in-review` once they pass. Report any blockers, human judgments needed in `review` and PR checks pending in `ship`. Present the implementation, evidence, [proposed commits](#publishing-an-approved-candidate) and publication actions together for a single approval.
 
 If an ambiguous contract prevents implementation, pause the affected work. With explicit approval, record the limits of the partial candidate on the branch or tracker and hand it off for a contract decision.
 
@@ -248,13 +248,13 @@ Use the same six lifecycle statuses in every tracking mode. Record `status` in G
 | `done`        | The record declares success, subject to [verified completion](#completion-and-recovery).                     |
 | `canceled`    | A person approved withdrawal. The item remains in the historical record.                                     |
 
-Task planning alone does not start ticket implementation. Update nonterminal statuses (`blocked`, `ready`, `in-progress`, `in-review`) live as work progresses in every tracking mode. In local mode, write status updates directly to the owned ticket record in the worktree and commit them with the next authorized publication, avoiding status-only commits or PRs. In remote modes, apply nonterminal tracker transitions at each stage change and confirm them by read-back; never close an item (`done` or `canceled`) without explicit approval and verified evidence.
+Task planning alone does not start ticket implementation. Update statuses live as work progresses in every tracking mode: write updates directly to the owned ticket record in the worktree in local mode (committing them with the next authorized publication and avoiding status-only commits or PRs), or apply tracker transitions and confirm them by read-back in remote modes. Never close a ticket or feature to `done`, or cancel any item (`canceled`), without explicit approval and verified evidence.
 
 Keep parent and child statuses synchronized as delivery advances:
 
 - **Implementation starts.** Starting the first task of a ticket moves both that task and its parent ticket (if still `ready`) to `in-progress`.
-- **Task local work finishes.** Move a task to `in-review` once local checks pass while it awaits publication approval, human verification or PR checks; a failed human check returns a manual task to `in-progress`. An automated task may move to `done` directly once its approved evidence is verified.
-- **Ticket ready for review.** Once no tasks remain `ready` or `in-progress` and local work is ready for handoff, move the ticket to `in-review` and keep it there through `review`, finding fixes and `ship` until verified post-merge completion allows closing it to `done`.
+- **Task local work finishes.** After self-review and all required checks pass locally with no remaining manual or PR checks, move an automated task directly to `done`. If a task still requires human verification or PR checks, move it to `in-review`; a failed manual check returns it to `in-progress`, while passing human or PR checks allow closing it to `done`.
+- **Ticket ready for review.** Once no tasks remain `ready` or `in-progress` and combined regression checks pass, move the ticket to `in-review` and keep it there through `review`, finding fixes and `ship` until verified post-merge completion allows closing it to `done`.
 - **Feature lifecycle.** Move the feature record to `in-progress` when `spec behavior` is approved, to `in-review` when [whole-feature acceptance](#whole-feature-acceptance) begins on the final ticket and propose `done` on that final PR once acceptance passes.
 
 Missing permissions, environment failures, unresolved decisions and failed checks can interrupt any stage. Report the obstacle and what is needed to resume without advancing status prematurely. Keep review and acceptance evidence with the candidate until publication.
@@ -443,12 +443,12 @@ A candidate is the exact set of changes presented for review. Each approval iden
 - **Drafts.** With approval, open the shared PR early for collaboration, handoff or CI verification. Continue on that PR until the phase is complete.
 - **Ticket work.** Keep `build`, `review` and `ship` on the same ticket branch. Publish the task plan, implementation and review evidence as each receives approval. Open the implementation PR in `ship`. Subsequent [pushes to the same branch](https://docs.github.com/en/pull-requests/get-started/pull-request-quickstart) update that PR automatically.
 - **Amendments.** Update the owning PR while it remains open. For a merged baseline, publish a scoped amendment and verify the effect on consumers.
-- **Remote items.** An active request permits accurate, [live nonterminal progress updates](#lifecycle-statuses) on the selected existing items and their parent ticket. Creating or closing items, changing approved definitions or shared settings and publishing plans require approval of the specific actions.
+- **Remote items.** An active request permits accurate [live progress updates](#lifecycle-statuses) on the selected existing items and their parent ticket, closing an automated task to `done` once all of its required checks pass, and updating directly dependent unstarted items between `blocked` and `ready` when verified prerequisites change. Creating items, closing tickets or features, canceling any item, changing approved definitions or shared settings and publishing plans require approval of the specific actions.
 - **Read-only and personal work.** `guide` and `setup join` require no publication.
 
 ### Publishing an Approved Candidate
 
-Refresh the configured remote and default branch before decisions that depend on branch state. Verify ownership and inspect the full intended diff for unrelated changes and secrets. Preserve the index, unrelated work and published history.
+Refresh the configured remote and default branch before decisions that depend on branch state, and create or switch to the matching owned branch before making changes rather than editing or committing directly on the default branch. Verify ownership, inspect the full intended diff for unrelated changes and secrets and preserve the index, unrelated work and published history.
 
 Each atomic commit groups one logical change with its applicable tests and should be verifiable against its parent revision. Split a task across commits when it contains distinct changes, or combine related tasks when they form one unit. One commit can cover the entire ticket. Each implementation commit message states its purpose and references the ticket ID and all relevant task IDs.
 
@@ -456,7 +456,7 @@ Publication approval authorizes the agent to commit and push the approved change
 
 After approval, create the implementation commits in the agreed order and verify that their combined diff matches the reviewed changes. Push the batch once to the ticket branch and verify the published revision. Then apply and verify any approved tracker updates. If the push fails or its outcome is uncertain, check the remote before retrying with the existing commits.
 
-Compare the published revision with the approved content and rerun affected checks. Content approval carries over only for authorized mechanical updates such as returned links, ID mappings and completion evidence. Changes to behavior, scope, contracts, verification commitments or other material inputs require renewed review and approval of the affected work.
+Confirm that the published revision matches the approved content; if authorized mechanical updates such as returned links, ID mappings or completion evidence modify Git records before committing, revalidate only the affected records. Changes to behavior, scope, contracts, verification commitments or other material inputs require renewed review and approval before publishing.
 
 Record the decision, who confirmed it, where and when, the candidate and base revisions, check results, findings, accepted risks and pending actions. Keep shared phase evidence on its PR and ticket evidence in the [owning record](#record-ownership) or parent discussion. Link the delivery PR to this evidence. A conversational approval cannot satisfy a required platform review.
 
