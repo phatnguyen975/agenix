@@ -21,7 +21,7 @@ Create only artifacts required by the approved scope. Use Markdown for narrative
 | `docs/PRD.md`                             | Users, outcomes, journeys, functional requirements, measurable quality goals, dependencies and exclusions                             |
 | `docs/blueprint/`                         | Domain model, architecture, decisions, data and UI design, engineering conventions, verification strategy and codebase layout         |
 | `docs/contracts/`                         | Shared interface definitions, schemas, canonical examples and compatibility obligations                                               |
-| `docs/features/catalog.yaml`              | Feature IDs, record locations and navigation by requirement                                                                           |
+| `docs/features/catalog.yaml`              | Ordered feature IDs and feature record locations                                                                                      |
 | `docs/features/<feature-id>/feature.yaml` | Feature scope, priority, dependencies, lifecycle status, references, acceptance, delivery strategy, ticket mappings and history       |
 | `docs/features/<feature-id>/spec.md`      | Feature scenarios, rules, acceptance criteria, quality allocations, real integrations and exposure boundary                           |
 
@@ -42,14 +42,6 @@ Use the owning skill's format for phase-specific documents. When rendering a sha
 - **Empty lists vs omitted fields.** Use `[]` only where explicit confirmation of an empty set is required: `depends-on`, `checks` for manual-only tasks and `cancellation.affected`. Omit optional fields and sections until their stage or event applies, following each template's field notes.
 - **Immutability and history.** Never edit approved definitions or prior entries in `decisions` or `results`. Append new entries with their tested or reviewed revision, and attach `cancellation` only when `status` is `canceled`.
 - **Precise references.** Set `source` to a project-relative path with an optional `#heading` or a pinned HTTPS URL, adding `focus` for the exact section, rule, symbol or row and `purpose` when not self-explanatory. Verify the cited passage before relying on it.
-
-```yaml
-references:
-  - source: "docs/features/F003/spec.md#refunds"
-  - source: "docs/PRD.md#payment-rules"
-    focus: "FR-17, partial refund exception"
-    purpose: "Determines the maximum refundable amount in AC-03."
-```
 
 ## Artifact Validation
 

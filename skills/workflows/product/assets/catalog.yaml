@@ -1,0 +1,3 @@
+features:
+  - id: "<Feature ID, e.g. F003>"
+    path: "<Project-relative path to the feature record, e.g. docs/features/F003/feature.yaml>"

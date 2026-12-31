@@ -6,16 +6,19 @@ from pathlib import Path
 import yaml
 from helpers.core import SHA, STATUSES, Invalid
 from helpers.records import (
+    CATALOG_KEYS,
     HELPER_KEYS,
     JIRA_KEYS,
     JIRA_MAPPING_KEYS,
     JIRA_ROLE_KEYS,
     MERGE_KEYS,
+    PATH_MAPPING_KEYS,
     PROJECT_KEYS,
     RELEASE_OPERATION_KEYS,
     SETTINGS,
     SETTINGS_KEYS,
     Records,
+    catalog,
     document,
 )
 from helpers.tracking import adf, parse_remote_metadata, plain
@@ -25,6 +28,7 @@ from .test_records import FEATURE_FILE, TICKET_FILE, RecordsCase, make_settings
 
 TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
 SETUP_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/setup/assets"
+PRODUCT_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/product/assets"
 
 
 class TemplateTests(RecordsCase):
@@ -189,3 +193,13 @@ class TemplateTests(RecordsCase):
                 self.assertRegex(ref, rf"^{SHA}$")
         self.assertNotIn("helpers.", raw_text)
         self.assertIn("--helper-revision", raw_text)
+
+    def test_catalog_template(self) -> None:
+        raw = load((PRODUCT_ASSETS / "catalog.yaml").read_bytes())
+        self.assertEqual(raw.keys(), CATALOG_KEYS)
+        self.assertEqual(len(raw["features"]), 1)
+        self.assertEqual(raw["features"][0].keys(), PATH_MAPPING_KEYS)
+        with self.assertRaises(Invalid):
+            catalog(raw)
+        raw["features"][0].update(id="F001", path=FEATURE_FILE)
+        catalog(raw)

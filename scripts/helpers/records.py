@@ -79,6 +79,7 @@ JIRA_KEYS = frozenset({"site-url", "cloud-id", "project-key", "project-id", "map
 JIRA_MAPPING_KEYS = frozenset({"ticket", "task"})
 JIRA_ROLE_KEYS = frozenset({"id", "statuses"})
 RELEASE_OPERATION_KEYS = frozenset({"id", "type", "target", "description"})
+CATALOG_KEYS = frozenset({"features"})
 FEATURE_KEYS = frozenset(
     {
         "id",
@@ -99,7 +100,7 @@ FEATURE_KEYS = frozenset(
         "cancellation",
     }
 )
-LOCAL_TICKET_MAP_KEYS = frozenset({"id", "path"})
+PATH_MAPPING_KEYS = frozenset({"id", "path"})
 REMOTE_TICKET_MAP_KEYS = frozenset({"id", "key", "url"})
 TICKET_KEYS = frozenset(
     {
@@ -263,7 +264,7 @@ def references(root: Path, value: object) -> None:
 def document(root: Path, name: str) -> None:
     """Check a rendered artifact without assuming a phase-specific schema."""
     file = inside(root, name)
-    require(file.is_file(), "Missing document")
+    require(file.is_file(), f"Missing document {name}")
     if file.suffix in {".yaml", ".yml"}:
         references(root, load(file.read_bytes()))
         return
@@ -382,12 +383,20 @@ def verify_settings_pins(
 
 
 def catalog(doc: Record) -> None:
-    for item, row in entries(doc, "features").items():
+    allowed_keys(doc, CATALOG_KEYS, "catalog")
+    listed = entries(doc, "features")
+    require(listed, "Empty feature catalog")
+    for item, row in listed.items():
+        allowed_keys(row, PATH_MAPPING_KEYS, "catalog entry")
         match(FEATURE, item, "feature ID")
         require(
             row.get("path") == f"docs/features/{item}/feature.yaml",
             "Catalog path mismatch",
         )
+    require(
+        list(listed) == sorted(listed, key=lambda key: int(key[1:])),
+        "Expected catalog entries in numeric feature ID order",
+    )
 
 
 def environment(doc: Record) -> None:
@@ -699,14 +708,18 @@ class Records:
                     doc = self.read(path)
                     validate_item(doc, feature)
                     features[feature] = doc
+        if features and not target:
+            require(CATALOG in self.documents, f"Missing artifact {CATALOG}")
+            document(self.root, "docs/PRD.md")
         if CATALOG in self.documents:
+            allowed_keys(self.documents[CATALOG], CATALOG_KEYS, "catalog")
             listed = entries(self.documents[CATALOG], "features")
             if target:
                 require(features.keys() <= listed.keys(), "Feature missing from catalog")
-                catalog({"features": [listed[k] for k in features]})
+                catalog({"features": [row for k, row in listed.items() if k in features]})
             else:
                 require(
-                    listed and listed.keys() == features.keys(),
+                    listed.keys() == features.keys(),
                     "Feature catalog mismatch",
                 )
         graph(features)
@@ -758,7 +771,7 @@ class Records:
             row = planned[ticket]
             match(TICKET, ticket, "ticket ID")
             require(ticket.startswith(key + "-T"), "Incorrect feature")
-            allowed_keys(row, LOCAL_TICKET_MAP_KEYS, "local ticket mapping")
+            allowed_keys(row, PATH_MAPPING_KEYS, "local ticket mapping")
             expected_path = f"docs/features/{key}/tickets/{ticket}.yaml"
             require(row.get("path") == expected_path, "Local ticket path mismatch")
             record = self.read(expected_path)

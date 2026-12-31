@@ -9,6 +9,7 @@ from helpers.records import (
     ENVIRONMENT,
     SETTINGS,
     Records,
+    catalog,
     document,
     graph,
     references,
@@ -258,6 +259,65 @@ def make_settings(
     if release_operations is not None:
         doc["release-operations"] = release_operations
     return doc
+
+
+class CatalogTests(Case):
+    def test_catalog_shape(self) -> None:
+        entry = {"id": "F001", "path": FEATURE_FILE}
+        for doc in (
+            {"features": [entry], "status": "ready"},
+            {"features": [dict(entry, title="Search")]},
+            {"features": []},
+            {"features": entry},
+            {"features": [entry, entry]},
+            {"features": [{"id": "F001"}]},
+            {"features": [dict(entry, id="F002")]},
+            {"features": [dict(entry, id="F01", path="docs/features/F01/feature.yaml")]},
+        ):
+            with self.subTest(doc=doc), self.assertRaises(Invalid):
+                catalog(doc)
+
+    def test_numeric_order_across_id_widths(self) -> None:
+        items = [
+            {"id": key, "path": f"docs/features/{key}/feature.yaml"}
+            for key in ("F002", "F999", "F1000")
+        ]
+        catalog({"features": items})
+        with self.assertRaisesRegex(Invalid, "order"):
+            catalog({"features": items[::-1]})
+
+    def test_product_files_in_full_and_scoped_checks(self) -> None:
+        self.write(SETTINGS, make_settings())
+        Records(self.root, "setup").validate()
+        index = []
+        for key, deps in (("F001", []), ("F002", ["F001"])):
+            path = f"docs/features/{key}/feature.yaml"
+            index.append({"id": key, "path": path})
+            self.write(
+                path,
+                {
+                    "id": key,
+                    "title": "Search",
+                    "outcome": "Find available items.",
+                    "priority": "high",
+                    "status": "blocked" if deps else "ready",
+                    "depends-on": deps,
+                    "requirements": ["FR-01"],
+                    "references": [SETTINGS],
+                },
+            )
+        with self.assertRaisesRegex(Invalid, "catalog.yaml"):
+            Records(self.root, "setup").validate()
+        self.write(CATALOG, {"features": index})
+        for phase in ("product", "setup"):
+            with self.assertRaisesRegex(Invalid, "Missing document"):
+                Records(self.root, phase).validate()
+        self.write("docs/PRD.md", "# Search\n\nFR-01\n")
+        Records(self.root, "product").validate()
+        Records(self.root, scope="F002").validate(selected_only=True)
+        self.write(CATALOG, {"features": index, "extra": True})
+        with self.assertRaisesRegex(Invalid, "Unknown catalog"):
+            Records(self.root, scope="F002").validate(selected_only=True)
 
 
 class RecordsCase(Case):

@@ -336,7 +336,7 @@ Each decision has one authoritative record. Update catalogs and indexes as artif
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Project settings           | Repository identity, merge policy, scope, product types, targets, tracking mode, tracker settings, helper pins and release operations           |
 | Product requirements       | Users, outcomes, journeys, constraints, measurable quality goals and exclusions                                                                 |
-| Feature catalog            | Feature IDs, record locations and navigation by requirement                                                                                     |
+| Feature catalog            | Ordered feature IDs and feature record locations                                                                                                |
 | Feature record             | Outcome, priority, dependencies, lifecycle status, scope, references, acceptance, delivery strategy, ticket mappings and decisions              |
 | Domain model               | Shared language, business rules, responsibilities and relationships                                                                             |
 | Architecture and decisions | System and client boundaries, technology choices, trade-offs and shared design constraints                                                      |

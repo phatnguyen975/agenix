@@ -1,0 +1,7 @@
+interface:
+  display_name: "Agenix Product"
+  short_description: "Define requirements and map them to features"
+  default_prompt: "Use $product requirements to define the product requirements for this project."
+
+policy:
+  allow_implicit_invocation: false
