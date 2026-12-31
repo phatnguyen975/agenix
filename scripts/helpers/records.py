@@ -10,8 +10,14 @@ from urllib.parse import unquote, urlsplit
 from .core import (
     FEATURE,
     ITEM,
+    JIRA_KEY,
+    JIRA_SITE,
+    MERGE_METHODS,
     METHODS,
     PRIORITIES,
+    PRODUCT_TYPES,
+    RELEASE_TYPES,
+    REPO,
     SHA,
     STATUSES,
     TASK,
@@ -19,6 +25,7 @@ from .core import (
     TEST_LEVELS,
     TICKET,
     TICKET_TYPES,
+    UUID,
     VERDICTS,
     Invalid,
     Record,
@@ -52,6 +59,26 @@ REMOTE = ("github", "jira")
 FEATURE_PATH = rf"docs/features/({FEATURE})/feature\.yaml"
 TICKET_PATH = rf"docs/features/({FEATURE})/tickets/({TICKET})\.yaml"
 
+SETTINGS_KEYS = frozenset(
+    {
+        "repository",
+        "default-branch",
+        "merge",
+        "project",
+        "helper",
+        "tracking",
+        "native-links",
+        "jira",
+        "release-operations",
+    }
+)
+MERGE_KEYS = frozenset({"method", "queue"})
+PROJECT_KEYS = frozenset({"scope", "types", "targets"})
+HELPER_KEYS = frozenset({"repository", "revision"})
+JIRA_KEYS = frozenset({"site-url", "cloud-id", "project-key", "project-id", "mapping"})
+JIRA_MAPPING_KEYS = frozenset({"ticket", "task"})
+JIRA_ROLE_KEYS = frozenset({"id", "statuses"})
+RELEASE_OPERATION_KEYS = frozenset({"id", "type", "target", "description"})
 FEATURE_KEYS = frozenset(
     {
         "id",
@@ -265,18 +292,72 @@ def entries(doc: Record, name: str) -> dict[str, Record]:
     return result
 
 
+def _check_jira(value: object) -> None:
+    provider = mapping(value, "Jira settings")
+    allowed_keys(provider, JIRA_KEYS, "Jira settings")
+    match(JIRA_SITE, provider.get("site-url"), "Jira site URL")
+    match(UUID, provider.get("cloud-id"), "Jira cloud ID")
+    match(JIRA_KEY, provider.get("project-key"), "Jira project key")
+    match(r"\d+", provider.get("project-id"), "Jira project ID")
+    raw_mapping = mapping(provider.get("mapping"), "Jira mapping")
+    allowed_keys(raw_mapping, JIRA_MAPPING_KEYS, "Jira mapping")
+    role_ids: set[str] = set()
+    for role in ("ticket", "task"):
+        entry = mapping(raw_mapping.get(role), f"Jira {role} mapping")
+        allowed_keys(entry, JIRA_ROLE_KEYS, f"Jira {role} mapping")
+        role_ids.add(match(r"\d+", entry.get("id"), f"Jira {role} work type ID"))
+        statuses = mapping(entry.get("statuses"), f"Jira {role} statuses")
+        allowed_keys(statuses, frozenset(STATUSES), f"Jira {role} statuses")
+        status_ids = [
+            match(r"\d+", statuses.get(status), f"Jira {role} {status} status ID")
+            for status in STATUSES
+        ]
+        require(len(set(status_ids)) == len(STATUSES), f"Jira {role} statuses must be distinct")
+    require(len(role_ids) == 2, "Jira ticket and task work type IDs must differ")
+
+
 def settings(doc: Record) -> None:
-    require(doc.get("tracking") in ("local", *REMOTE), "Missing or unknown tracking mode")
-    if "native-links" in doc:
-        require(type(doc["native-links"]) is bool, "Expected native-links boolean")
-    if doc["tracking"] == "github":
-        match(r"[\w-]+/[\w.-]+", doc.get("repository"), "repository")
-    if doc["tracking"] == "jira":
-        provider = mapping(doc.get("jira"), "Jira settings")
-        match(r"https://[a-z0-9-]+\.atlassian\.net", provider.get("site-url"), "site URL")
-        match(r"[A-Z][A-Z0-9_]+", provider.get("project-key"), "project key")
-    if "helper-revision" in doc:
-        match(SHA, doc["helper-revision"], "helper revision")
+    allowed_keys(doc, SETTINGS_KEYS, "settings")
+    match(REPO, doc.get("repository"), "repository")
+    branch = text(doc.get("default-branch"), "default branch")
+    require(
+        not re.search(r"[\s~^:?*\[\\]", branch)
+        and ".." not in branch
+        and not branch.startswith(("/", "."))
+        and not branch.endswith(("/", ".", ".lock")),
+        "Invalid default branch",
+    )
+    merge = mapping(doc.get("merge"), "merge settings")
+    allowed_keys(merge, MERGE_KEYS, "merge settings")
+    choice(merge.get("method"), MERGE_METHODS, "merge method")
+    require(type(merge.get("queue")) is bool, "Expected merge queue boolean")
+    proj = mapping(doc.get("project"), "project settings")
+    allowed_keys(proj, PROJECT_KEYS, "project settings")
+    text(proj.get("scope"), "project scope")
+    for kind in strings(proj.get("types"), "project types"):
+        choice(kind, PRODUCT_TYPES, "project type")
+    strings(proj.get("targets"), "project targets")
+    helper = mapping(doc.get("helper"), "helper settings")
+    allowed_keys(helper, HELPER_KEYS, "helper settings")
+    match(REPO, helper.get("repository"), "helper repository")
+    match(SHA, helper.get("revision"), "helper revision")
+    mode = choice(doc.get("tracking"), ("local", *REMOTE), "tracking mode")
+    if mode == "local":
+        require("native-links" not in doc, "Omit native-links in local mode")
+    else:
+        require(type(doc.get("native-links")) is bool, "Expected native-links boolean")
+    if mode == "jira":
+        _check_jira(doc.get("jira"))
+    else:
+        require("jira" not in doc, "Omit jira unless tracking is jira")
+    if "release-operations" in doc:
+        ops = entries(doc, "release-operations")
+        require(bool(ops), "Omit release-operations when empty")
+        for op in ops.values():
+            allowed_keys(op, RELEASE_OPERATION_KEYS, "release operation")
+            choice(op.get("type"), RELEASE_TYPES, "release operation type")
+            text(op.get("target"), "release operation target")
+            text(op.get("description"), "release operation description")
 
 
 def catalog(doc: Record) -> None:
@@ -680,7 +761,7 @@ class Records:
             require(ticket.startswith(key + "-T"), "Incorrect feature")
             allowed_keys(row, REMOTE_TICKET_MAP_KEYS, "remote ticket mapping")
             match(
-                r"[1-9]\d*" if self.mode == "github" else r"[A-Z][A-Z0-9_]+-[1-9]\d*",
+                r"[1-9]\d*" if self.mode == "github" else rf"{JIRA_KEY}-[1-9]\d*",
                 row.get("key"),
                 "native key",
             )

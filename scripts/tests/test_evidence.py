@@ -2,9 +2,9 @@ from unittest.mock import Mock
 
 from helpers.core import Invalid, Record
 from helpers.evidence import Assessment, publication, verify_jobs
-from helpers.records import Records
+from helpers.records import SETTINGS, Records
 
-from .test_records import FEATURE_FILE, TICKET_FILE, RecordsCase
+from .test_records import FEATURE_FILE, TICKET_FILE, RecordsCase, make_settings
 
 
 class EvidenceTests(RecordsCase):
@@ -131,10 +131,7 @@ class EvidenceTests(RecordsCase):
     def test_remote_unconfirmed(self) -> None:
         (self.root / TICKET_FILE).unlink()
         (self.root / TICKET_FILE).parent.rmdir()
-        self.write(
-            "docs/project/settings.yaml",
-            {"tracking": "github", "repository": "example/demo"},
-        )
+        self.write(SETTINGS, make_settings("github"))
         self.feature["tickets"] = [
             {
                 "id": "F001-T01",
@@ -166,10 +163,7 @@ class EvidenceTests(RecordsCase):
     def test_remote_task_plan(self) -> None:
         (self.root / TICKET_FILE).unlink()
         (self.root / TICKET_FILE).parent.rmdir()
-        self.write(
-            "docs/project/settings.yaml",
-            {"tracking": "github", "repository": "example/demo"},
-        )
+        self.write(SETTINGS, make_settings("github"))
         self.feature["tickets"] = [
             {
                 "id": "F001-T01",
@@ -216,10 +210,7 @@ class EvidenceTests(RecordsCase):
     def test_remote_delivery_and_manual_task(self) -> None:
         (self.root / TICKET_FILE).unlink()
         (self.root / TICKET_FILE).parent.rmdir()
-        self.write(
-            "docs/project/settings.yaml",
-            {"tracking": "github", "repository": "example/demo"},
-        )
+        self.write(SETTINGS, make_settings("github"))
         self.feature["status"] = "done"
         self.feature["tickets"] = [
             {
@@ -325,10 +316,7 @@ class EvidenceTests(RecordsCase):
     def test_remote_canceled_sibling_and_cancellation_proof(self) -> None:
         (self.root / TICKET_FILE).unlink()
         (self.root / TICKET_FILE).parent.rmdir()
-        self.write(
-            "docs/project/settings.yaml",
-            {"tracking": "github", "repository": "example/demo"},
-        )
+        self.write(SETTINGS, make_settings("github"))
         self.feature["status"] = "in-progress"
         self.feature["tickets"] = [
             {

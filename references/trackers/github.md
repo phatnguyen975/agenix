@@ -4,7 +4,7 @@ Use an authenticated `gh` CLI session targeting the verified repository explicit
 
 ## Status Mapping
 
-During `setup configure`, confirm account permissions, sub-issue support, assignment (`assignees` supports one or more logins), limits, automation, blocking-link support and [issue status](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses) availability, including whether a sub-issue can close while its parent remains open. Save the verified mapping and link support in `docs/project/settings.yaml` without altering repository tracker configuration; during `setup join`, verify personal access against the merged settings.
+During `setup configure`, confirm account permissions, sub-issue support, assignment (`assignees` supports one or more logins), limits, automation, blocking-link support and [issue status](https://docs.github.com/en/issues/tracking-your-work-with-issues/learning-about-issues/about-issue-statuses) availability, including whether a sub-issue can close while its parent remains open. Save the verified tracking mode and link support in `docs/project/settings.yaml` without altering repository tracker configuration; during `setup join`, verify personal access against the merged settings.
 
 | Agenix Status | GitHub Issue Status | Native State          |
 | ------------- | ------------------- | --------------------- |

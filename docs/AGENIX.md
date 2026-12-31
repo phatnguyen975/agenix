@@ -122,7 +122,7 @@ Use `setup configure` to establish or amend shared settings. A contributor joini
 **Configure** — Inspect the repository and tools to determine which settings are already known. Confirm the remaining choices and verify the setup in the same invocation.
 
 1. Verify repository ownership, the initial default-branch commit, tool compatibility, permissions and [merge policy](#merge-authority).
-2. Set the scope, targets, languages, tracking mode and optional release operations. Prepare root instructions, private workspace protections, the helper version and [artifact CI](#continuous-integration).
+2. Record project scope, product types, targets, merge policy, tracking mode, helper pins and optional release operations in project settings. Prepare root instructions with language rules, private workspace protections and [artifact CI](#continuous-integration).
 3. For remote tracking, verify the [ticket and task hierarchy](#record-ownership) and [native status mapping](#native-status-mapping). If credentials are missing, prepare private storage, pause for the developer to enter them and resume verification.
 4. Validate the complete setup. Publish the approved setup in a PR, verify CI and confirm the separately authorized merge.
 
@@ -286,7 +286,7 @@ For remote items, put the Agenix ID in the title and the approved outcome, paren
 
 ### Native Status Mapping
 
-During `setup configure`, map the [lifecycle statuses](#lifecycle-statuses) to the existing workflows for tickets and tasks. Save the status mappings in project settings. Check permissions, required fields, transitions and automation, including whether a task can close while its ticket stays open. Leave the tracker configuration unchanged.
+During `setup configure`, verify the mapping from [lifecycle statuses](#lifecycle-statuses) to the existing workflows for tickets and tasks, saving Jira mappings and verified blocking-link support in project settings. Check permissions, required fields, transitions and automation, including whether a task can close while its ticket stays open. Leave the tracker configuration unchanged.
 
 | Agenix Status | GitHub Issue Status | Jira Status | Jira Category |
 | ------------- | ------------------- | ----------- | ------------- |
@@ -334,7 +334,7 @@ Each decision has one authoritative record. Update catalogs and indexes as artif
 
 | Artifact                   | Authoritative Content                                                                                                                           |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Project settings           | Scope, targets, languages, repository identity, tracker mappings, tool compatibility and configured release operations                          |
+| Project settings           | Repository identity, merge policy, scope, product types, targets, tracking mode, tracker settings, helper pins and release operations           |
 | Product requirements       | Users, outcomes, journeys, constraints, measurable quality goals and exclusions                                                                 |
 | Feature catalog            | Feature IDs, record locations and navigation by requirement                                                                                     |
 | Feature record             | Outcome, priority, dependencies, lifecycle status, scope, references, acceptance, delivery strategy, ticket mappings and decisions              |
@@ -366,7 +366,7 @@ Use one README at the root of each selected module or release unit below the pro
 
 Before making changes, follow the index through each ancestor of every affected scope and read the relevant cross-cutting guidance. Verify that each host can find and load these instructions. Local guidance cannot relax project safeguards or host permissions.
 
-Choose the languages for conversation, project documentation and the product independently. When translating guidance, use the approved terminology and preserve machine identifiers and required legal notices.
+Record the approved languages for discussion, repository content and product output independently in the root instructions. When translating guidance, use the approved terminology and preserve machine identifiers and required legal notices.
 
 ### Domain and Interfaces
 

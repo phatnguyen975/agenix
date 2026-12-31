@@ -10,7 +10,19 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from .core import MAX_BYTES, Record, Unavailable, decode, mapping, match, require, rows
+from .core import (
+    JIRA_KEY,
+    JIRA_SITE,
+    MAX_BYTES,
+    UUID,
+    Record,
+    Unavailable,
+    decode,
+    mapping,
+    match,
+    require,
+    rows,
+)
 from .workspace import credentials
 from .yaml_io import load
 
@@ -63,9 +75,9 @@ def request(
 
 class Client:
     def __init__(self, root: Path, site: str, cloud: str, project: str):
-        self.site = match(r"https://[a-z0-9][a-z0-9-]*\.atlassian\.net", site, "site")
-        self.project = match(r"[A-Z][A-Z0-9_]{1,30}", project, "project key")
-        match(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", cloud, "cloud ID")
+        self.site = match(JIRA_SITE, site, "site")
+        self.project = match(JIRA_KEY, project, "project key")
+        match(UUID, cloud, "cloud ID")
         tenant = mapping(request(site + "/_edge/tenant_info"))
         require(tenant.get("cloudId") == cloud, "Cloud ID mismatch")
         self.base = f"https://api.atlassian.com/ex/jira/{cloud}/rest/api/3/"

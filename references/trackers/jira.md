@@ -22,7 +22,7 @@ Map tickets to Jira `Task` and tasks to Jira `Subtask` by default; if either typ
 | `done`        | Done        | Done          |
 | `canceled`    | Canceled    | Done          |
 
-During setup, verify required creation and transition fields, automation (including whether a subtask can close while its parent ticket stays open) and `Blocks` link support, recording verified capabilities in project settings. Report untested transitions until an authorized issue exists.
+During setup, verify required creation and transition fields, automation (including whether a subtask can close while its parent ticket stays open) and `Blocks` link support, recording verified link support in project settings. Report untested transitions until an authorized issue exists.
 
 ## CLI Operations
 

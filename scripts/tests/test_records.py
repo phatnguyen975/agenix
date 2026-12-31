@@ -196,10 +196,74 @@ FEATURE_FILE = "docs/features/F001/feature.yaml"
 TICKET_FILE = "docs/features/F001/tickets/F001-T01.yaml"
 
 
+def make_settings(
+    tracking: str = "local",
+    *,
+    repository: str = "example/demo",
+    native_links: bool = True,
+    release_operations: list[Record] | None = None,
+    jira_overrides: Record | None = None,
+) -> Record:
+    doc: Record = {
+        "repository": repository,
+        "default-branch": "main",
+        "merge": {"method": "squash", "queue": False},
+        "project": {
+            "scope": "Demo API service for search indexing; UI stays out of scope.",
+            "types": ["backend"],
+            "targets": ["Linux x64", "Python 3.11+"],
+        },
+        "helper": {
+            "repository": "phatnguyen975/agenix",
+            "revision": "a" * 40,
+        },
+        "tracking": tracking,
+    }
+    if tracking != "local":
+        doc["native-links"] = native_links
+    if tracking == "jira":
+        jira: Record = {
+            "site-url": "https://example.atlassian.net",
+            "cloud-id": "01234567-0123-0123-0123-0123456789ab",
+            "project-key": "EX",
+            "project-id": "10001",
+            "mapping": {
+                "ticket": {
+                    "id": "10001",
+                    "statuses": {
+                        "blocked": "10",
+                        "ready": "11",
+                        "in-progress": "12",
+                        "in-review": "13",
+                        "done": "14",
+                        "canceled": "15",
+                    },
+                },
+                "task": {
+                    "id": "10002",
+                    "statuses": {
+                        "blocked": "20",
+                        "ready": "21",
+                        "in-progress": "22",
+                        "in-review": "23",
+                        "done": "24",
+                        "canceled": "25",
+                    },
+                },
+            },
+        }
+        if jira_overrides:
+            jira.update(jira_overrides)
+        doc["jira"] = jira
+    if release_operations is not None:
+        doc["release-operations"] = release_operations
+    return doc
+
+
 class RecordsCase(Case):
     def setUp(self) -> None:
         super().setUp()
-        self.write(SETTINGS, {"tracking": "local", "repository": "example/demo"})
+        self.write(SETTINGS, make_settings("local"))
         self.write(ENVIRONMENT, {"operations": [{"id": "unit"}]})
         self.write(CATALOG, {"features": [{"id": "F001", "path": FEATURE_FILE}]})
         self.write("docs/PRD.md", "# Product\n\n## Search\n\nFR-01\n")
@@ -528,16 +592,7 @@ class ValidationTests(RecordsCase):
     def test_jira_mapping(self) -> None:
         (self.root / TICKET_FILE).unlink()
         (self.root / TICKET_FILE).parent.rmdir()
-        self.write(
-            SETTINGS,
-            {
-                "tracking": "jira",
-                "jira": {
-                    "site-url": "https://example.atlassian.net",
-                    "project-key": "EX",
-                },
-            },
-        )
+        self.write(SETTINGS, make_settings("jira"))
         self.feature["tickets"] = [
             {
                 "id": "F001-T01",
@@ -583,7 +638,7 @@ class ValidationTests(RecordsCase):
     def test_remote(self) -> None:
         (self.root / TICKET_FILE).unlink()
         (self.root / TICKET_FILE).parent.rmdir()
-        self.write(SETTINGS, {"tracking": "github", "repository": "example/demo"})
+        self.write(SETTINGS, make_settings("github"))
         self.feature["tickets"] = [
             {
                 "id": "F001-T01",
@@ -609,4 +664,185 @@ class ValidationTests(RecordsCase):
             self.feature["tickets"] = [bad]
             self.write(FEATURE_FILE, self.feature)
             with self.assertRaises(Invalid):
+                Records(self.root).validate()
+
+    def test_settings_schema(self) -> None:
+        ops: list[Record] = [
+            {
+                "id": "publish-pkg",
+                "type": "release",
+                "target": "npm registry",
+                "description": "Publish package and verify checksum.",
+            },
+            {
+                "id": "deploy-api",
+                "type": "deployment",
+                "target": "production API",
+                "description": "Deploy container image and verify health check.",
+            },
+            {
+                "id": "enable-flag",
+                "type": "activation",
+                "target": "production checkout",
+                "description": "Enable search feature flag and confirm metrics.",
+            },
+            {
+                "id": "apply-infra",
+                "type": "infrastructure",
+                "target": "production database",
+                "description": "Apply Terraform state and verify drift check.",
+            },
+        ]
+        for valid in (
+            make_settings("local", release_operations=ops),
+            {
+                **make_settings("local"),
+                "merge": {"method": "merge", "queue": True},
+                "project": {
+                    "scope": "Web app and API.",
+                    "types": ["web-frontend", "backend", "cli"],
+                    "targets": ["Linux x64", "Chrome latest"],
+                },
+            },
+        ):
+            self.write(SETTINGS, valid)
+            Records(self.root).validate()
+        base = make_settings("local")
+        invalid_local: list[Record] = [
+            {k: v for k, v in base.items() if k != "repository"},
+            {k: v for k, v in base.items() if k != "default-branch"},
+            {k: v for k, v in base.items() if k != "merge"},
+            {k: v for k, v in base.items() if k != "project"},
+            {k: v for k, v in base.items() if k != "helper"},
+            {k: v for k, v in base.items() if k != "tracking"},
+            {**base, "helper-revision": "a" * 40},
+            {**base, "languages": {"discussion": "vi"}},
+            {**base, "github": {"status-mode": "detailed"}},
+            {**base, "minimum-versions": {"python": "3.11"}},
+            {**base, "independent-task-closure": True},
+            {**base, "state": "ready"},
+            {**base, "repository": "https://github.com/example/demo"},
+            {**base, "default-branch": "main branch"},
+            {**base, "default-branch": "release..1"},
+            {**base, "default-branch": "main.lock"},
+            {**base, "merge": {"method": "fast-forward", "queue": False}},
+            {**base, "merge": {"method": "squash", "queue": "false"}},
+            {**base, "merge": {"method": "squash", "queue": False, "extra": True}},
+            {**base, "project": {**base["project"], "scope": ""}},
+            {**base, "project": {**base["project"], "types": []}},
+            {**base, "project": {**base["project"], "types": ["mobile"]}},
+            {**base, "project": {**base["project"], "types": ["backend", "backend"]}},
+            {**base, "project": {**base["project"], "targets": []}},
+            {**base, "project": {**base["project"], "extra": "x"}},
+            {**base, "helper": {"repository": "invalid", "revision": "a" * 40}},
+            {**base, "helper": {"repository": "phatnguyen975/agenix", "revision": "A" * 40}},
+            {**base, "helper": {"repository": "phatnguyen975/agenix", "revision": "short"}},
+            {**base, "tracking": "linear"},
+            {**base, "native-links": False},
+            {**base, "jira": make_settings("jira")["jira"]},
+            {**base, "release-operations": []},
+            {**base, "release-operations": [ops[0], ops[0]]},
+            {**base, "release-operations": [{**ops[0], "type": "build"}]},
+            {**base, "release-operations": [{**ops[0], "target": ""}]},
+            {**base, "release-operations": [{**ops[0], "extra": "bad"}]},
+        ]
+        for bad in invalid_local:
+            with self.subTest(bad=bad), self.assertRaises(Invalid):
+                self.write(SETTINGS, bad)
+                Records(self.root).validate()
+
+        (self.root / TICKET_FILE).unlink()
+        (self.root / TICKET_FILE).parent.rmdir()
+        self.feature["tickets"] = [
+            {
+                "id": "F001-T01",
+                "key": "12",
+                "url": "https://github.com/example/demo/issues/12",
+            }
+        ]
+        self.write(FEATURE_FILE, self.feature)
+        gh_base = make_settings("github", native_links=False)
+        self.write(SETTINGS, gh_base)
+        Records(self.root).validate()
+        for bad in (
+            {k: v for k, v in gh_base.items() if k != "native-links"},
+            {**gh_base, "native-links": "true"},
+            {**gh_base, "jira": make_settings("jira")["jira"]},
+        ):
+            with self.subTest(github_bad=bad), self.assertRaises(Invalid):
+                self.write(SETTINGS, bad)
+                Records(self.root).validate()
+
+        self.feature["tickets"] = [
+            {
+                "id": "F001-T01",
+                "key": "EX-12",
+                "url": "https://example.atlassian.net/browse/EX-12",
+            }
+        ]
+        self.write(FEATURE_FILE, self.feature)
+        jira_base = make_settings("jira")
+        jira_cfg = jira_base["jira"]
+        ticket_map = jira_cfg["mapping"]["ticket"]
+        task_map = jira_cfg["mapping"]["task"]
+        for bad in (
+            {k: v for k, v in jira_base.items() if k != "jira"},
+            {k: v for k, v in jira_base.items() if k != "native-links"},
+            make_settings("jira", jira_overrides={"site-url": "https://example.atlassian.net/"}),
+            make_settings("jira", jira_overrides={"site-url": "http://example.atlassian.net"}),
+            make_settings(
+                "jira", jira_overrides={"cloud-id": "01234567-0123-0123-0123-0123456789AB"}
+            ),
+            make_settings("jira", jira_overrides={"project-key": "ex"}),
+            make_settings("jira", jira_overrides={"project-id": 10001}),
+            make_settings("jira", jira_overrides={"project-id": "abc"}),
+            make_settings("jira", jira_overrides={"extra": "bad"}),
+            make_settings("jira", jira_overrides={"mapping": {"ticket": ticket_map}}),
+            make_settings(
+                "jira",
+                jira_overrides={
+                    "mapping": {"ticket": ticket_map, "task": {**task_map, "id": "10001"}}
+                },
+            ),
+            make_settings(
+                "jira",
+                jira_overrides={
+                    "mapping": {
+                        "ticket": {
+                            "id": "10001",
+                            "statuses": {**ticket_map["statuses"], "ready": "10"},
+                        },
+                        "task": task_map,
+                    }
+                },
+            ),
+            make_settings(
+                "jira",
+                jira_overrides={
+                    "mapping": {
+                        "ticket": {
+                            "id": "10001",
+                            "statuses": {
+                                k: v for k, v in ticket_map["statuses"].items() if k != "canceled"
+                            },
+                        },
+                        "task": task_map,
+                    }
+                },
+            ),
+            make_settings(
+                "jira",
+                jira_overrides={
+                    "mapping": {
+                        "ticket": {
+                            "id": "10001",
+                            "statuses": {**ticket_map["statuses"], "done": 14},
+                        },
+                        "task": task_map,
+                    }
+                },
+            ),
+        ):
+            with self.subTest(jira_bad=bad), self.assertRaises(Invalid):
+                self.write(SETTINGS, bad)
                 Records(self.root).validate()

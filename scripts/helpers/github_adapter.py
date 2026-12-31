@@ -5,6 +5,7 @@ from typing import Any
 
 from .core import (
     ITEM,
+    REPO,
     STATUSES,
     TERMINAL_STATUSES,
     Record,
@@ -42,7 +43,7 @@ def _owners(assignee: str | list[str]) -> list[str]:
 class GitHub:
     def __init__(self, root: Path, repository: str):
         self.root = project(root)
-        self.repo = match(r"[\w-]+/[\w.-]+", repository, "repository")
+        self.repo = match(REPO, repository, "repository")
         url = git(root, "remote", "get-url", "origin").removesuffix(".git")
         require(
             url

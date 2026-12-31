@@ -214,7 +214,7 @@ project/
 └── .agenix/
 ```
 
-- **Setup.** Store repository identity, scope, targets, languages, tracker mappings, helper source and revision, and configured release operations in `docs/project/settings.yaml`. Establish [root instructions](AGENIX.md#project-and-scope-instructions), ignore rules and [artifact CI](#artifact-ci).
+- **Setup.** Store repository identity, merge policy, scope, product types, targets, tracking mode, tracker settings, helper pins and optional release operations in `docs/project/settings.yaml`. Establish [root instructions](AGENIX.md#project-and-scope-instructions) with language rules, ignore rules and [artifact CI](#artifact-ci).
 - **Product.** Record requirements and journeys in `docs/PRD.md`. Index features in `catalog.yaml` and maintain each feature's scope, dependencies and lifecycle in `feature.yaml`.
 - **Architecture and scaffold.** Keep shared design decisions in `blueprint/`. Derive code, test and scope locations from `codebase-design.md`. Record [verified operations](AGENIX.md#verified-operations), services, permissions and instruction routing in `docs/project/environment.yaml`. Add application CI and use `.env.example` only for application placeholders.
 - **Specification.** Link `spec.md` to the relevant shared definitions under `docs/contracts/`. Let each project organize those definitions by interface standard. Use `api-contract.md` only for feature semantics that supplement a shared contract.

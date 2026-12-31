@@ -14,16 +14,16 @@ Apply the approved languages for discussion, repository content and product outp
 
 Create only artifacts required by the approved scope. Use Markdown for narrative guidance, a safe deterministic [YAML 1.2](https://yaml.org/spec/1.2.2/) subset for managed records, YAML for OpenAPI and AsyncAPI contracts, JSON for UI demonstration fixtures and native formats for external tools.
 
-| Project Path                              | Authoritative Content                                                                                                           |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `docs/project/settings.yaml`              | Scope, targets, languages, repository identity, tracking mode, tracker mappings, helper revision and release operations         |
-| `docs/project/environment.yaml`           | Verified operations by stable ID, services, permissions, isolation and instruction routing                                      |
-| `docs/PRD.md`                             | Users, outcomes, journeys, functional requirements, measurable quality goals, dependencies and exclusions                       |
-| `docs/blueprint/`                         | Domain model, architecture, decisions, data and UI design, engineering conventions, verification strategy and codebase layout   |
-| `docs/contracts/`                         | Shared interface definitions, schemas, canonical examples and compatibility obligations                                         |
-| `docs/features/catalog.yaml`              | Feature IDs, record locations and navigation by requirement                                                                     |
-| `docs/features/<feature-id>/feature.yaml` | Feature scope, priority, dependencies, lifecycle status, references, acceptance, delivery strategy, ticket mappings and history |
-| `docs/features/<feature-id>/spec.md`      | Feature scenarios, rules, acceptance criteria, quality allocations, real integrations and exposure boundary                     |
+| Project Path                              | Authoritative Content                                                                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/project/settings.yaml`              | Repository identity, merge policy, scope, product types, targets, tracking mode, tracker settings, helper pins and release operations |
+| `docs/project/environment.yaml`           | Verified operations by stable ID, services, permissions, isolation and instruction routing                                            |
+| `docs/PRD.md`                             | Users, outcomes, journeys, functional requirements, measurable quality goals, dependencies and exclusions                             |
+| `docs/blueprint/`                         | Domain model, architecture, decisions, data and UI design, engineering conventions, verification strategy and codebase layout         |
+| `docs/contracts/`                         | Shared interface definitions, schemas, canonical examples and compatibility obligations                                               |
+| `docs/features/catalog.yaml`              | Feature IDs, record locations and navigation by requirement                                                                           |
+| `docs/features/<feature-id>/feature.yaml` | Feature scope, priority, dependencies, lifecycle status, references, acceptance, delivery strategy, ticket mappings and history       |
+| `docs/features/<feature-id>/spec.md`      | Feature scenarios, rules, acceptance criteria, quality allocations, real integrations and exposure boundary                           |
 
 Store feature-specific `api-contract.md`, `data-impact.md` and `ui-prototype/` alongside `spec.md` when applicable. Locate tickets and tasks through the [selected tracking mode](work-items.md#identity-and-coverage).
 

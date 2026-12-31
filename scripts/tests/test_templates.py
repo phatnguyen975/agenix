@@ -3,14 +3,27 @@
 import re
 from pathlib import Path
 
-from helpers.core import Invalid
-from helpers.records import Records, document
+from helpers.core import STATUSES, Invalid
+from helpers.records import (
+    HELPER_KEYS,
+    JIRA_KEYS,
+    JIRA_MAPPING_KEYS,
+    JIRA_ROLE_KEYS,
+    MERGE_KEYS,
+    PROJECT_KEYS,
+    RELEASE_OPERATION_KEYS,
+    SETTINGS,
+    SETTINGS_KEYS,
+    Records,
+    document,
+)
 from helpers.tracking import adf, parse_remote_metadata, plain
 from helpers.yaml_io import load
 
-from .test_records import FEATURE_FILE, TICKET_FILE, RecordsCase
+from .test_records import FEATURE_FILE, TICKET_FILE, RecordsCase, make_settings
 
 TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
+SETUP_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/setup/assets"
 
 
 class TemplateTests(RecordsCase):
@@ -130,3 +143,22 @@ class TemplateTests(RecordsCase):
             with self.subTest(field=field), self.assertRaises(Invalid):
                 self.write(FEATURE_FILE, {**self.feature, field: value})
                 Records(self.root).validate()
+
+    def test_settings_template(self) -> None:
+        raw = load((SETUP_ASSETS / "settings.yaml").read_bytes())
+        self.assertEqual(raw.keys(), SETTINGS_KEYS)
+        self.assertEqual(raw["merge"].keys(), MERGE_KEYS)
+        self.assertEqual(raw["project"].keys(), PROJECT_KEYS)
+        self.assertEqual(raw["helper"].keys(), HELPER_KEYS)
+        self.assertEqual(raw["helper"]["repository"], "phatnguyen975/agenix")
+        self.assertEqual(raw["jira"].keys(), JIRA_KEYS)
+        self.assertEqual(raw["jira"]["mapping"].keys(), JIRA_MAPPING_KEYS)
+        for role in ("ticket", "task"):
+            self.assertEqual(raw["jira"]["mapping"][role].keys(), JIRA_ROLE_KEYS)
+            self.assertEqual(raw["jira"]["mapping"][role]["statuses"].keys(), set(STATUSES))
+        self.assertEqual(raw["release-operations"][0].keys(), RELEASE_OPERATION_KEYS)
+        self.write(SETTINGS, raw)
+        with self.assertRaises(Invalid):
+            Records(self.root).validate()
+        self.write(SETTINGS, make_settings("local"))
+        self.cli("validate-artifacts.py", "--phase", "setup")

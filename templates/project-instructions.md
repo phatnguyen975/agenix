@@ -12,7 +12,7 @@ Keep responses concise and direct, and ask focused questions when intent is uncl
 
 - **Discussion:** <Language for conversation and reviews, e.g. Vietnamese>
 - **Repository:** <Language for docs, code, comments and commits, e.g. English>
-- **Product:** <User-facing language or locales, e.g. English. Omit if inapplicable.>
+- **Product:** <User-facing language or comma-separated locales, e.g. English or en-US, vi-VN. Omit if inapplicable.>
 
 ## Documentation Map
 

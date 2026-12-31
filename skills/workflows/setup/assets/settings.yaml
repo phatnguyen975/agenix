@@ -1,0 +1,52 @@
+repository: "<GitHub repository in owner/repo format, e.g. your-org/your-repo>"
+default-branch: "<Verified default branch, e.g. main>"
+merge:
+  method: "<merge | squash | rebase>"
+  queue: "<true | false. Whether PRs merge through a GitHub merge queue; use unquoted boolean.>"
+
+project:
+  scope: >-
+    <What the project delivers, what this repository owns and what remains out of scope>
+  types:
+    - "<web-frontend | backend | full-stack | library | cli | infrastructure>"
+  targets:
+    - "<Supported OS, runtime, browser or consumer environment, e.g. Linux x64, Chrome latest>"
+
+helper:
+  repository: "phatnguyen975/agenix"
+  revision: "<Verified 40-character commit SHA used locally and in CI>"
+
+tracking: "<local | github | jira>"
+native-links: "<true | false. Whether native blocking links are supported; use unquoted boolean. Omit in local mode.>"
+
+jira:
+  site-url: "<Verified Jira Cloud site URL without trailing slash, e.g. https://your-site.atlassian.net. Omit jira unless tracking is jira.>"
+  cloud-id: "<Verified Atlassian cloud ID UUID in lowercase>"
+  project-key: "<Verified uppercase Jira project key, e.g. STORE>"
+  project-id: "<Verified numeric Jira project ID as a string, e.g. 10001>"
+  mapping:
+    ticket:
+      id: "<Jira work type ID for tickets as a string, normally the ID of Task>"
+      statuses:
+        blocked: "<Jira status ID as a string for blocked tickets>"
+        ready: "<Jira status ID as a string for ready tickets>"
+        in-progress: "<Jira status ID as a string for tickets in progress>"
+        in-review: "<Jira status ID as a string for tickets in review>"
+        done: "<Jira status ID as a string for completed tickets>"
+        canceled: "<Jira status ID as a string for canceled tickets>"
+    task:
+      id: "<Jira work type ID for tasks as a string, normally the ID of Subtask>"
+      statuses:
+        blocked: "<Jira status ID as a string for blocked tasks>"
+        ready: "<Jira status ID as a string for ready tasks>"
+        in-progress: "<Jira status ID as a string for tasks in progress>"
+        in-review: "<Jira status ID as a string for tasks in review>"
+        done: "<Jira status ID as a string for completed tasks>"
+        canceled: "<Jira status ID as a string for canceled tasks>"
+
+release-operations:
+  - id: "<Stable operation ID, e.g. deploy-api. Omit release-operations if none are configured.>"
+    type: "<release | deployment | activation | infrastructure>"
+    target: "<Release destination, environment or resource, e.g. production API>"
+    description: >-
+      <What the operation publishes or changes and how its outcome is verified>
