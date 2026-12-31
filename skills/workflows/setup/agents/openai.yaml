@@ -1,6 +1,7 @@
 interface:
   display_name: "Agenix Setup"
-  short_description: "Configure or verify project setup"
-  default_prompt: "Use $setup configure to prepare setup locally, or $setup verify to complete setup or check a merged baseline."
+  short_description: "Configure a project or verify contributor access"
+  default_prompt: "Use $setup configure to set up project settings, instructions and artifact CI."
+
 policy:
   allow_implicit_invocation: false
