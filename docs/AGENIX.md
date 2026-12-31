@@ -439,7 +439,7 @@ Workflows run product checks and the read-only verifier evaluates their recorded
 
 A candidate is the exact set of changes presented for review. Each approval identifies the candidate, its base revision, relevant inputs, scope and authorized actions. Approval of a decision allows dependent work within that scope. Publishing changes, merging a PR and exposing a feature to users each require explicit authority.
 
-- **Shared phases.** From `setup configure` through `plan`, keep intermediate results local by default. Later steps in the same phase can use approved outputs while their inputs remain current. Publish each phase on a short-lived branch in one PR, scoped to one feature for `spec` and `plan`. The next phase requires the merged result and passing required checks.
+- **Shared phases.** From `setup configure` through `plan`, keep intermediate results local by default, checkpointing each approved step as a local atomic commit on the phase branch before advancing. Later steps in the same phase can use approved outputs while their inputs remain current. Publish each phase on one short-lived branch and PR, scoped to one feature for `spec` and `plan`; the next phase requires the merged result and passing required checks.
 - **Drafts.** With approval, open the shared PR early for collaboration, handoff or CI verification. Continue on that PR until the phase is complete.
 - **Ticket work.** Keep `build`, `review` and `ship` on the same ticket branch. Publish the task plan, implementation and review evidence as each receives approval. Open the implementation PR in `ship`. Subsequent [pushes to the same branch](https://docs.github.com/en/pull-requests/get-started/pull-request-quickstart) update that PR automatically.
 - **Amendments.** Update the owning PR while it remains open. For a merged baseline, publish a scoped amendment and verify the effect on consumers.
@@ -452,9 +452,9 @@ Refresh the configured remote and default branch before decisions that depend on
 
 Each atomic commit groups one logical change with its applicable tests and should be verifiable against its parent revision. Split a task across commits when it contains distinct changes, or combine related tasks when they form one unit. One commit can cover the entire ticket. Each implementation commit message states its purpose and references the ticket ID and all relevant task IDs.
 
-Publication approval authorizes the agent to commit and push the approved changes, perform the stated PR and tracker operations and verify the results. If Git records need native IDs, create and verify the approved items first.
+Approval of a step or implementation candidate authorizes the agreed local commits on the owned branch. Publication approval separately authorizes pushing the branch, performing the stated PR and tracker operations and verifying the results. If Git records need native IDs, create and verify the approved items before committing.
 
-After approval, create the implementation commits in the agreed order and verify that their combined diff matches the reviewed changes. Push the batch once to the ticket branch and verify the published revision. Then apply and verify any approved tracker updates. If the push fails or its outcome is uncertain, check the remote before retrying with the existing commits.
+Create the agreed commits in order and verify that their combined diff matches the reviewed changes. When publishing, push once to the owned branch, verify the published revision and then apply and verify any approved PR and tracker updates. If a push fails or its outcome is uncertain, check the remote before retrying with the existing commits.
 
 Confirm that the published revision matches the approved content; if authorized mechanical updates such as returned links, ID mappings or completion evidence modify Git records before committing, revalidate only the affected records. Changes to behavior, scope, contracts, verification commitments or other material inputs require renewed review and approval before publishing.
 

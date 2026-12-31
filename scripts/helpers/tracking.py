@@ -46,7 +46,7 @@ def strip_code(markdown: str) -> str:
 def has_placeholder(text: str, *, markdown: bool = False) -> bool:
     sample = strip_code(text) if markdown else text
     sample = AUTOLINK.sub("", sample)
-    return bool(re.search(r"<[^<>]+>", sample))
+    return bool(re.search(r"<[^\s<>](?:[^<>]*[^\s<>])?>", sample))
 
 
 def verify_dependencies(

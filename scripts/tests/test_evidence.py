@@ -13,6 +13,13 @@ class EvidenceTests(RecordsCase):
         before = self.git("status", "--porcelain")
         self.assertIn('"ready": true', self.cli("verify-status.py", "F001-T01"))
         self.assertIn('"verified": false', self.cli("verify-status.py", "F001-T01-01"))
+        evidence_file = self.write(".agenix/scratch/evidence.json", "{}")
+        self.assertIn(
+            '"ready": true',
+            self.cli("verify-status.py", "F001-T01", "--evidence", "--input", str(evidence_file)),
+        )
+        self.cli("verify-status.py", "F001-T01", "--input", str(evidence_file), expect=1)
+        evidence_file.unlink()
         self.cli("verify-status.py", "F999", expect=1)
         self.cli("verify-status.py", "F001", "--repository", "unrelated/demo", expect=1)
         self.assertEqual(self.git("status", "--porcelain"), before)

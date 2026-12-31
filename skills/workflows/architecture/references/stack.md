@@ -2,7 +2,7 @@
 
 ## Inputs and Applicability
 
-Run `architecture stack` for every project after approval of `docs/blueprint/domain-model.md` and any applicable `docs/blueprint/system-design.md`. Read supported targets, integration constraints, quality goals and verification needs before selecting tools.
+Run `architecture stack` for every project after approval of `docs/blueprint/domain-model.md` and any applicable `docs/blueprint/system-design.md` (required for `backend`, `full-stack` or repositories owning system-level boundaries). Read supported targets, integration constraints, quality goals and verification needs before selecting tools.
 
 ## Method
 

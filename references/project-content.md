@@ -47,13 +47,13 @@ Use the owning skill's format for phase-specific documents. When rendering a sha
 
 Validate managed records offline with [validate-artifacts.py](../scripts/validate-artifacts.py) both locally and in CI. The helper enforces strict YAML types, valid identifiers and enums, lowercase `status` without `state`, in-root references, dependency graphs, acceptance coverage and baseline immutability.
 
-- **Full validation.** Pass `--baseline <commit>` for baseline comparison; at phase completion, add `--phase` (`setup`–`ship`) and `--scope` (feature ID for `spec`/`plan`, ticket ID for `build`/`review`/`ship`).
+- **Full validation.** Pass `--baseline <full-sha>` for baseline comparison; at phase completion, add `--phase` (`setup`–`ship`) and `--scope` (feature ID for `spec`/`plan`, ticket ID for `build`/`review`/`ship`).
 - **Settings pins.** During setup or CI, add `--repository`, `--default-branch`, `--helper-repository` and `--helper-revision` to verify `docs/project/settings.yaml` against the repository, default branch and pinned helper.
 - **Single file.** Run `--record <path>` alone with `--project` to check one rendered YAML or Markdown file for unfilled placeholders, comments, links, heading anchors and YAML types.
 
 ```shell
 # Full phase and baseline check
-python -B "<installation>/scripts/validate-artifacts.py" --project "<worktree>" --baseline "<commit>" --phase plan --scope F003
+python -B "<installation>/scripts/validate-artifacts.py" --project "<worktree>" --baseline "<full-sha>" --phase plan --scope F003
 
 # Single rendered file check
 python -B "<installation>/scripts/validate-artifacts.py" --project "<worktree>" --record "docs/features/F003/spec.md"
@@ -70,7 +70,7 @@ Keep drafts, evidence caches, handoffs, scratch files and developer credentials 
 | `drafts/reviews/`       | Draft review comments, e.g. `F003-T02.md`                                                           |
 | `evidence/`             | Sanitized check outputs grouped by item ID and check ID                                             |
 | `handoffs/`             | Requested session transfers                                                                         |
-| `scratch/`              | Disposable working files                                                                            |
+| `scratch/`              | Disposable working files (including temporary JSON CLI inputs)                                      |
 | `credentials/`          | Personal developer credentials under [Jira access rules](trackers/jira.md#access-and-configuration) |
 
 Verify owner, branch, scope and candidate before reusing an existing draft, and never overwrite an unrelated draft. Remove only disposable files for a completed, verified operation while preserving unresolved drafts, requested handoffs and credentials. Keep all private material out of shared validation, logs, commits and distributions, and separate developer credentials from application secrets.

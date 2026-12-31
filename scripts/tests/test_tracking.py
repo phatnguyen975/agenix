@@ -12,6 +12,7 @@ from helpers.jira_client import Client, request
 from helpers.tracking import (
     adf,
     content,
+    has_placeholder,
     identity,
     parse_remote_metadata,
     plain,
@@ -66,9 +67,17 @@ class CommonTests(unittest.TestCase):
     def test_markdown_and_adf_structures(self) -> None:
         self.assertEqual(identity("F003-T01-02: Test"), "F003-T01-02")
         self.assertEqual(identity("F003-T01xx"), "")
-        for invalid in ("", "<pending>", "<!-- placeholder -->"):
+        for invalid in ("", "<pending>", "<...>", "<Replace\nOmit.>", "<!-- placeholder -->"):
             with self.assertRaises(Invalid):
                 content(invalid)
+        for prose in (
+            "p95 < 200 ms and contrast > 4.5:1",
+            "latency <200ms and uptime >99%",
+            "a < 1\nb > 2",
+        ):
+            self.assertFalse(has_placeholder(prose))
+        for placeholder in ("<pending>", "<...>", "<feature-id>", "<Add row\nOmit if none.>"):
+            self.assertTrue(has_placeholder(placeholder))
         md = (
             "## Outcome\n\n"
             "Use `Array<string>` with **bold** and [F003](https://example.org/f3).\n\n"

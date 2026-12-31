@@ -1,5 +1,7 @@
 """Verify a selected item without fetching, updating records or changing tracker state."""
 
+from pathlib import Path
+
 from helpers.cli import main, parser, payload
 from helpers.core import ITEM, Record, match, project, require
 from helpers.evidence import Assessment
@@ -16,10 +18,16 @@ def execute() -> Record:
     arg.add_argument(
         "--evidence",
         action="store_true",
-        help="Read approved evidence references as JSON on stdin",
+        help="Read approved evidence references as JSON from --input or stdin",
+    )
+    arg.add_argument(
+        "--input",
+        type=Path,
+        help="Read JSON evidence references from a UTF-8 file (requires --evidence)",
     )
     arg.add_argument("--repository", help="Verified GitHub owner/repository for live reads")
     args = arg.parse_args()
+    require(args.input is None or args.evidence, "--input requires --evidence")
     key = match(ITEM, args.item, "item")
     root = project(args.project)
     records = Records(root, scope=key)
@@ -42,7 +50,7 @@ def execute() -> Record:
                 target["mapping"],
             )
             require(tracker.project["id"] == target["project-id"], "Project mismatch")
-    assessment = Assessment(records, payload() if args.evidence else {}, github, tracker)
+    assessment = Assessment(records, payload(args.input) if args.evidence else {}, github, tracker)
     result = assessment.assess(key)
     return {"ok": not result["blockers"], **result}
 

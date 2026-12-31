@@ -26,15 +26,17 @@ During setup, verify required creation and transition fields, automation (includ
 
 ## CLI Operations
 
-Invoke [jira.py](../../scripts/jira.py) with `--project "<worktree>"`, one named operation, `--site`, `--cloud`, `--key` and a JSON object on standard input (`{}` when no operation arguments apply); omit `--site`, `--cloud`, `--key` and stdin only for `initialize`. Pass the saved `mapping` in the JSON payload for configured projects to pin work type and status IDs. Every Jira API write operation (all writes except `initialize`) additionally requires `--write` plus `actor` (verified account ID from `identity`), `project_id` and `mapping`, rejecting the call if any pinned value drifted:
+Invoke [jira.py](../../scripts/jira.py) with `--project "<worktree>"`, one named operation, `--site`, `--cloud`, `--key` and a JSON payload passed via a UTF-8 file (`--input "<path>"`, preferred over shell text pipes so backticks and non-ASCII text stay intact) or UTF-8 bytes on standard input (`{}` when no arguments apply); omit `--site`, `--cloud`, `--key`, `--input` and stdin only for `initialize`. Keep human-readable ticket, task and review Markdown drafts under `.agenix/drafts/` and temporary JSON request files under `.agenix/scratch/` per the [private workspace rules](../project-content.md#private-workspace).
+
+Pass the saved `mapping` in the JSON payload for configured projects to pin work type and status IDs. Every Jira API write operation (all writes except `initialize`) additionally requires `--write` plus `actor` (verified account ID from `identity`), `project_id` and `mapping`, rejecting the call if any pinned value drifted:
 
 ```shell
-python -B "<installation>/scripts/jira.py" --project "<worktree>" get --site "<site-url>" --cloud "<cloud-id>" --key "<project-key>"
+python -B "<installation>/scripts/jira.py" --project "<worktree>" get --site "<site-url>" --cloud "<cloud-id>" --key "<project-key>" --input "<worktree>/.agenix/scratch/jira-input.json"
 ```
 
 | Operation                                                                | Write | JSON Arguments                                                                                                 |
 | ------------------------------------------------------------------------ | ----- | -------------------------------------------------------------------------------------------------------------- |
-| `initialize`                                                             | Yes   | None; requires `--write` only and omits `--site`, `--cloud`, `--key` and stdin                                 |
+| `initialize`                                                             | Yes   | None; requires `--write` only and omits `--site`, `--cloud`, `--key`, `--input` and stdin                      |
 | `identity`, `project`, `work_types`, `statuses`, `mapping`, `link_types` | No    | `{}` (plus optional `mapping` pin)                                                                             |
 | `permissions`                                                            | No    | Optional issue `key` (checks project permissions when omitted)                                                 |
 | `fields`                                                                 | No    | `role` (`ticket` or `task`)                                                                                    |

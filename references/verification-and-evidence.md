@@ -20,6 +20,8 @@ During independent ticket development, use contract-based mocks to exercise real
 
 Store shared phase decisions on the phase PR. Store ticket results and decisions in the local ticket YAML (`results` and `decisions`) or, in remote modes, in the parent ticket discussion, linking them from the delivery PR so commits never need to reference post-publication identifiers.
 
+When approved intermediate steps stay local on a shared phase branch without a draft PR, each checkpoint commit identifies the approved candidate. If a later session lacks that approval context, confirm the exact local revision with the human before building on it and record the combined decisions on the phase PR upon publication.
+
 - **Check results.** Record `revision`, `check`, `verdict` (`pass | fail | blocked`), `observed` outcome and optional `environment` and `references`; include browser, viewport and scenario for UI checks.
 - **Human decisions.** Record the reviewed `revision`, decision `outcome` covering scope, findings, accepted risks and pending actions, `confirmed-by`, ISO 8601 `confirmed-at` and durable `references`.
 - **Delivery trail.** Link reviewed content, implementation commits, PR head, tested integration and actual default-branch revision, preserving prior results and decisions as append-only history when a candidate changes.
@@ -35,10 +37,10 @@ Inspect the actual output behind every evidence reference before relying on it. 
 
 ## Read-Only Status Assessment
 
-Run [verify-status.py](../scripts/verify-status.py) with `--project "<worktree>"` and one full Agenix ID. Without `--repository`, it validates local declarations and dependency graphs offline; pass `--repository "<owner>/<repo>"` matching project settings and `origin` for live GitHub or Jira reads, and `--evidence` to supply approved evidence references as a JSON object keyed by full Agenix ID on standard input:
+Run [verify-status.py](../scripts/verify-status.py) with `--project "<worktree>"` and one full Agenix ID. Without `--repository`, it validates local declarations and dependency graphs offline; pass `--repository "<owner>/<repo>"` matching project settings and `origin` for live GitHub or Jira reads, and `--evidence` to supply approved evidence references as a JSON object keyed by full Agenix ID via a UTF-8 file (`--input "<path>"` under `.agenix/scratch/`, preferred over shell text pipes) or UTF-8 bytes on standard input:
 
 ```shell
-python -B "<installation>/scripts/verify-status.py" --project "<worktree>" F003-T02 --repository "<owner>/<repo>" --evidence
+python -B "<installation>/scripts/verify-status.py" --project "<worktree>" F003-T02 --repository "<owner>/<repo>" --evidence --input "<worktree>/.agenix/scratch/F003-T02-evidence.json"
 ```
 
 Derive expected check names, decisions and mappings from approved inputs independently of the candidate, including entries for required children and prerequisites:

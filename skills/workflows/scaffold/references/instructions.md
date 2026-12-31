@@ -14,7 +14,7 @@ Audit and complete `docs/project/environment.yaml` against the [environment temp
 
 Update the root [project instructions](../../../../references/project-content.md#instructions-and-settings) (`Documentation Map`, `Scope Instructions`, `Verification and Quality` and `Tools and Environment`) with `docs/project/environment.yaml`, prerequisites, verified operation IDs in execution order and safeguards. Keep the `Scope Instructions` section of root `AGENTS.md` as the sole routing index (omitting it when no child scopes exist) and verify the thin `@AGENTS.md` import in `CLAUDE.md`.
 
-Render one `README.md` per selected module or release unit below the root using the [scope instructions template](../assets/scope-instructions-template.md), preserving existing team guidance outside managed sections. Trace a representative change through the root index and every ancestor scope, verifying in each supported host which instructions load automatically versus by link (reporting unavailable host checks separately from manual inspection).
+Render one `README.md` per selected module or release unit below the root using the [scope instructions template](../assets/scope-instructions-template.md), preserving existing team guidance outside managed sections. Trace a representative change through the root index and every ancestor scope, verifying for the active host and configured instruction adapters (such as `AGENTS.md` and `CLAUDE.md`) which instructions load automatically versus by link (reporting unavailable host runtime checks separately from file and link inspection).
 
 ### Reproduce the Candidate
 

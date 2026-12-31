@@ -15,8 +15,21 @@ def parser(description: str) -> argparse.ArgumentParser:
     return arg
 
 
-def payload() -> Record:
-    data = sys.stdin.buffer.read(MAX_BYTES + 1)
+def payload(path: Path | None = None) -> Record:
+    if path is not None:
+        try:
+            require(path.exists() and not path.is_symlink(), "Missing or unsafe input file")
+            info = path.lstat()
+            require(
+                path.is_file() and not getattr(info, "st_file_attributes", 0) & 0x400,
+                "Missing or unsafe input file",
+            )
+            with path.open("rb") as handle:
+                data = handle.read(MAX_BYTES + 1)
+        except OSError as exc:
+            raise Invalid("Cannot read input file") from exc
+    else:
+        data = sys.stdin.buffer.read(MAX_BYTES + 1)
     require(len(data) <= MAX_BYTES, "Input too large")
     return mapping(decode(data)) if data.strip() else {}
 

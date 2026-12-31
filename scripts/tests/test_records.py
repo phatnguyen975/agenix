@@ -191,6 +191,19 @@ class WorkspaceTests(Case):
             expect=1,
         )
         self.cli("jira.py", "identity", stdin="not-json", expect=2)
+        self.cli("jira.py", "create", "--input", str(self.root / "missing.json"), expect=1)
+        payload_file = self.write(
+            ".agenix/scratch/jira-input.json",
+            '{"description": "Use `code` and tiếng Việt"}',
+        )
+        self.cli("jira.py", "initialize", "--write", "--input", str(payload_file), expect=1)
+        self.cli("jira.py", "create", "--input", str(payload_file), expect=1)
+        bad_json = self.write(".agenix/scratch/bad.json", "not-json")
+        self.cli("jira.py", "identity", "--input", str(bad_json), expect=2)
+        payload_file.unlink()
+        bad_json.unlink()
+        payload_file.parent.rmdir()
+        payload_file.parent.parent.rmdir()
         self.assertFalse((self.root / ".agenix").exists())
 
 
@@ -949,19 +962,38 @@ class ValidationTests(RecordsCase):
 
     def test_markdown_fragments(self) -> None:
         self.write("rules.md", "# Kiểm tra\n~~~text\n## Example\n~~~\n## Limits\n## Limits\n")
+        self.write("docs/blueprint/conventions/code.md", "# Code\n")
+        self.write(
+            "AGENTS.md",
+            "# Guide\n\n- [Conventions](docs/blueprint/conventions/)\n- [Rules](rules.md#limits-1)\n",
+        )
         references(
             self.root,
-            {"references": ["rules.md#ki%E1%BB%83m-tra", "rules.md#limits-1"]},
+            {
+                "references": [
+                    "rules.md#ki%E1%BB%83m-tra",
+                    "rules.md#limits-1",
+                    "docs/blueprint/conventions/",
+                ]
+            },
         )
         document(self.root, "rules.md")
+        document(self.root, "AGENTS.md")
         for target in (
             "rules.md#",
             "rules.md#example",
             "rules.md#limits-2",
+            "rules.md/",
+            "docs/blueprint/missing/",
+            "docs/blueprint/conventions/#code",
+            "docs/blueprint/conventions#code",
             "docs/features/catalog.yaml#missing",
         ):
             with self.subTest(target=target), self.assertRaises(Invalid):
                 references(self.root, {"references": [{"source": target, "focus": "row 4"}]})
+        self.write("bad-dir-link.md", "# Bad\n\n- [File as dir](rules.md/)\n")
+        with self.assertRaises(Invalid):
+            document(self.root, "bad-dir-link.md")
 
     def test_jira_mapping(self) -> None:
         (self.root / TICKET_FILE).unlink()

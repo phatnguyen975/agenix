@@ -258,9 +258,9 @@ def check_target(root: Path, ref: str) -> None:
         url(ref)
         return
     path, separator, fragment = ref.partition("#")
-    target = inside(root, path)
-    require(target.is_file(), f"Missing referenced file {path}")
     if separator:
+        target = inside(root, path)
+        require(target.is_file(), f"Missing referenced file {path}")
         require(
             target.suffix.lower() == ".md" and fragment,
             "Use a Markdown heading or specify focus separately",
@@ -269,6 +269,13 @@ def check_target(root: Path, ref: str) -> None:
             unquote(fragment) in markdown_anchors(target.read_text("utf-8")),
             f"Unknown heading in {path}",
         )
+        return
+    is_dir_ref = path.endswith("/")
+    target = inside(root, path[:-1] if is_dir_ref else path)
+    if is_dir_ref:
+        require(target.is_dir(), f"Missing referenced directory {path}")
+    else:
+        require(target.is_file() or target.is_dir(), f"Missing referenced path {path}")
 
 
 def references(root: Path, value: object) -> None:
@@ -312,7 +319,8 @@ def document(root: Path, name: str) -> None:
         target = file.parent / path if path else file
         require(target.resolve().is_relative_to(root), "External path")
         relative = target.resolve().relative_to(root).as_posix()
-        check_target(root, relative + separator + anchor)
+        trailing = "/" if path.endswith("/") and not separator else ""
+        check_target(root, relative + trailing + separator + anchor)
 
 
 def entries(doc: Record, name: str) -> dict[str, Record]:

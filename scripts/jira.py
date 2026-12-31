@@ -1,4 +1,6 @@
-"""Jira CLI. Read named operation arguments as a JSON object from stdin."""
+"""Jira CLI. Read named operation arguments as a JSON object from --input or stdin."""
+
+from pathlib import Path
 
 from helpers.cli import main, parser, payload
 from helpers.core import Record, project, require
@@ -35,15 +37,18 @@ def execute() -> Record:
     arg.add_argument("--site")
     arg.add_argument("--cloud")
     arg.add_argument("--key")
+    arg.add_argument("--input", type=Path, help="Read JSON arguments from a UTF-8 file")
     arg.add_argument("--write", action="store_true", help="Allow this authorized change")
     args = arg.parse_args()
     root = project(args.project)
     op = args.operation
     if op == "initialize":
-        require(args.write, "Initialization requires --write")
+        require(
+            args.write and args.input is None, "Initialization requires --write without --input"
+        )
         credentials(root, initialize=True)
         return {"ok": True}
-    data = payload()
+    data = payload(args.input)
     pins = data.pop("mapping", None)
     if op in WRITE:
         require(args.write and pins, "Write requires --write and approved mapping")
