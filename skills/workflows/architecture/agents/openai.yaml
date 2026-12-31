@@ -1,0 +1,7 @@
+interface:
+  display_name: "Agenix Architecture"
+  short_description: "Design the shared architecture, engineering conventions and verification strategy"
+  default_prompt: "Use $architecture domain to model the approved product's concepts and rules."
+
+policy:
+  allow_implicit_invocation: false

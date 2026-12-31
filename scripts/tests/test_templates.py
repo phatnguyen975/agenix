@@ -29,6 +29,7 @@ from .test_records import FEATURE_FILE, TICKET_FILE, RecordsCase, make_settings
 TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
 SETUP_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/setup/assets"
 PRODUCT_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/product/assets"
+ARCHITECTURE_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/architecture/assets"
 
 
 class TemplateTests(RecordsCase):
@@ -203,3 +204,23 @@ class TemplateTests(RecordsCase):
             catalog(raw)
         raw["features"][0].update(id="F001", path=FEATURE_FILE)
         catalog(raw)
+
+    def test_architecture_templates(self) -> None:
+        for name in (
+            "tech-stack-template.md",
+            "ui-design-template.md",
+            "convention-template.md",
+        ):
+            raw = (ARCHITECTURE_ASSETS / name).read_text(encoding="utf8")
+            with self.subTest(template=name):
+                self.assertNotIn("<!--", raw)
+                for field in ("Status", "Owner", "Revision"):
+                    self.assertRegex(raw, rf"(?m)^> \*\*{field}:\*\* .+  $")
+                self.assertRegex(raw, r"(?m)^> \*\*Last Updated:\*\* .+(?<!  )$")
+                self.write("blueprint.md", raw)
+                with self.assertRaises(Invalid):
+                    document(self.root, "blueprint.md")
+                rendered = re.sub(r"<[^<>]+>", "Verified content", raw)
+                self.assertNotRegex(re.sub(r"(?m)^> ", "", rendered), r"[<>]")
+                self.write("blueprint.md", rendered)
+                document(self.root, "blueprint.md")
