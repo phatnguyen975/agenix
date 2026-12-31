@@ -53,9 +53,11 @@ references:
 
 ## Artifact Validation
 
-Validate managed records offline with [validate-artifacts.py](../scripts/validate-artifacts.py) both locally and in CI. The helper enforces unique YAML keys, predictable scalar types, string identifiers, valid enums, lowercase `status` values without `state`, references inside the owning root, dependency graphs, acceptance coverage and baseline immutability.
+Validate managed records offline with [validate-artifacts.py](../scripts/validate-artifacts.py) both locally and in CI. The helper enforces strict YAML types, valid identifiers and enums, lowercase `status` without `state`, in-root references, dependency graphs, acceptance coverage and baseline immutability.
 
-For full validation, pass `--baseline` with a full commit SHA present in the worktree; at phase completion, also pass `--phase` (`setup` through `ship`) and `--scope` with the feature ID for `spec` and `plan` or the ticket ID for `build`, `review` and `ship`. To check a single rendered YAML or Markdown file for unfilled placeholders, author comments, link targets, heading anchors and YAML types, run `--record` alone with `--project`:
+- **Full validation.** Pass `--baseline <commit>` for baseline comparison; at phase completion, add `--phase` (`setup`–`ship`) and `--scope` (feature ID for `spec`/`plan`, ticket ID for `build`/`review`/`ship`).
+- **Settings pins.** During setup or CI, add `--repository`, `--default-branch`, `--helper-repository` and `--helper-revision` to verify `docs/project/settings.yaml` against the repository, default branch and pinned helper.
+- **Single file.** Run `--record <path>` alone with `--project` to check one rendered YAML or Markdown file for unfilled placeholders, comments, links, heading anchors and YAML types.
 
 ```shell
 # Full phase and baseline check

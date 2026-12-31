@@ -44,7 +44,9 @@ agenix/
 │       │   ├── references/
 │       │   │   ├── configure.md
 │       │   │   └── join.md
-│       │   └── assets/ci-artifacts.yml
+│       │   └── assets/
+│       │       ├── settings.yaml
+│       │       └── ci-artifacts.yml
 │       ├── product/
 │       ├── architecture/
 │       │   ├── SKILL.md
@@ -141,13 +143,13 @@ Use [Python 3.11 or later](AGENIX.md#portable-helpers), pass explicit project pa
 
 In S02, test parsing and shared validation with isolated fixtures. Add checks for required fields, types and relationships as each phase defines its [records](#project-artifacts). Keep these rules in the helpers so local runs and CI apply them consistently without separate `.schema.json` files.
 
-- `validate-artifacts.py` validates records, identifiers, references, coverage and dependencies offline. Use the same rules locally and in CI. Reject references outside their owning root. Compare the candidate with its baseline and applicable phase requirements to detect missing or deleted records.
+- `validate-artifacts.py` validates records, identifiers, references, coverage, dependencies and optional settings pins offline. Use the same rules locally and in CI. Reject references outside their owning root. Compare the candidate with its baseline and applicable phase requirements to detect missing or deleted records.
 - `verify-status.py` reads Git, PR, CI and tracker evidence without modifying state. Report declared status, verified completion, dependency readiness and missing evidence separately.
 - `jira.py` exposes the [Jira operations](#jira-operations) through `scripts/helpers/jira_client.py`. Keep authentication, request validation and response filtering in the client.
 
 ### Artifact CI
 
-Maintain one `ci-artifacts.yml` template in `skills/workflows/setup/assets/`. During `setup configure`, render it into `.github/workflows/` with the default branch, approved helper repository and full commit SHA. Verify those values against project settings and check whether repository rules require the aggregate result. Preserve unrelated workflows and report conflicts.
+Maintain one `ci-artifacts.yml` template in `skills/workflows/setup/assets/`. During `setup configure`, render it into `.github/workflows/` with the default branch and pinned helper commit SHA. Verify repository, default-branch and helper pins through `validate-artifacts.py` and check whether repository rules require the aggregate result. Preserve unrelated workflows and report conflicts.
 
 Run [artifact validation](AGENIX.md#continuous-integration) on pull requests, [merge groups](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#merge_group) and pushes to the default branch. [Pin actions by full commit SHA](https://docs.github.com/en/actions/reference/security/secure-use), verify the helper revision and install its pinned dependencies. Run on Windows, Linux and macOS without personal credentials or an agent host. Give the aggregate check a stable name and require all three results to pass.
 

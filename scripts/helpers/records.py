@@ -360,6 +360,27 @@ def settings(doc: Record) -> None:
             text(op.get("description"), "release operation description")
 
 
+def verify_settings_pins(
+    config: Record | None,
+    *,
+    repository: str | None = None,
+    default_branch: str | None = None,
+    helper_repository: str | None = None,
+    helper_revision: str | None = None,
+) -> None:
+    if config is None:
+        raise Invalid(f"Missing artifact {SETTINGS}")
+    checks = (
+        (repository, config["repository"], "repository"),
+        (default_branch, config["default-branch"], "default branch"),
+        (helper_repository, config["helper"]["repository"], "helper repository"),
+        (helper_revision, config["helper"]["revision"], "helper revision"),
+    )
+    for expected, actual, label in checks:
+        if expected is not None:
+            require(actual == expected, f"Project {label} differs from expected {label}")
+
+
 def catalog(doc: Record) -> None:
     for item, row in entries(doc, "features").items():
         match(FEATURE, item, "feature ID")

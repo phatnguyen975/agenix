@@ -846,3 +846,40 @@ class ValidationTests(RecordsCase):
             with self.subTest(jira_bad=bad), self.assertRaises(Invalid):
                 self.write(SETTINGS, bad)
                 Records(self.root).validate()
+
+    def test_validate_settings_pins_cli(self) -> None:
+        base = self.commit()
+        good_args = (
+            "--phase",
+            "setup",
+            "--baseline",
+            base,
+            "--repository",
+            "example/demo",
+            "--default-branch",
+            "main",
+            "--helper-repository",
+            "phatnguyen975/agenix",
+            "--helper-revision",
+            "a" * 40,
+        )
+        self.cli("validate-artifacts.py", *good_args)
+        for flag, wrong in (
+            ("--repository", "other/demo"),
+            ("--repository", ""),
+            ("--default-branch", "develop"),
+            ("--helper-repository", "other/agenix"),
+            ("--helper-revision", "b" * 40),
+        ):
+            with self.subTest(flag=flag, wrong=wrong):
+                self.cli("validate-artifacts.py", flag, wrong, expect=1)
+        self.cli(
+            "validate-artifacts.py",
+            "--record",
+            "docs/PRD.md",
+            "--repository",
+            "example/demo",
+            expect=1,
+        )
+        (self.root / SETTINGS).unlink()
+        self.cli("validate-artifacts.py", "--repository", "example/demo", expect=1)
