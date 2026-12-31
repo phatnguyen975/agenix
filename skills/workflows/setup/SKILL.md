@@ -11,7 +11,7 @@ metadata:
 
 ## Purpose and Scope
 
-Configure a project's shared baseline in one GitHub repository, or verify contributor readiness against the merged setup. Each invocation targets one repository and completes a single step.
+Configure a project's shared baseline in one GitHub repository, or verify contributor readiness against the merged setup. Each invocation completes a single step.
 
 ## Invocation and Steps
 

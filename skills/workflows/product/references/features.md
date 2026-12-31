@@ -2,7 +2,7 @@
 
 ## Inputs and Applicability
 
-Use `product features` with an approved `docs/PRD.md` from `product requirements` (on the product branch or merged baseline), verifying the exact revision against [decision evidence](../../../../references/verification-and-evidence.md#evidence-and-decisions) rather than the document's status label alone. Stop before writing and state what `product requirements` must resolve if approval is missing, stale or ambiguous. Read merged `docs/project/settings.yaml`, [project instructions](../../../../references/project-content.md#instructions-and-settings) and any existing `docs/features/catalog.yaml` and feature records, applying [changes to approved work](../../../../references/work-items.md#changes-to-approved-work) when adding, amending or canceling features.
+Use `product features` with an approved `docs/PRD.md` from `product requirements` (on the product branch or merged baseline), verifying the exact revision against [decision evidence](../../../../references/verification-and-evidence.md#evidence-and-decisions) rather than the document's status label alone. Stop before writing and state what `product requirements` must resolve if approval is missing, stale or ambiguous. Read merged `docs/project/settings.yaml`, [project instructions](../../../../references/project-content.md#instructions-and-settings) and any existing `docs/features/catalog.yaml` and feature records.
 
 ## Method
 
@@ -29,7 +29,7 @@ Apply the [quality bar and stop conditions](../../../capabilities/work-breakdown
 
 ### Record the Features
 
-Prepare or resume the [product branch](../../../../references/git-publication.md#branches-and-pull-requests) before writing, and apply the [shared template rules](../../../../references/project-content.md#using-shared-templates) to preserve approved definitions and history.
+Apply the [shared template rules](../../../../references/project-content.md#using-shared-templates) when rendering or updating feature records.
 
 1. **Assign IDs and dependencies.** Follow [ID allocation](../../../../references/work-items.md#identity-and-coverage), recording only direct feature prerequisites in `depends-on`. Apply [dependency evaluation](../../../../references/work-items.md#dependency-evaluation) so new features start as `blocked` when any prerequisite lacks [verified completion](../../../../references/verification-and-evidence.md#read-only-status-assessment) and `ready` otherwise.
 2. **Write the definitions.** Render [feature.yaml](../../../../templates/feature.yaml) at `docs/features/<feature-id>/feature.yaml` with `title`, `outcome`, `priority` and any `exclusions`, omitting fields reserved for later phases (`acceptance`, `delivery-strategy`, `tickets` and `decisions`). For an approved feature cancellation, retain its ID, original definition and catalog entry, set `status` to `canceled` with the required `cancellation` record and update affected dependent features.
