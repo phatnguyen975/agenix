@@ -1,6 +1,7 @@
 interface:
   display_name: "Agenix Scaffold"
-  short_description: "Prepare the project foundation"
-  default_prompt: "Use $scaffold to prepare the project foundation. Ask which supported step to run if none is specified."
+  short_description: "Build and verify the project foundation from the approved architecture"
+  default_prompt: "Use $scaffold structure to define release units, module boundaries and the code and test layout."
+
 policy:
   allow_implicit_invocation: false

@@ -1,0 +1,47 @@
+services:
+  - id: "<Lowercase kebab-case service ID, e.g. postgres. Omit services if none are used.>"
+    description: "<Service engine or role, e.g. PostgreSQL 18 container or local mock server>"
+    isolation: "<How this service stays disposable and isolated from shared, production and parallel runs>"
+    lifecycle:
+      start: "<Operation ID that starts the service (and checks readiness unless ready is set)>"
+      ready: "<Operation ID that checks readiness. Omit if covered by start.>"
+      init: "<Operation ID that initializes resources or reference data. Omit if none.>"
+      migrate: "<Operation ID that applies forward migrations. Omit if none.>"
+      reset: "<Operation ID that resets disposable state between runs. Omit if stateless.>"
+      cleanup: "<Operation ID that stops and removes disposable resources>"
+
+permissions:
+  - id: "<Lowercase kebab-case permission ID, e.g. local-workspace>"
+    scope: "<Paths, networks, services, runners or external targets covered>"
+    policy: "<allowed | approval-required | prohibited>"
+    enforcement: "<enforced | documented. Technical guard versus instruction-only rule.>"
+    notes: "<Enforcing mechanism (e.g. sandbox, isolated network, branch rules) or required approval and safeguards>"
+
+operations:
+  - id: "<Lowercase kebab-case operation ID, e.g. setup, build, lint or unit>"
+    kind: "<setup | build | start | check | test | service | migration>"
+    purpose: "<What this operation runs or verifies>"
+    argv:
+      - "<Executable then one item per argument, run without shell evaluation>"
+    cwd: "<Project-relative working directory, e.g. . or apps/api>"
+    runtime: "<Verified toolchain or runtime version, e.g. Python 3.12 (.venv) or Node.js 22>"
+    targets:
+      - "<Verified OS, runtime or browser target, e.g. Linux x64, Windows or Chrome latest>"
+    mode: "<offline | isolated | integrated. Offline: no services/network; isolated: local disposable resources/registries; integrated: real non-production integrations.>"
+    level: "<unit | component | contract | integration | system | e2e. Required when kind is test; omit otherwise.>"
+    scopes:
+      - "<Project-relative module or release-unit directory, e.g. apps/api. Omit if repository-wide.>"
+    interfaces:
+      - "<Public interface, export, CLI command or contract exercised. Omit if none.>"
+    services:
+      - "<Required service ID from services. Omit if none.>"
+    permissions:
+      - "<Allowed or approval-required permission ID from permissions>"
+    env:
+      EXAMPLE_VAR: "<Non-secret runtime string; never store secrets. Omit env if none.>"
+    fixtures:
+      - "<Project-relative test fixture or seed path, separate from reference data. Omit if none.>"
+    isolation: "<How this run stays isolated from production, shared and parallel runs>"
+    expected: "<Observable pass result, e.g. exit code 0 with passing assertions or HTTP 200 on /health>"
+    ci-jobs:
+      - "<Exact CI job or gate check name. Omit ci-jobs if local-only.>"

@@ -7,29 +7,43 @@ import yaml
 from helpers.core import SHA, STATUSES, Invalid
 from helpers.records import (
     CATALOG_KEYS,
+    ENVIRONMENT,
+    ENVIRONMENT_KEYS,
     HELPER_KEYS,
     JIRA_KEYS,
     JIRA_MAPPING_KEYS,
     JIRA_ROLE_KEYS,
     MERGE_KEYS,
+    OPERATION_KEYS,
     PATH_MAPPING_KEYS,
+    PERMISSION_KEYS,
     PROJECT_KEYS,
     RELEASE_OPERATION_KEYS,
+    SERVICE_KEYS,
+    SERVICE_LIFECYCLE_KEYS,
     SETTINGS,
     SETTINGS_KEYS,
     Records,
     catalog,
     document,
+    environment,
 )
 from helpers.tracking import adf, parse_remote_metadata, plain
 from helpers.yaml_io import load
 
-from .test_records import FEATURE_FILE, TICKET_FILE, RecordsCase, make_settings
+from .test_records import (
+    FEATURE_FILE,
+    TICKET_FILE,
+    RecordsCase,
+    make_environment,
+    make_settings,
+)
 
 TEMPLATES = Path(__file__).resolve().parents[2] / "templates"
 SETUP_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/setup/assets"
 PRODUCT_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/product/assets"
 ARCHITECTURE_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/architecture/assets"
+SCAFFOLD_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/scaffold/assets"
 
 
 class TemplateTests(RecordsCase):
@@ -224,3 +238,29 @@ class TemplateTests(RecordsCase):
                 self.assertNotRegex(re.sub(r"(?m)^> ", "", rendered), r"[<>]")
                 self.write("blueprint.md", rendered)
                 document(self.root, "blueprint.md")
+
+    def test_environment_template(self) -> None:
+        raw = load((SCAFFOLD_ASSETS / "environment.yaml").read_bytes())
+        self.assertEqual(raw.keys(), ENVIRONMENT_KEYS)
+        self.assertEqual(raw["services"][0].keys(), SERVICE_KEYS)
+        self.assertEqual(raw["services"][0]["lifecycle"].keys(), SERVICE_LIFECYCLE_KEYS)
+        self.assertEqual(raw["permissions"][0].keys(), PERMISSION_KEYS)
+        self.assertEqual(raw["operations"][0].keys(), OPERATION_KEYS)
+        with self.assertRaises(Invalid):
+            environment(raw)
+        self.write(ENVIRONMENT, raw)
+        with self.assertRaises(Invalid):
+            Records(self.root).validate()
+        self.write(ENVIRONMENT, make_environment(with_services=True))
+        self.cli("validate-artifacts.py", "--phase", "scaffold")
+
+    def test_scope_instructions_template(self) -> None:
+        raw = (SCAFFOLD_ASSETS / "scope-instructions-template.md").read_text(encoding="utf8")
+        self.assertNotIn("<!--", raw)
+        self.write("apps/api/README.md", raw)
+        with self.assertRaises(Invalid):
+            document(self.root, "apps/api/README.md")
+        rendered = re.sub(r"<[^<>]+>", "Verified content", raw)
+        self.assertNotRegex(rendered, r"[<>]")
+        self.write("apps/api/README.md", rendered)
+        document(self.root, "apps/api/README.md")

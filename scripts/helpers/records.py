@@ -12,8 +12,13 @@ from .core import (
     ITEM,
     JIRA_KEY,
     JIRA_SITE,
+    KEBAB_ID,
     MERGE_METHODS,
     METHODS,
+    OPERATION_KINDS,
+    OPERATION_MODES,
+    PERMISSION_ENFORCEMENTS,
+    PERMISSION_POLICIES,
     PRIORITIES,
     PRODUCT_TYPES,
     RELEASE_TYPES,
@@ -80,6 +85,32 @@ JIRA_MAPPING_KEYS = frozenset({"ticket", "task"})
 JIRA_ROLE_KEYS = frozenset({"id", "statuses"})
 RELEASE_OPERATION_KEYS = frozenset({"id", "type", "target", "description"})
 CATALOG_KEYS = frozenset({"features"})
+ENVIRONMENT_KEYS = frozenset({"services", "permissions", "operations"})
+SERVICE_KEYS = frozenset({"id", "description", "isolation", "lifecycle"})
+SERVICE_LIFECYCLE_KEYS = frozenset({"start", "ready", "init", "migrate", "reset", "cleanup"})
+PERMISSION_KEYS = frozenset({"id", "scope", "policy", "enforcement", "notes"})
+OPERATION_KEYS = frozenset(
+    {
+        "id",
+        "kind",
+        "purpose",
+        "argv",
+        "cwd",
+        "runtime",
+        "targets",
+        "mode",
+        "level",
+        "scopes",
+        "interfaces",
+        "services",
+        "permissions",
+        "env",
+        "fixtures",
+        "isolation",
+        "expected",
+        "ci-jobs",
+    }
+)
 FEATURE_KEYS = frozenset(
     {
         "id",
@@ -399,9 +430,130 @@ def catalog(doc: Record) -> None:
     )
 
 
-def environment(doc: Record) -> None:
-    if "operations" in doc:
-        entries(doc, "operations")
+def _check_argv(value: object) -> None:
+    if not isinstance(value, list) or not value:
+        raise Invalid("Expected non-empty list for operation argv")
+    text(value[0], "operation executable")
+    for item in value[1:]:
+        require(
+            isinstance(item, str) and not has_placeholder(item),
+            "Invalid operation argv item",
+        )
+
+
+def _check_env_path(
+    value: object,
+    field: str,
+    root: Path | None,
+    *,
+    allow_root: bool,
+    must_be_dir: bool,
+) -> str:
+    path = text(value, field)
+    if path == ".":
+        require(allow_root, f"Invalid {field}")
+        return path
+    if root is not None:
+        target = inside(root, path)
+        if must_be_dir:
+            require(target.is_dir(), f"Missing {field} directory {path}")
+        else:
+            require(target.exists(), f"Missing {field} path {path}")
+        return path
+    require(not re.search(r"[\\:\x00-\x1f*?<>|\"]", path), f"Unsafe {field}")
+    for part in path.split("/"):
+        require(
+            part and part == part.rstrip(" .") and part.casefold() not in (".git", ".agenix"),
+            f"Unsafe {field} component",
+        )
+    return path
+
+
+def _check_env_map(value: object) -> None:
+    env_map = mapping(value, "operation env")
+    require(bool(env_map), "Omit env when empty")
+    for key, val in env_map.items():
+        match(r"[A-Za-z_][A-Za-z0-9_]*", key, "operation env variable")
+        require(
+            isinstance(val, str) and not has_placeholder(val),
+            f"Invalid operation env value for {key}",
+        )
+
+
+def environment(doc: Record, root: Path | None = None) -> None:
+    allowed_keys(doc, ENVIRONMENT_KEYS, "environment")
+    perms = entries(doc, "permissions")
+    require(bool(perms), "Empty environment permissions")
+    usable_perms: set[str] = set()
+    for perm_id, perm in perms.items():
+        allowed_keys(perm, PERMISSION_KEYS, "permission")
+        match(KEBAB_ID, perm_id, "permission ID")
+        text(perm.get("scope"), "permission scope")
+        policy = choice(perm.get("policy"), PERMISSION_POLICIES, "permission policy")
+        choice(perm.get("enforcement"), PERMISSION_ENFORCEMENTS, "permission enforcement")
+        text(perm.get("notes"), "permission notes")
+        if policy != "prohibited":
+            usable_perms.add(perm_id)
+
+    ops = entries(doc, "operations")
+    require(bool(ops), "Empty environment operations")
+    svcs: dict[str, Record] = {}
+    if "services" in doc:
+        svcs = entries(doc, "services")
+        require(bool(svcs), "Omit services when empty")
+        for svc_id, svc in svcs.items():
+            allowed_keys(svc, SERVICE_KEYS, "service")
+            match(KEBAB_ID, svc_id, "service ID")
+            text(svc.get("description"), "service description")
+            text(svc.get("isolation"), "service isolation")
+            lifecycle = mapping(svc.get("lifecycle"), "service lifecycle")
+            allowed_keys(lifecycle, SERVICE_LIFECYCLE_KEYS, "service lifecycle")
+            for slot in ("start", "cleanup"):
+                op_id = text(lifecycle.get(slot), f"service lifecycle {slot}")
+                require(op_id in ops, f"Unknown lifecycle operation {op_id}")
+            for slot in ("ready", "init", "migrate", "reset"):
+                if slot in lifecycle:
+                    op_id = text(lifecycle.get(slot), f"service lifecycle {slot}")
+                    require(op_id in ops, f"Unknown lifecycle operation {op_id}")
+
+    for op_id, op in ops.items():
+        allowed_keys(op, OPERATION_KEYS, "operation")
+        match(KEBAB_ID, op_id, "operation ID")
+        kind = choice(op.get("kind"), OPERATION_KINDS, "operation kind")
+        text(op.get("purpose"), "operation purpose")
+        _check_argv(op.get("argv"))
+        _check_env_path(op.get("cwd"), "operation cwd", root, allow_root=True, must_be_dir=True)
+        text(op.get("runtime"), "operation runtime")
+        strings(op.get("targets"), "operation targets")
+        choice(op.get("mode"), OPERATION_MODES, "operation mode")
+        if kind == "test":
+            choice(op.get("level"), TEST_LEVELS, "operation level")
+        else:
+            require("level" not in op, "Omit level unless operation kind is test")
+        if "scopes" in op:
+            for scope_dir in strings(op.get("scopes"), "operation scopes"):
+                _check_env_path(
+                    scope_dir, "operation scope", root, allow_root=False, must_be_dir=True
+                )
+        if "interfaces" in op:
+            strings(op.get("interfaces"), "operation interfaces")
+        if "services" in op:
+            for svc_id in strings(op.get("services"), "operation services"):
+                require(svc_id in svcs, f"Unknown service {svc_id}")
+        for perm_id in strings(op.get("permissions"), "operation permissions"):
+            require(perm_id in perms, f"Unknown permission {perm_id}")
+            require(perm_id in usable_perms, f"Prohibited permission {perm_id}")
+        if "env" in op:
+            _check_env_map(op.get("env"))
+        if "fixtures" in op:
+            for fixture in strings(op.get("fixtures"), "operation fixtures"):
+                _check_env_path(
+                    fixture, "operation fixture", root, allow_root=False, must_be_dir=False
+                )
+        text(op.get("isolation"), "operation isolation")
+        text(op.get("expected"), "operation expected")
+        if "ci-jobs" in op:
+            strings(op.get("ci-jobs"), "operation ci-jobs")
 
 
 @dataclass(frozen=True)
@@ -683,6 +835,8 @@ class Records:
             if self.due(rule.due) or inside(self.root, rule.path).exists():
                 if target and rule.path == CATALOG:
                     self.documents[CATALOG] = load(inside(self.root, CATALOG).read_bytes())
+                elif rule.path == ENVIRONMENT:
+                    environment(self.read(rule.path), self.root)
                 else:
                     rule.check(self.read(rule.path))
         self.mode = self.documents.get(SETTINGS, {}).get("tracking", "local")
@@ -822,9 +976,17 @@ class Records:
                 raise Invalid("Missing task plan")
             return
         tasks = entries(ticket, "tasks")
+        known_ops = (
+            set(entries(self.documents[ENVIRONMENT], "operations"))
+            if ENVIRONMENT in self.documents
+            else None
+        )
         for task, data in tasks.items():
             match(TASK, task, "task ID")
             validate_item(data, task, key)
+            if known_ops is not None and data["status"] != "canceled":
+                for check_id in data["verification"]["checks"]:
+                    require(check_id in known_ops, f"Unknown verification check {check_id}")
         graph(tasks)
         if ticket["status"] != "canceled":
             coverage(ticket["covers"], tasks, complete=ticket["status"] == "done")

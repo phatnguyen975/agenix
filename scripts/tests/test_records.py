@@ -11,6 +11,7 @@ from helpers.records import (
     Records,
     catalog,
     document,
+    environment,
     graph,
     references,
 )
@@ -261,6 +262,296 @@ def make_settings(
     return doc
 
 
+def make_environment(*, with_services: bool = False) -> Record:
+    doc: Record = {
+        "permissions": [
+            {
+                "id": "local-workspace",
+                "scope": "Current worktree files and local virtualenv with no outbound network",
+                "policy": "allowed",
+                "enforcement": "documented",
+                "notes": "Stay within the active worktree and use disposable temp directories.",
+            },
+            {
+                "id": "production-resources",
+                "scope": "Production databases, cloud accounts and live user data",
+                "policy": "prohibited",
+                "enforcement": "enforced",
+                "notes": "No production credentials exist in the local or CI environment.",
+            },
+        ],
+        "operations": [
+            {
+                "id": "unit",
+                "kind": "test",
+                "purpose": "Run isolated unit tests",
+                "argv": ["python", "-B", "-m", "unittest"],
+                "cwd": ".",
+                "runtime": "Python 3.12 (.venv)",
+                "targets": ["Linux", "Windows", "macOS"],
+                "mode": "offline",
+                "level": "unit",
+                "permissions": ["local-workspace"],
+                "isolation": "No network access; temporary directories cleaned on exit.",
+                "expected": "Exit code 0 with all unit tests passing.",
+                "ci-jobs": ["Application Gate"],
+            }
+        ],
+    }
+    if with_services:
+        doc["services"] = [
+            {
+                "id": "postgres",
+                "description": "PostgreSQL 18 ephemeral container",
+                "isolation": "Isolated Docker Compose project with ephemeral tmpfs storage",
+                "lifecycle": {
+                    "start": "db-start",
+                    "ready": "db-ready",
+                    "init": "db-init",
+                    "migrate": "db-migrate",
+                    "reset": "db-reset",
+                    "cleanup": "db-cleanup",
+                },
+            }
+        ]
+        doc["operations"].extend(
+            [
+                {
+                    "id": "db-start",
+                    "kind": "service",
+                    "purpose": "Start disposable PostgreSQL container",
+                    "argv": ["docker", "compose", "up", "-d", "--wait"],
+                    "cwd": ".",
+                    "runtime": "Docker Engine 27",
+                    "targets": ["Linux", "Windows", "macOS"],
+                    "mode": "isolated",
+                    "permissions": ["local-workspace"],
+                    "isolation": "Uses ephemeral compose project and tmpfs volume.",
+                    "expected": "Exit code 0 and container reports healthy.",
+                },
+                {
+                    "id": "db-ready",
+                    "kind": "service",
+                    "purpose": "Verify PostgreSQL accepts connections",
+                    "argv": ["docker", "compose", "exec", "-T", "postgres", "pg_isready"],
+                    "cwd": ".",
+                    "runtime": "Docker Engine 27",
+                    "targets": ["Linux", "Windows", "macOS"],
+                    "mode": "isolated",
+                    "services": ["postgres"],
+                    "permissions": ["local-workspace"],
+                    "isolation": "Read-only readiness check against disposable container.",
+                    "expected": "Exit code 0 with accepting connections output.",
+                },
+                {
+                    "id": "db-init",
+                    "kind": "service",
+                    "purpose": "Load baseline reference data",
+                    "argv": ["python", "-m", "app.init_ref"],
+                    "cwd": ".",
+                    "runtime": "Python 3.12 (.venv)",
+                    "targets": ["Linux", "Windows", "macOS"],
+                    "mode": "isolated",
+                    "services": ["postgres"],
+                    "permissions": ["local-workspace"],
+                    "isolation": "Targets only the disposable local database.",
+                    "expected": "Exit code 0 with reference rows present.",
+                },
+                {
+                    "id": "db-migrate",
+                    "kind": "migration",
+                    "purpose": "Apply forward schema migrations",
+                    "argv": ["alembic", "upgrade", "head"],
+                    "cwd": ".",
+                    "runtime": "Python 3.12 (.venv)",
+                    "targets": ["Linux", "Windows", "macOS"],
+                    "mode": "isolated",
+                    "services": ["postgres"],
+                    "permissions": ["local-workspace"],
+                    "isolation": "Applies migrations only to the disposable local database.",
+                    "expected": "Exit code 0 at head revision.",
+                },
+                {
+                    "id": "db-reset",
+                    "kind": "service",
+                    "purpose": "Truncate disposable test tables between runs",
+                    "argv": ["python", "-m", "app.reset_db"],
+                    "cwd": ".",
+                    "runtime": "Python 3.12 (.venv)",
+                    "targets": ["Linux", "Windows", "macOS"],
+                    "mode": "isolated",
+                    "services": ["postgres"],
+                    "permissions": ["local-workspace"],
+                    "isolation": "Resets only disposable database tables.",
+                    "expected": "Exit code 0 with clean baseline state.",
+                },
+                {
+                    "id": "db-cleanup",
+                    "kind": "service",
+                    "purpose": "Stop and remove disposable containers and volumes",
+                    "argv": ["docker", "compose", "down", "-v"],
+                    "cwd": ".",
+                    "runtime": "Docker Engine 27",
+                    "targets": ["Linux", "Windows", "macOS"],
+                    "mode": "isolated",
+                    "permissions": ["local-workspace"],
+                    "isolation": "Removes only the isolated test compose project.",
+                    "expected": "Exit code 0 with no leftover test containers or volumes.",
+                },
+            ]
+        )
+    return doc
+
+
+class EnvironmentTests(Case):
+    def test_environment_valid_and_invalid_cases(self) -> None:
+        minimal = make_environment()
+        environment(minimal)
+        full = make_environment(with_services=True)
+        full["operations"][0].update(
+            {
+                "argv": ["python", "-c", "pass", "-c", ""],
+                "scopes": ["apps/api"],
+                "interfaces": ["docs/contracts/api.openapi.yaml"],
+                "services": ["postgres"],
+                "env": {"APP_ENV": "test", "EMPTY_OPT": ""},
+                "fixtures": ["tests/fixtures/sample.json"],
+            }
+        )
+        (self.root / "apps/api").mkdir(parents=True)
+        self.write("tests/fixtures/sample.json", "{}\n")
+        environment(full, self.root)
+
+        bad_cases: list[tuple[str, Record]] = [
+            ("unknown top key", {**minimal, "scopes": []}),
+            ("empty permissions", {**minimal, "permissions": []}),
+            ("empty operations", {**minimal, "operations": []}),
+            ("empty services", {**minimal, "services": []}),
+            (
+                "invalid permission ID",
+                {**minimal, "permissions": [{**minimal["permissions"][0], "id": "Local_Work"}]},
+            ),
+            (
+                "invalid policy",
+                {**minimal, "permissions": [{**minimal["permissions"][0], "policy": "allow"}]},
+            ),
+            (
+                "invalid enforcement",
+                {
+                    **minimal,
+                    "permissions": [{**minimal["permissions"][0], "enforcement": "verified"}],
+                },
+            ),
+            (
+                "prohibited permission on operation",
+                {
+                    **minimal,
+                    "operations": [
+                        {**minimal["operations"][0], "permissions": ["production-resources"]}
+                    ],
+                },
+            ),
+            (
+                "unknown permission on operation",
+                {
+                    **minimal,
+                    "operations": [{**minimal["operations"][0], "permissions": ["missing"]}],
+                },
+            ),
+            (
+                "unknown service on operation",
+                {
+                    **minimal,
+                    "operations": [{**minimal["operations"][0], "services": ["postgres"]}],
+                },
+            ),
+            (
+                "missing level on test",
+                {
+                    **minimal,
+                    "operations": [
+                        {k: v for k, v in minimal["operations"][0].items() if k != "level"}
+                    ],
+                },
+            ),
+            (
+                "level on non-test",
+                {
+                    **minimal,
+                    "operations": [{**minimal["operations"][0], "kind": "check", "level": "unit"}],
+                },
+            ),
+            (
+                "empty argv",
+                {**minimal, "operations": [{**minimal["operations"][0], "argv": []}]},
+            ),
+            (
+                "empty executable",
+                {**minimal, "operations": [{**minimal["operations"][0], "argv": ["", "--help"]}]},
+            ),
+            (
+                "unsafe cwd",
+                {**minimal, "operations": [{**minimal["operations"][0], "cwd": "../outside"}]},
+            ),
+            (
+                "dot scope",
+                {**minimal, "operations": [{**minimal["operations"][0], "scopes": ["."]}]},
+            ),
+            (
+                "empty env map",
+                {**minimal, "operations": [{**minimal["operations"][0], "env": {}}]},
+            ),
+            (
+                "invalid env var name",
+                {**minimal, "operations": [{**minimal["operations"][0], "env": {"BAD-KEY": "1"}}]},
+            ),
+            (
+                "non-string env value",
+                {**minimal, "operations": [{**minimal["operations"][0], "env": {"PORT": 5432}}]},
+            ),
+            (
+                "unknown lifecycle operation",
+                {
+                    **full,
+                    "services": [
+                        {
+                            **full["services"][0],
+                            "lifecycle": {
+                                **full["services"][0]["lifecycle"],
+                                "start": "missing-op",
+                            },
+                        }
+                    ],
+                },
+            ),
+            (
+                "missing cleanup lifecycle",
+                {
+                    **full,
+                    "services": [
+                        {
+                            **full["services"][0],
+                            "lifecycle": {"start": "db-start"},
+                        }
+                    ],
+                },
+            ),
+        ]
+        for label, bad in bad_cases:
+            with self.subTest(case=label), self.assertRaises(Invalid):
+                environment(bad, self.root)
+
+        missing_dir = make_environment()
+        missing_dir["operations"][0]["cwd"] = "apps/missing"
+        with self.assertRaisesRegex(Invalid, "Missing operation cwd directory"):
+            environment(missing_dir, self.root)
+
+        missing_fixture = make_environment()
+        missing_fixture["operations"][0]["fixtures"] = ["tests/fixtures/missing.json"]
+        with self.assertRaisesRegex(Invalid, "Missing operation fixture path"):
+            environment(missing_fixture, self.root)
+
+
 class CatalogTests(Case):
     def test_catalog_shape(self) -> None:
         entry = {"id": "F001", "path": FEATURE_FILE}
@@ -324,7 +615,7 @@ class RecordsCase(Case):
     def setUp(self) -> None:
         super().setUp()
         self.write(SETTINGS, make_settings("local"))
-        self.write(ENVIRONMENT, {"operations": [{"id": "unit"}]})
+        self.write(ENVIRONMENT, make_environment())
         self.write(CATALOG, {"features": [{"id": "F001", "path": FEATURE_FILE}]})
         self.write("docs/PRD.md", "# Product\n\n## Search\n\nFR-01\n")
         self.write("docs/features/F001/spec.md", "# Search\n\nAC-01\n")
@@ -517,6 +808,29 @@ class ValidationTests(RecordsCase):
         Records(self.root, "product").validate()
         with self.assertRaises(Invalid):
             Records(self.root, "scaffold").validate()
+        self.write(ENVIRONMENT, make_environment())
+        self.task["verification"]["checks"] = ["missing-op"]
+        self.save()
+        with self.assertRaisesRegex(Invalid, "Unknown verification check"):
+            Records(self.root, "build", "F001-T01").validate()
+        self.task["status"] = "canceled"
+        self.task["cancellation"] = {
+            "reason": "Superseded.",
+            "affected": [],
+            "canceled-by": "owner",
+            "canceled-at": "2026-12-31",
+            "references": [SETTINGS],
+        }
+        replacement = {
+            **self.task,
+            "id": "F001-T01-02",
+            "status": "ready",
+            "verification": {**self.task["verification"], "checks": ["unit"]},
+        }
+        replacement.pop("cancellation")
+        self.ticket["tasks"] = [self.task, replacement]
+        self.save()
+        Records(self.root).validate()
         self.write(CATALOG, {"features": []})
         with self.assertRaises(Invalid):
             Records(self.root).validate()

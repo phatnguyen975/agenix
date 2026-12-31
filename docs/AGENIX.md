@@ -343,7 +343,7 @@ Each decision has one authoritative record. Update catalogs and indexes as artif
 | Engineering conventions    | Applicable engineering rules and enforcement methods                                                                                            |
 | Verification strategy      | Coverage, test levels, supported targets, tools, isolation and permitted exceptions                                                             |
 | Codebase design            | Release units, modules, public interfaces, dependency directions and source and test locations                                                  |
-| Verified environment       | Proven operations, services, permissions, instruction routing and evidence of readiness                                                         |
+| Verified environment       | Proven operations, services, permissions and isolation                                                                                          |
 | Shared contracts           | Public interfaces, schemas, canonical examples and compatibility obligations                                                                    |
 | Feature specification      | Scenarios, rules, acceptance criteria, interface references, data effects, UI behavior and exposure policy                                      |
 | Ticket and task records    | Delivery scope, ownership, acceptance references, progress, review and verification evidence in the [selected tracking mode](#record-ownership) |

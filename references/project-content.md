@@ -17,7 +17,7 @@ Create only artifacts required by the approved scope. Use Markdown for narrative
 | Project Path                              | Authoritative Content                                                                                                                 |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `docs/project/settings.yaml`              | Repository identity, merge policy, scope, product types, targets, tracking mode, tracker settings, helper pins and release operations |
-| `docs/project/environment.yaml`           | Verified operations by stable ID, services, permissions, isolation and instruction routing                                            |
+| `docs/project/environment.yaml`           | Verified operations by stable ID, services, permissions and isolation                                                                 |
 | `docs/PRD.md`                             | Users, outcomes, journeys, functional requirements, measurable quality goals, dependencies and exclusions                             |
 | `docs/blueprint/`                         | Domain model, architecture, decisions, data and UI design, engineering conventions, verification strategy and codebase layout         |
 | `docs/contracts/`                         | Shared interface definitions, schemas, canonical examples and compatibility obligations                                               |

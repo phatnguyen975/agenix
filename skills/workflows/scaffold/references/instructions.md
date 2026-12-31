@@ -1,33 +1,33 @@
-# Finalize Project Instructions and Environment
+# Finalize Contributor Instructions
 
-## Inputs and Outputs
+## Inputs and Applicability
 
-Verify the approved architecture and scaffold branch, candidate revisions, CI results, commands and service evidence. Read project instructions, `config.agenix.json`, approved codebase design, test strategy, applicable conventions and the scoped instruction inventory. Reconcile prior scaffold approvals, operations, tool versions, targets, permissions and unresolved results. Recheck any evidence affected by subsequent changes.
+Run `scaffold instructions` as the final step of `scaffold` after approval of the draft PR trial. Recheck the restored PR head, current default-branch base, approved `codebase-design.md`, `docs/project/environment.yaml`, CI run results and existing team guidance, resolving any discrepancy that affects the evidence before relying on it.
 
-Produce root `environment.agenix.json` using the [Environment Schema](../assets/environment.schema.json), update root and applicable scoped instructions using the shared [Root Instructions](../../../../templates/instructions/root-agents.md) and [Scoped Instructions](../../../../templates/instructions/scoped-agents.md), and prepare the project root README. Preserve team-owned content and existing valid decisions.
+## Method
 
-## 1. Record Verified Operations and Permissions
+### Finalize the Verified Environment
 
-Apply [Record Verified Operations](../../../../references/project-content.md#record-verified-operations). Populate release units, commands, services, permissions and evidence from actual scaffold results. Record exact argument vectors, working directories, targets, modes and check levels. Resolve IDs and references. Separate project configuration values from credentials. Record permissions by environment and boundary, with `verified` only when supported by actual evidence. General tool usage and scope guardrails belong in instructions and remain subject to host permissions.
+Audit and complete `docs/project/environment.yaml` against the [environment template](../assets/environment.yaml) and the full scaffold so every proven operation, service lifecycle, fixture path, scope and governing permission from `runtime`, `services`, `tests` and `ci` is accurately recorded. Confirm `enforcement` (`enforced` versus `documented`) reflects actual technical guards, `ci-jobs` matches the verified CI run names (omitted for local-only operations), inapplicable fields are omitted and no secrets or machine-specific paths remain.
 
-Run [Artifact Validator](../../../../scripts/validate-artifacts.py) with `--project-root <absolute-project-root> --stage environment`. Resolve errors without weakening schema or assertions. Validate each check and service reference against the recorded commands.
+### Route Contributor Guidance
 
-## 2. Finalize Instruction Routing
+Update the root [project instructions](../../../../references/project-content.md#instructions-and-settings) (`Documentation Map`, `Scope Instructions`, `Verification and Quality` and `Tools and Environment`) with `docs/project/environment.yaml`, prerequisites, verified operation IDs in execution order and safeguards. Keep the `Scope Instructions` section of root `AGENTS.md` as the sole routing index (omitting it when no child scopes exist) and verify the thin `@AGENTS.md` import in `CLAUDE.md`.
 
-Apply [Configure Instructions and Scope](../../../../references/project-content.md#configure-instructions-and-scope). Render the root managed region with the approved scope, documentation map and verified environment link. Preserve unrelated content. Use the approved scope inventory to create or update scoped `AGENTS.md` files at actual module or release-unit boundaries. Link each to its parent, applicable approved designs, conventions and operations. Link actual children and route from the root index. Pair each generated instruction entry with the [Claude Adapter](../../../../templates/instructions/claude-adapter.md). Verify paths, links and operation IDs against the candidate.
+Render one `README.md` per selected module or release unit below the root using the [scope instructions template](../assets/scope-instructions-template.md), preserving existing team guidance outside managed sections. Trace a representative change through the root index and every ancestor scope, verifying in each supported host which instructions load automatically versus by link (reporting unavailable host checks separately from manual inspection).
 
-Review baseline guardrails for scope, untrusted content, credentials, least privilege, verification and destructive operations. Add only project-specific, approved environment controls and distinguish technically verified enforcement from instruction-only rules. Keep host permissions authoritative.
+### Reproduce the Candidate
 
-## 3. Prepare the Project README
+Create a clean isolated checkout of the restored PR head, apply only the intended final changes (including new files) and confirm the resulting tree matches the candidate without inherited build outputs, private settings or local caches.
 
-Ask the human about the intended audience, presentation style and desired content. Propose a concise structure grounded in project context and reuse prior decisions. Use [Grilling](../../../capabilities/grilling/SKILL.md) for multiple interdependent open choices, without creating a separate interview artifact. Confirm material choices before drafting.
+Run the documented setup, service lifecycle, build, static checks, startup and tests in dependency order using the recorded `cwd`, `env` and `argv` without shell evaluation. Verify outputs, exit status, readiness, clean `git status` (no untracked build or temp artifacts) and full teardown of disposable resources, then remove the temporary checkout; resolve any discrepancy at its owning step and repeat affected checks from a clean state.
 
-Write or update the root README for its intended readers. Describe the project and owned scope, prerequisites, setup, run and verification steps, relevant services, and links to the applicable documentation and contribution information. Use the same verified arguments and working directories as the environment record. Mark unavailable capabilities accurately and preserve unrelated content.
+## Outputs and Checks
 
-## 4. Verify, Approve and Deliver
+1. **Validate the complete scaffold.** Compare the actual layout, packaging, test coverage, permissions, CI jobs and instructions against the approved blueprint and inspect the full diff for unintended edits, leftover files or secret exposure. Run [`validate-artifacts.py`](../../../../references/project-content.md#artifact-validation) with `--phase scaffold` and the current default-branch SHA as `--baseline` (validating `docs/project/environment.yaml` and project records), plus `--record` separately for root `AGENTS.md` and each changed scope `README.md` or blueprint Markdown file.
+2. **Present for approval.** Present the combined diff, `docs/project/environment.yaml`, clean-checkout reproduction results, host instruction checks, limitations and proposed [publication actions](../../../../references/git-publication.md#candidate-publication). Obtain approval for the exact candidate and actions before publishing the final updates, recording [decision evidence](../../../../references/verification-and-evidence.md#evidence-and-decisions) on the PR and marking the draft PR ready for review.
+3. **Verify integration.** Confirm `Artifacts Gate` and all required application checks pass on the final PR head and any merge group. Merge under [merge and delivery](../../../../references/git-publication.md#merge-and-delivery) with separate authorization for the exact PR head SHA before an agent merge, then verify the integrated files and required post-merge checks on the default branch.
 
-Verify a clean checkout using the approved install, startup, build and test operations for all applicable units and targets. Verify required service readiness, isolation and cleanup. Reuse only evidence still valid for the final candidate. Check README commands, environment IDs, scoped instructions, adapters, links, effective ignores and permissions against the actual project. Record actual results and blockers without exposing secrets.
+## Next Action
 
-As the final scaffold step, inspect the complete scaffold candidate and its prerequisites. Apply [Artifact Gates](../../../../references/workflow-control.md#artifact-gates) to the environment record, instructions, README and any other changed outputs. Present the candidate, verified operations, effective controls, CI evidence, limitations and intended publication. [Publish the Approved Candidate](../../../../references/git-publication.md#publish-the-approved-candidate), ready the existing scaffold PR and [Bind Review and CI](../../../../references/git-publication.md#bind-review-and-ci-to-the-candidate) to its final head.
-
-Follow [Merge the Approved Head](../../../../references/git-publication.md#merge-the-approved-head) and [Verify Delivery](../../../../references/git-publication.md#verify-delivery-and-recover-from-a-failed-check). Wait for human merge or separate authority to merge the exact head. Report completion only after the merge and required post-merge checks. Follow the shared session closure rule.
+After verified integration, recommend `spec <feature-id> behavior` for a feature whose [dependencies](../../../../references/work-items.md#dependency-evaluation) are verified complete. If integration fails, preserve the evidence and return to the earliest affected scaffold step for a scoped amendment.

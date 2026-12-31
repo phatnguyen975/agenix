@@ -61,7 +61,7 @@ Start with `guide` to choose a workflow. Each phase in `workflows/` coordinates 
 | [setup](workflows/setup/SKILL.md)               | Configure shared project settings, root instructions and artifact CI, or verify contributor readiness against the merged setup. |
 | [product](workflows/product/SKILL.md)           | Define product requirements and map approved requirements, journeys and quality goals to demonstrable features.                 |
 | [architecture](workflows/architecture/SKILL.md) | Design the shared architecture, engineering conventions and verification strategy for the approved product.                     |
-| [scaffold](workflows/scaffold/SKILL.md)         | Prepare the approved product foundation and a runnable, verifiable project environment.                                         |
+| [scaffold](workflows/scaffold/SKILL.md)         | Turn the approved architecture into a runnable foundation with verified checks and contributor instructions.                    |
 | [spec](workflows/spec/SKILL.md)                 | Define the behavior and applicable contracts of an owned feature.                                                               |
 | [plan](workflows/plan/SKILL.md)                 | Choose a feature delivery strategy and plan verifiable tickets with dependencies and integration coverage.                      |
 | [build](workflows/build/SKILL.md)               | Prepare and carry out approved ticket work with scoped verification and evidence.                                               |
