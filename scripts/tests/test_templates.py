@@ -3,7 +3,8 @@
 import re
 from pathlib import Path
 
-from helpers.core import STATUSES, Invalid
+import yaml
+from helpers.core import SHA, STATUSES, Invalid
 from helpers.records import (
     HELPER_KEYS,
     JIRA_KEYS,
@@ -162,3 +163,29 @@ class TemplateTests(RecordsCase):
             Records(self.root).validate()
         self.write(SETTINGS, make_settings("local"))
         self.cli("validate-artifacts.py", "--phase", "setup")
+
+    def test_ci_artifacts_template(self) -> None:
+        raw_text = (SETUP_ASSETS / "ci-artifacts.yml").read_text(encoding="utf8")
+        workflow = yaml.safe_load(raw_text)
+        triggers = workflow.get("on", workflow.get(True))
+        self.assertEqual(set(triggers), {"pull_request", "merge_group", "push"})
+        self.assertEqual(triggers["push"]["branches"], ["<default-branch>"])
+        self.assertEqual(workflow["permissions"], {"contents": "read"})
+        validate_job = workflow["jobs"]["validate"]
+        gate_job = workflow["jobs"]["gate"]
+        self.assertEqual(validate_job["name"], "Validate Artifacts (${{ matrix.os }})")
+        self.assertEqual(gate_job["name"], "Artifacts Gate")
+        self.assertEqual(
+            validate_job["strategy"]["matrix"]["os"],
+            ["ubuntu-latest", "windows-latest", "macos-latest"],
+        )
+        self.assertEqual(validate_job["env"]["HELPER_REPOSITORY"], "phatnguyen975/agenix")
+        self.assertEqual(validate_job["env"]["HELPER_REVISION"], "<helper-revision>")
+        self.assertEqual(gate_job["permissions"], {})
+        for step in validate_job["steps"]:
+            self.assertIn("name", step)
+            if "uses" in step:
+                _, _, ref = step["uses"].partition("@")
+                self.assertRegex(ref, rf"^{SHA}$")
+        self.assertNotIn("helpers.", raw_text)
+        self.assertIn("--helper-revision", raw_text)

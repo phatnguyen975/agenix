@@ -1,0 +1,138 @@
+name: ci-artifacts
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: ["<default-branch>"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    name: Validate Artifacts (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    outputs:
+      linux: ${{ steps.validate.outputs.linux }}
+      windows: ${{ steps.validate.outputs.windows }}
+      macos: ${{ steps.validate.outputs.macos }}
+    env:
+      HELPER_REPOSITORY: "phatnguyen975/agenix"
+      HELPER_REVISION: "<helper-revision>"
+      BASELINE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Check out candidate and baseline history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: project
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out approved helpers
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.HELPER_REPOSITORY }}
+          ref: ${{ env.HELPER_REVISION }}
+          path: agenix
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Verify revisions before installing dependencies
+        shell: python -I -B {0}
+        run: |
+          import os
+          import re
+          import subprocess
+
+          def verify(path, revision, ref, label):
+              if not re.fullmatch(r"[0-9a-f]{40}", revision) or revision == "0" * 40:
+                  raise SystemExit(f"Missing or invalid {path} {label} revision")
+              actual = subprocess.check_output(
+                  ["git", "-C", path, "rev-parse", "--verify", ref + "^{commit}"],
+                  text=True,
+              ).strip()
+              if actual != revision:
+                  raise SystemExit(f"Unexpected {path} {label} revision")
+              print(f"{path} {label}: {actual}")
+
+          verify("agenix", os.environ["HELPER_REVISION"], "HEAD", "helper")
+          verify("project", os.environ["GITHUB_SHA"], "HEAD", "candidate")
+          verify("project", os.environ["BASELINE"], os.environ["BASELINE"], "baseline")
+
+      - name: Install pinned helper dependencies
+        run: >-
+          python -I -m pip install --no-input --disable-pip-version-check
+          --only-binary=:all: -r agenix/scripts/requirements.txt
+
+      - name: Validate managed records and project settings
+        id: validate
+        shell: python -I -B {0}
+        run: |
+          import os
+          import subprocess
+          import sys
+
+          result = subprocess.run([
+              sys.executable,
+              "-B",
+              "-E",
+              "-s",
+              "agenix/scripts/validate-artifacts.py",
+              "--project",
+              "project",
+              "--phase",
+              "setup",
+              "--baseline",
+              os.environ["BASELINE"],
+              "--repository",
+              os.environ["GITHUB_REPOSITORY"],
+              "--default-branch",
+              os.environ["DEFAULT_BRANCH"],
+              "--helper-repository",
+              os.environ["HELPER_REPOSITORY"],
+              "--helper-revision",
+              os.environ["HELPER_REVISION"],
+          ])
+          if result.returncode:
+              raise SystemExit(result.returncode)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"{os.environ['RUNNER_OS'].lower()}={os.environ['GITHUB_SHA']}", file=output)
+
+  gate:
+    name: Artifacts Gate
+    needs: validate
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Require all three platforms on this revision
+        shell: bash
+        env:
+          RESULT: ${{ needs.validate.result }}
+          LINUX: ${{ needs.validate.outputs.linux }}
+          WINDOWS: ${{ needs.validate.outputs.windows }}
+          MACOS: ${{ needs.validate.outputs.macos }}
+        run: |
+          echo "Validation: $RESULT | Linux: $LINUX | Windows: $WINDOWS | macOS: $MACOS"
+          [[ -n "$GITHUB_SHA" && "$RESULT" == success && "$LINUX" == "$GITHUB_SHA" &&
+             "$WINDOWS" == "$GITHUB_SHA" && "$MACOS" == "$GITHUB_SHA" ]]
