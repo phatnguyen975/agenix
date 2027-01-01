@@ -44,6 +44,7 @@ SETUP_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/setup/ass
 PRODUCT_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/product/assets"
 ARCHITECTURE_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/architecture/assets"
 SCAFFOLD_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/scaffold/assets"
+SPEC_ASSETS = Path(__file__).resolve().parents[2] / "skills/workflows/spec/assets"
 
 
 class TemplateTests(RecordsCase):
@@ -264,3 +265,17 @@ class TemplateTests(RecordsCase):
         self.assertNotRegex(rendered, r"[<>]")
         self.write("apps/api/README.md", rendered)
         document(self.root, "apps/api/README.md")
+
+    def test_ui_prototype_template(self) -> None:
+        raw = (SPEC_ASSETS / "ui-prototype-template.md").read_text(encoding="utf8")
+        self.assertNotIn("<!--", raw)
+        for field in ("Status", "Owner", "Revision"):
+            self.assertRegex(raw, rf"(?m)^> \*\*{field}:\*\* .+  $")
+        self.assertRegex(raw, r"(?m)^> \*\*Last Updated:\*\* .+(?<!  )$")
+        self.write("docs/features/F001/ui-prototype/README.md", raw)
+        with self.assertRaises(Invalid):
+            document(self.root, "docs/features/F001/ui-prototype/README.md")
+        rendered = re.sub(r"<[^<>]+>", "Verified content", raw)
+        self.assertNotRegex(re.sub(r"(?m)^> ", "", rendered), r"[<>]")
+        self.write("docs/features/F001/ui-prototype/README.md", rendered)
+        document(self.root, "docs/features/F001/ui-prototype/README.md")

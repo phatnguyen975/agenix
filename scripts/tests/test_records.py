@@ -848,6 +848,43 @@ class ValidationTests(RecordsCase):
         with self.assertRaises(Invalid):
             Records(self.root).validate()
 
+    def test_spec_phase_validation(self) -> None:
+        self.write("docs/features/F001/api-contract.md", "# API Contract\n\nValid.\n")
+        self.write("docs/features/F001/data-impact.md", "# Data Impact\n\nValid.\n")
+        self.write(
+            "docs/features/F001/ui-prototype/README.md",
+            "# UI Prototype\n\n- [Spec](../spec.md#search)\n",
+        )
+        Records(self.root, "spec", "F001").validate()
+        Records(self.root).validate()
+        for bad_scope in (None, "F001-T01"):
+            with self.subTest(scope=bad_scope), self.assertRaises(Invalid):
+                Records(self.root, "spec", bad_scope).validate()
+        for bad_status in ("ready", "blocked"):
+            with self.subTest(status=bad_status), self.assertRaises(Invalid):
+                self.write(FEATURE_FILE, {**self.feature, "status": bad_status})
+                Records(self.root, "spec", "F001").validate()
+        self.save()
+        self.write("docs/features/F001/spec.md", "# Search\n\n<pending>\n")
+        with self.assertRaises(Invalid):
+            Records(self.root, "spec", "F001").validate()
+        with self.assertRaises(Invalid):
+            Records(self.root).validate()
+        self.write("docs/features/F001/spec.md", "# Search\n\nAC-01\n")
+        for optional in (
+            "docs/features/F001/api-contract.md",
+            "docs/features/F001/data-impact.md",
+            "docs/features/F001/ui-prototype/README.md",
+        ):
+            original = (self.root / optional).read_text(encoding="utf8")
+            with self.subTest(optional=optional), self.assertRaises(Invalid):
+                self.write(optional, "# Bad\n\n<unfilled>\n")
+                Records(self.root).validate()
+            self.write(optional, original)
+        (self.root / "docs/features/F001/spec.md").unlink()
+        with self.assertRaises(Invalid):
+            Records(self.root).validate()
+
     def test_selection(self) -> None:
         self.write("docs/features/F002/feature.yaml", "invalid: [")
         Records(self.root, scope="F001-T01").validate(selected_only=True)

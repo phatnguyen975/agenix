@@ -1,4 +1,4 @@
-# Web Interface Design: <Project Name>
+# UI Design: <Project Name>
 
 > **Status:** <Review state of this revision, such as Draft or Approved>  
 > **Owner:** <Person or role accountable for maintaining this document>  
@@ -56,7 +56,8 @@ packages.>
 
 - **Demo Files:** <Relative links to index.html and data/scenarios.json>
 - **Local Server:** <Working directory, local HTTP command and local URL>
-- **Replay and Reset:** <How to select scenario IDs, switch themes if supported, trigger states and restore the initial state>
+- **Replay and Reset:** <How to select scenario IDs, switch themes if supported, trigger
+  states and restore the initial state>
 
 <Record the tested revision, verified themes, required manual judgments and observed
 browser verification results across target browsers and viewports.>

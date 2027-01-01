@@ -896,12 +896,24 @@ class Records:
 
     def _feature(self, key: str, doc: Record, native: set[str], target: str | None) -> None:
         selected = self.scope is not None and self.scope.split("-")[0] == key
+        spec_path = f"docs/features/{key}/spec.md"
         if selected and self.due("spec"):
             strings(doc.get("acceptance"), "acceptance criteria")
             require(
-                inside(self.root, f"docs/features/{key}/spec.md").is_file(),
-                "Missing specification",
+                doc["status"] not in ("blocked", "ready"),
+                "Feature status must advance once specification is approved",
             )
+            document(self.root, spec_path)
+        elif not target and ("acceptance" in doc or inside(self.root, spec_path).exists()):
+            document(self.root, spec_path)
+        if not target:
+            for optional in (
+                f"docs/features/{key}/api-contract.md",
+                f"docs/features/{key}/data-impact.md",
+                f"docs/features/{key}/ui-prototype/README.md",
+            ):
+                if inside(self.root, optional).exists():
+                    document(self.root, optional)
         if (selected and self.due("plan")) or doc["status"] == "done":
             text(doc.get("delivery-strategy"), "delivery-strategy")
             require("tickets" in doc, "Missing planned tickets")

@@ -1,56 +1,67 @@
-# Feature UI Design
+# UI Prototype: <Feature Name>
 
-<!--
-Replace the guidance with approved feature-specific decisions. Link the feature
-specification, applicable contracts and global UI design at their owning paths.
-Inherit shared rules; record only the feature's application or additions here.
-Omit inapplicable details without inventing behavior or requirements.
--->
+> **Status:** <Review state of this revision, such as Draft or Approved>  
+> **Owner:** <Person or role accountable for maintaining this prototype>  
+> **Revision:** <Current document revision under the project convention>  
+> **Last Updated:** <Date this revision was last updated, YYYY-MM-DD>
 
-## Scope and Foundations
+<Replace placeholders with confirmed feature UI decisions, keep two trailing spaces on
+each metadata line except the last, omit inapplicable sections, tables or bullets and
+remove all angle-bracket authoring instructions when rendering. Route shared design
+system changes to architecture ui.>
 
-<!--
-Identify the feature, users, intended outcomes and applicable acceptance references.
-Link the global UI design and relevant API contracts. State boundaries, assumptions
-and any approved feature-specific design decisions that affect implementation.
--->
+## Scope and Design Basis
 
-## Screens and Navigation
+<State the user goal, participating roles, scope exclusions and simulated boundaries
+for this prototype. Link the governing scenarios in ../spec.md, shared rules in
+../../../blueprint/ui-design/README.md and applicable interface, data or inherited
+feature-flow documents at their source.>
 
-<!--
-Identify each affected screen or surface, its purpose and entry and exit points.
-Describe feature-specific layout, content hierarchy and responsive adaptations.
-Link existing screens owned by other features and identify shared touchpoints;
-do not redefine their behavior or imply unfinished features are implemented.
--->
+## Screens and Flows
 
-## Flows and States
+<Map each user action to its destination or observable result, grouping rows under H3
+journeys only when a feature has several distinct flows. For entry and exit across
+features, link the adjacent flow and specify what the stub receives or returns,
+including any context that must survive the transition.>
 
-<!--
-Describe user actions, transitions and outcomes for each relevant flow. Include
-preconditions, validation, permissions and loading, empty, success, error and
-recovery states where applicable. Link each flow or state to its acceptance
-criteria and applicable contract operations. Describe data shown and expected
-feedback without duplicating canonical business rules or wire schemas.
--->
+| Screen or Route | Entry Condition | User Action | Destination or Result | Criteria |
+| --------------- | --------------- | ----------- | --------------------- | -------- |
+| <View>          | <Initial state> | <Action>    | <Next view or effect> | <AC IDs> |
 
-## Feature Interaction Criteria
+## Runtime States
 
-<!--
-Record feature-specific component and interaction decisions needed to implement
-the approved design, including responsive behavior, semantics, keyboard and
-focus handling, accessibility, localization and themes where applicable.
-Reference shared rules instead of copying them. Route changes to shared rules
-through their owning amendment process.
--->
+<Describe relevant loading, empty, success, validation, permission denial, failure and
+recovery states. Include visible copy, available actions and what persists after retry,
+cancellation or navigation. Omit this section if the flow table already covers every
+state.>
 
-## Demonstration and Replay
+| Screen or Route | State and Trigger | Visible Response | Recovery or Next Action | Criteria |
+| --------------- | ----------------- | ---------------- | ----------------------- | -------- |
+| <View>          | <State and cause> | <UI feedback>    | <Action and result>     | <AC IDs> |
 
-<!--
-Explain how to start the prototype and select, reset and replay each scenario.
-List scenarios with their entry state, actions, expected result, acceptance
-references and applicable viewport, theme or language. Identify fixture sources
-and links to canonical wire examples. Record limitations and browser evidence.
-Identify the approved prototype revision after publication without embedding the
-revision of the commit containing this reference in that same commit.
--->
+## Feature Components and Accessibility
+
+<Specify feature-specific component composition, layout or responsive behavior,
+accessible names, keyboard behavior, focus movement and live-region announcements,
+linking the affected screens and criteria. Reuse shared tokens and components from
+../../../blueprint/ui-design/README.md and omit this section when shared guidance
+covers all interactions.>
+
+## Prototype and Replay
+
+<Document how to run and verify the standalone static prototype in this directory
+before approval, loading fixtures relative to index.html and keeping the prototype
+independent of live services, personal data and production packages.>
+
+- **Prototype Files:** <Relative links to index.html and data/scenarios.json>
+- **Local Server:** <Command run from this ui-prototype/ directory and local HTTP URL>
+- **Replay and Reset:** <How to select scenario IDs, switch themes if supported, trigger
+  states and restore the initial data and UI state>
+
+<Record the tested revision, verified themes, required human judgments and observed
+browser verification results, distinguishing real browser observations from simulated
+integrations.>
+
+| Browser and Viewport | Scenarios | Criteria | States Verified      | Result and Gaps    |
+| -------------------- | --------- | -------- | -------------------- | ------------------ |
+| <Browser and size>   | <IDs>     | <AC IDs> | <Verified UI states> | <Outcome and gaps> |
