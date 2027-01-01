@@ -1,6 +1,7 @@
 interface:
   display_name: "Agenix Plan"
-  short_description: "Plan feature strategy and tickets"
-  default_prompt: "Use $plan with a feature ID and supported step to plan its delivery strategy or tickets."
+  short_description: "Choose a feature delivery strategy and plan verifiable tickets"
+  default_prompt: "Use $plan <feature-id> to choose a delivery strategy and define verifiable tickets."
+
 policy:
   allow_implicit_invocation: false
