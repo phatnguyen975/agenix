@@ -885,6 +885,21 @@ class ValidationTests(RecordsCase):
         with self.assertRaises(Invalid):
             Records(self.root).validate()
 
+    def test_review_phase_requires_decision(self) -> None:
+        with self.assertRaisesRegex(Invalid, "Missing review decision"):
+            Records(self.root, "review", "F001-T01").validate()
+        self.ticket["decisions"] = [
+            {
+                "revision": "a" * 40,
+                "outcome": "Approved ticket implementation for ship.",
+                "confirmed-by": "reviewer",
+                "confirmed-at": "2026-12-31",
+                "references": ["https://github.com/example/demo/pull/10"],
+            }
+        ]
+        self.save()
+        Records(self.root, "review", "F001-T01").validate()
+
     def test_selection(self) -> None:
         self.write("docs/features/F002/feature.yaml", "invalid: [")
         Records(self.root, scope="F001-T01").validate(selected_only=True)

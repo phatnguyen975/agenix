@@ -1,6 +1,7 @@
 interface:
   display_name: "Agenix Review"
-  short_description: "Assess a ticket candidate"
-  default_prompt: "Use $review with a ticket ID and supported step to assess the candidate."
+  short_description: "Review ticket changes and evidence before delivery"
+  default_prompt: "Use $review <ticket-id> to assess the implementation against its approved specification and checks."
+
 policy:
   allow_implicit_invocation: false

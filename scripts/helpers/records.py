@@ -951,6 +951,8 @@ class Records:
             record = self.read(expected_path)
             validate_item(record, ticket, key)
             self._tasks(ticket, record)
+            if self.scope == ticket and self.due("review") and record["status"] != "canceled":
+                require("decisions" in record, "Missing review decision")
             loaded[ticket] = record
             if target:
                 to_load.extend(record["depends-on"])
