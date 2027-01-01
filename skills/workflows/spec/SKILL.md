@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Define the approved specification and applicable contracts for an owned feature. Use for an explicitly selected step and feature ID.
+description: Specify a feature's behavior, acceptance criteria and applicable interfaces, data impact and web prototype.
 disable-model-invocation: true
 metadata:
   author: phatnguyen975
@@ -11,28 +11,30 @@ metadata:
 
 ## Purpose and Scope
 
-Establish a coherent feature specification and its applicable contracts from approved product and architecture foundations.
+Define one shared specification for all release units participating in a feature from the merged foundation and feature record. Use the same scenarios and acceptance criteria to guide applicable public interfaces, data impact and web prototypes; each invocation completes one applicable step in order.
 
 ## Invocation and Steps
 
-| Invocation                       | When to Use It                                          | Procedure                          |
-| -------------------------------- | ------------------------------------------------------- | ---------------------------------- |
-| `spec <feature-id> behavior`     | Define or amend the feature's behavioral specification. | [Behavior](references/behavior.md) |
-| `spec <feature-id> api`          | Define or assess the feature's applicable interfaces.   | [API](references/api.md)           |
-| `spec <feature-id> data`         | Assess the feature's owned persistence impact.          | [Data](references/data.md)         |
-| `spec <feature-id> ui`           | Define and demonstrate the feature's web UI.            | [UI](references/ui.md)             |
+Follow [Workflow Control](../../../references/workflow-control.md) to validate the request against the forms below, apply the shared rules throughout and load only the matching procedure. End every invocation with the [closing report](../../../references/workflow-control.md#interruption-and-completion).
 
-## Operating Rules
+| Invocation                     | When to Use It                                                           | Procedure                              |
+| ------------------------------ | ------------------------------------------------------------------------ | -------------------------------------- |
+| `spec <feature-id> behavior`   | Define observable behavior, acceptance criteria and exposure boundary.   | [Behavior](references/behavior.md)     |
+| `spec <feature-id> interfaces` | Define or verify public interfaces the feature changes or consumes.      | [Interfaces](references/interfaces.md) |
+| `spec <feature-id> data`       | Assess data impact, compatibility and migration needs for owned storage. | [Data](references/data.md)             |
+| `spec <feature-id> ui`         | Prototype and verify feature web flows and states in real browsers.      | [UI](references/ui.md)                 |
 
-- Validate the explicit invocation against **Invocation and Steps**. For invalid input, show the accepted form and leave state untouched. Follow [Select and Prepare a Step](../../../references/workflow-control.md#select-and-prepare-a-step). Load the selected procedure and its applicable project instructions and resources.
-- Apply [Establish the Branch and Pull Request](../../../references/git-publication.md#establish-the-branch-and-pull-request) to select the branch and PR for the current phase or ticket. Reuse an existing owned branch and worktree according to that table. Create a branch only when needed and no matching owned branch exists. Preserve unrelated changes. For Git operations, use the applicable [Git workflow](../../capabilities/autonomous-git-workflow/SKILL.md) method. For every commit, apply its [commit convention](../../capabilities/autonomous-git-workflow/references/commit-convention.md), including identity and attribution, a meaningful body and applicable footers when needed, together with the shared publication rules.
-- Resolve packaged resources from the verified installation independently of the project worktree. Keep the installation read-only. Match the approved helper pin when one exists and pass the absolute project root to helpers. Apply [Protect Private Workspace State](../../../references/project-content.md#protect-private-workspace-state) when handling private files.
-- Reuse applicable approvals and verify discoverable facts. Ask the human before dependent work when a material decision, scope conflict or authority gap remains. Use [Amend an Approved Baseline](../../../references/workflow-control.md#amend-an-approved-baseline) when an approved decision or contract needs to change.
-- Apply [Write for the Reader and the Artifact](../../../references/project-content.md#write-for-the-reader-and-the-artifact) when drafting or updating artifacts. Follow the approved language and the artifact's owning format.
-- For a step that requires approval, apply [Artifact Gates](../../../references/workflow-control.md#artifact-gates). For approved publication, apply [Publish the Approved Candidate](../../../references/git-publication.md#publish-the-approved-candidate) and verify the actual result. Merge and production exposure require separate authority.
-- After confirming a managed PR has merged and its required post-merge checks have passed, apply [Clean Up Branches After Merge](../../../references/git-publication.md#clean-up-branches-after-merge). For authorized deletion, use [Branch Lifecycle](../../capabilities/autonomous-git-workflow/references/branching-and-pr.md#3-branch-lifecycle).
-- Apply [Handle Changes and Exceptions](../../../references/work-items-and-evidence.md#handle-changes-and-exceptions) when the selected work needs additions, an amendment, cancellation, an override or recovery from interrupted publication.
-- Follow [Session Markers and Handoff](../../../references/workflow-control.md#session-markers-and-handoff). For an authorized session transfer, use [Handoff](../../capabilities/handoff/SKILL.md) and the [shared template](../../../templates/evidence/handoff.md). Wait for the matching human `END`, then report the outcome and suggest the next eligible invocation for the human to run.
-- Use the owned `docs/spec-<feature-id>` branch and worktree for the feature specification phase. Reuse its phase PR when one exists.
-- Approve prerequisite outputs before dependent work. Publish approved step outputs on the phase branch. The final applicable step checks the complete specification set and obtains separate merge authority.
-- For each approved specification output, add its resolvable path and immutable revision to the feature record's `references`; preserve unrelated references. Include these bindings and their publication in the artifact gate. For a new or changed output in the same batch, first commit the approved artifact, then mechanically bind its actual commit in the feature record and commit that binding; never pin the record's own commit. Verify both commits and push the approved publication. Reconcile an existing artifact commit or binding on resume.
+## Shared Phase Rules
+
+- **Readiness.** Before creating or switching branches or writing anything, verify the merged setup, product, architecture and scaffold baselines and required checks. Resolve `<feature-id>` through `docs/features/catalog.yaml` and confirm ownership and active lifecycle (neither `done` nor `canceled`) in `docs/features/<feature-id>/feature.yaml`. Run [`verify-status.py`](../../../references/verification-and-evidence.md#read-only-status-assessment) for the feature (passing `--repository` and `--evidence` via `--input` whenever `depends-on` is non-empty) and require `ready: true`, no blockers and [verified completion](../../../references/work-items.md#dependency-evaluation) for every prerequisite even when its recorded status is `done`.
+- **Step order.** Determine applicability from the feature's scope, starting with `behavior`, then completing `interfaces` when applicable, and invoking `data` and `ui` separately in either order when independent (resolving any prerequisite between them first). Confirm current approval of each prerequisite from the spec branch checkpoint or merged baseline before advancing. For blocked, premature or inapplicable requests, explain why, recommend the next eligible action and stop without writing or changing branches.
+- **Branch and records.** Prepare or resume one [spec branch](../../../references/git-publication.md#branches-and-pull-requests) per feature using its full ID and reuse any open spec PR. Follow the [project instructions](../../../references/project-content.md#instructions-and-settings), render feature documents under `docs/features/<feature-id>/` without authoring prompts or inapplicable sections and record approved feature deliverables in `references` of `feature.yaml`. For [amendments](../../../references/work-items.md#changes-to-approved-work), start at the earliest affected step and recheck dependent decisions.
+- **Step approval.** Validate changed Markdown and `feature.yaml` files with [`validate-artifacts.py --record`](../../../references/project-content.md#artifact-validation) and present the draft, proposed record updates, decisions, evidence and limitations for human approval. Apply approval metadata and `feature.yaml` updates only after confirmation, revalidate changed files and checkpoint each approved intermediate step as a local atomic commit on the feature branch while retaining [decision evidence](../../../references/verification-and-evidence.md#evidence-and-decisions). Keep intermediate commits local unless draft publication is explicitly authorized.
+
+### Final Applicable Step
+
+Complete these checks in the invocation that finishes the last applicable step, even when only `behavior` applies.
+
+1. **Validate the combined specification.** Confirm every applicable deliverable exists, trace requirements through scenarios and `AC-*` IDs across contracts, data impact and UI states (including valid `ui-prototype/data/` JSON files) and confirm `acceptance` in `feature.yaml` matches `spec.md`. Inspect the full diff including new files, run `validate-artifacts.py --phase spec --scope <feature-id> --baseline <full-sha>` against the current default-branch commit (after applying approved `feature.yaml` updates when only `behavior` applies) and run `--record` separately on every changed Markdown file (including root `AGENTS.md` if updated).
+2. **Publish when authorized.** Recheck dependencies and present the combined candidate, verification results, limitations and proposed [publication actions](../../../references/git-publication.md#candidate-publication) for explicit approval. After confirmation (revalidating after any approved metadata or `feature.yaml` updates), commit, push and open or update the single spec PR for this feature, using `.agenix/drafts/pull-requests/<feature-id>-spec.md` with `--body-file` and recording [decision evidence](../../../references/verification-and-evidence.md#evidence-and-decisions) on the PR.
+3. **Verify integration.** Confirm `Artifacts Gate` and all required checks pass on the PR and any merge group. Merge under [merge and delivery](../../../references/git-publication.md#merge-and-delivery) with separate authorization for the exact PR head SHA before an agent merge, then verify the integrated files and required post-merge checks before recommending `plan <feature-id>`.

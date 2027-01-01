@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Configure shared project settings, root instructions and artifact CI, or verify contributor readiness against the merged setup.
+description: Configure project settings, root instructions and artifact CI, or verify contributor readiness.
 disable-model-invocation: true
 metadata:
   author: phatnguyen975

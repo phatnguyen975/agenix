@@ -55,18 +55,18 @@ Use a method in `capabilities/` on its own or as part of a workflow.
 
 Start with `guide` to choose a workflow. Each phase in `workflows/` coordinates the steps, approvals, and evidence needed for its outcome.
 
-| Skill                                           | Purpose and Use                                                                                                                 |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| [guide](workflows/guide/SKILL.md)               | Explain Agenix workflows, step selection, recovery and plugin access on demand.                                                 |
-| [setup](workflows/setup/SKILL.md)               | Configure shared project settings, root instructions and artifact CI, or verify contributor readiness against the merged setup. |
-| [product](workflows/product/SKILL.md)           | Define product requirements and map approved requirements, journeys and quality goals to demonstrable features.                 |
-| [architecture](workflows/architecture/SKILL.md) | Design the shared architecture, engineering conventions and verification strategy for the approved product.                     |
-| [scaffold](workflows/scaffold/SKILL.md)         | Turn the approved architecture into a runnable foundation with verified checks and contributor instructions.                    |
-| [spec](workflows/spec/SKILL.md)                 | Define the behavior and applicable contracts of an owned feature.                                                               |
-| [plan](workflows/plan/SKILL.md)                 | Choose a feature delivery strategy and plan verifiable tickets with dependencies and integration coverage.                      |
-| [build](workflows/build/SKILL.md)               | Prepare and carry out approved ticket work with scoped verification and evidence.                                               |
-| [review](workflows/review/SKILL.md)             | Assess ticket changes and evidence against approved obligations before delivery.                                                |
-| [ship](workflows/ship/SKILL.md)                 | Verify and publish ticket or feature delivery with evidence and appropriate authority.                                          |
+| Skill                                           | Purpose and Use                                                                                                 |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| [guide](workflows/guide/SKILL.md)               | Explain Agenix workflows, step selection, recovery and plugin access on demand.                                 |
+| [setup](workflows/setup/SKILL.md)               | Configure project settings, root instructions and artifact CI, or verify contributor readiness.                 |
+| [product](workflows/product/SKILL.md)           | Define product requirements and map approved requirements, journeys and quality goals to demonstrable features. |
+| [architecture](workflows/architecture/SKILL.md) | Design the shared architecture, engineering conventions and verification strategy for the approved product.     |
+| [scaffold](workflows/scaffold/SKILL.md)         | Turn the approved architecture into a runnable foundation with verified checks and contributor instructions.    |
+| [spec](workflows/spec/SKILL.md)                 | Specify a feature's behavior, acceptance criteria and applicable interfaces, data impact and web prototype.     |
+| [plan](workflows/plan/SKILL.md)                 | Choose a feature delivery strategy and plan verifiable tickets with dependencies and integration coverage.      |
+| [build](workflows/build/SKILL.md)               | Prepare and carry out approved ticket work with scoped verification and evidence.                               |
+| [review](workflows/review/SKILL.md)             | Assess ticket changes and evidence against approved obligations before delivery.                                |
+| [ship](workflows/ship/SKILL.md)                 | Verify and publish ticket or feature delivery with evidence and appropriate authority.                          |
 
 ## Imported Skills
 

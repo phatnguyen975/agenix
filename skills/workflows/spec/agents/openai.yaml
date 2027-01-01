@@ -1,6 +1,7 @@
 interface:
   display_name: "Agenix Spec"
-  short_description: "Define the feature specification"
-  default_prompt: "Use $spec with a feature ID and supported step to define its specification."
+  short_description: "Specify feature behavior, interfaces, data impact and UI prototype"
+  default_prompt: "Use $spec <feature-id> behavior to define a feature's scenarios and acceptance criteria."
+
 policy:
   allow_implicit_invocation: false
