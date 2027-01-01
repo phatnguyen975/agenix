@@ -1,6 +1,7 @@
 interface:
   display_name: "Agenix Build"
-  short_description: "Prepare and carry out ticket work"
-  default_prompt: "Use $build with a ticket ID and supported step to carry out the ticket work."
+  short_description: "Plan ticket tasks and implement approved changes"
+  default_prompt: "Use $build <ticket-id> tasks to define verifiable tasks and their dependencies."
+
 policy:
   allow_implicit_invocation: false

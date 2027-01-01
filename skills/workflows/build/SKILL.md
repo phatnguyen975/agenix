@@ -1,6 +1,6 @@
 ---
 name: build
-description: Prepare and carry out an approved ticket's work with scoped verification and evidence. Use for an explicitly selected step and ticket ID.
+description: Plan verifiable tasks for a ticket and implement approved changes with verification evidence.
 disable-model-invocation: true
 metadata:
   author: phatnguyen975
@@ -11,24 +11,23 @@ metadata:
 
 ## Purpose and Scope
 
-Turn an approved ticket into verifiable work and carry it out within its approved boundary.
+Define verifiable tasks for one ticket from the merged feature plan, then implement the approved work and prepare the combined result for review. Each invocation completes one step.
 
 ## Invocation and Steps
 
-| Invocation                   | When to Use It                              | Procedure                  |
-| ---------------------------- | ------------------------------------------- | -------------------------- |
-| `build <ticket-id> plan`     | Define or add tasks for an approved ticket. | [Plan](references/plan.md) |
-| `build <ticket-id> run`      | Execute the approved ticket task plan.      | [Run](references/run.md)   |
+Follow [Workflow Control](../../../references/workflow-control.md) to validate the request against the forms below, apply the shared rules throughout and load only the matching procedure. End every invocation with the [closing report](../../../references/workflow-control.md#interruption-and-completion).
 
-## Operating Rules
+| Invocation                    | When to Use It                                                     | Procedure                            |
+| ----------------------------- | ------------------------------------------------------------------ | ------------------------------------ |
+| `build <ticket-id> tasks`     | Define or revise the ticket's tasks and verification commitments.  | [Tasks](references/tasks.md)         |
+| `build <ticket-id> implement` | Implement a current, approved task plan or resume unfinished work. | [Implement](references/implement.md) |
 
-- Validate the explicit invocation against **Invocation and Steps**. For invalid input, show the accepted form and leave state untouched. Follow [Select and Prepare a Step](../../../references/workflow-control.md#select-and-prepare-a-step). Load the selected procedure and its applicable project instructions and resources.
-- Apply [Establish the Branch and Pull Request](../../../references/git-publication.md#establish-the-branch-and-pull-request) to select the branch and PR for the current phase or ticket. Reuse an existing owned branch and worktree according to that table. Create a branch only when needed and no matching owned branch exists. Preserve unrelated changes. For Git operations, use the applicable [Git workflow](../../capabilities/autonomous-git-workflow/SKILL.md) method. For every commit, apply its [commit convention](../../capabilities/autonomous-git-workflow/references/commit-convention.md), including identity and attribution, a meaningful body and applicable footers when needed, together with the shared publication rules.
-- Resolve packaged resources from the verified installation independently of the project worktree. Keep the installation read-only. Match the approved helper pin when one exists and pass the absolute project root to helpers. Apply [Protect Private Workspace State](../../../references/project-content.md#protect-private-workspace-state) when handling private files.
-- Reuse applicable approvals and verify discoverable facts. Ask the human before dependent work when a material decision, scope conflict or authority gap remains. Use [Amend an Approved Baseline](../../../references/workflow-control.md#amend-an-approved-baseline) when an approved decision or contract needs to change.
-- Apply [Write for the Reader and the Artifact](../../../references/project-content.md#write-for-the-reader-and-the-artifact) when drafting or updating artifacts. Follow the approved language and the artifact's owning format.
-- For a step that requires approval, apply [Artifact Gates](../../../references/workflow-control.md#artifact-gates). For approved publication, apply [Publish the Approved Candidate](../../../references/git-publication.md#publish-the-approved-candidate) and verify the actual result. Merge and production exposure require separate authority.
-- After confirming a managed PR has merged and its required post-merge checks have passed, apply [Clean Up Branches After Merge](../../../references/git-publication.md#clean-up-branches-after-merge). For authorized deletion, use [Branch Lifecycle](../../capabilities/autonomous-git-workflow/references/branching-and-pr.md#3-branch-lifecycle).
-- Apply [Handle Changes and Exceptions](../../../references/work-items-and-evidence.md#handle-changes-and-exceptions) when the selected work needs additions, an amendment, cancellation, an override or recovery from interrupted publication.
-- Follow [Session Markers and Handoff](../../../references/workflow-control.md#session-markers-and-handoff). For an authorized session transfer, use [Handoff](../../capabilities/handoff/SKILL.md) and the [shared template](../../../templates/evidence/handoff.md). Wait for the matching human `END`, then report the outcome and suggest the next eligible invocation for the human to run.
-- Use the owned ticket branch and worktree across planning, build, review and ship. Verify the merged feature plan, ticket eligibility and ownership before work. Preserve approved definitions and use additive planning for new obligations.
+## Shared Phase Rules
+
+Before creating or switching branches or writing anything, verify the merged plan, ticket eligibility, ownership and requested step's inputs. If a prerequisite fails or remains unresolved, explain the blocker, recommend the next eligible action and stop.
+
+- **Merged plan.** Resolve the feature through `docs/features/catalog.yaml` on the refreshed default branch. Confirm the plan PR merged, required checks passed and the full ticket ID appears in `docs/features/<feature-id>/feature.yaml`. Require an active feature, including an unverified `done` feature only for an approved post-merge repair.
+- **Tracking.** Read `tracking` in `docs/project/settings.yaml` and load only the matching guide for [Local](../../../references/trackers/local.md), [GitHub Issues](../../../references/trackers/github.md) or [Jira Cloud](../../../references/trackers/jira.md). Match the ticket to its merged mapping and approved definition. Reconcile current progress on the owned ticket branch or in the tracker, including any existing PR and review findings.
+- **Eligibility.** Run [`verify-status.py`](../../../references/verification-and-evidence.md#read-only-status-assessment) for the ticket, passing `--repository <owner>/<repo>` for remote tracking or any dependencies. When `depends-on` is non-empty, also pass verified UTF-8 JSON evidence via `--evidence --input <path>`. Require `ready: true`, no blockers and [verified completion](../../../references/work-items.md#dependency-evaluation) of every prerequisite. Stop without writing if the ticket is `canceled` or already verified `done`, and reconcile stale readiness before starting a `ready` ticket or resuming open, unmerged work in `in-progress` or `in-review`.
+- **Branch and publication.** Confirm ownership of the ticket, branch and worktree, then create or resume the [ticket branch](../../../references/git-publication.md#branches-and-pull-requests). Keep `build`, `review` and `ship` on that branch, opening the implementation PR only in `ship`. Follow [candidate publication](../../../references/git-publication.md#candidate-publication) for each approved step and preserve any existing PR when correcting findings.
+- **Records and evidence.** Follow the [project instructions](../../../references/project-content.md#instructions-and-settings) and [live status rules](../../../references/work-items.md#lifecycle-and-live-status). Keep [results and decisions](../../../references/verification-and-evidence.md#evidence-and-decisions) in the local ticket YAML or native parent discussion. Pass UTF-8 GitHub bodies and comments via `--body-file` or UTF-8 JSON under `.agenix/scratch/` to `jira.py` via `--input`. Confirm remote writes by read-back.

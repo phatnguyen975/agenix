@@ -64,7 +64,7 @@ Start with `guide` to choose a workflow. Each phase in `workflows/` coordinates 
 | [scaffold](workflows/scaffold/SKILL.md)         | Turn the approved architecture into a runnable foundation with verified checks and contributor instructions.    |
 | [spec](workflows/spec/SKILL.md)                 | Specify a feature's behavior, acceptance criteria and applicable interfaces, data impact and web prototype.     |
 | [plan](workflows/plan/SKILL.md)                 | Choose a feature delivery strategy and plan verifiable tickets with dependencies and integration coverage.      |
-| [build](workflows/build/SKILL.md)               | Prepare and carry out approved ticket work with scoped verification and evidence.                               |
+| [build](workflows/build/SKILL.md)               | Plan verifiable tasks for a ticket and implement approved changes with verification evidence.                   |
 | [review](workflows/review/SKILL.md)             | Assess ticket changes and evidence against approved obligations before delivery.                                |
 | [ship](workflows/ship/SKILL.md)                 | Verify and publish ticket or feature delivery with evidence and appropriate authority.                          |
 
