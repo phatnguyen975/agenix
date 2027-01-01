@@ -352,7 +352,10 @@ def _check_jira(value: object) -> None:
             match(r"\d+", statuses.get(status), f"Jira {role} {status} status ID")
             for status in STATUSES
         ]
-        require(len(set(status_ids)) == len(STATUSES), f"Jira {role} statuses must be distinct")
+        require(
+            len(set(status_ids)) == len(STATUSES),
+            f"Jira {role} statuses must be distinct",
+        )
     require(len(role_ids) == 2, "Jira ticket and task work type IDs must differ")
 
 
@@ -541,7 +544,11 @@ def environment(doc: Record, root: Path | None = None) -> None:
         if "scopes" in op:
             for scope_dir in strings(op.get("scopes"), "operation scopes"):
                 _check_env_path(
-                    scope_dir, "operation scope", root, allow_root=False, must_be_dir=True
+                    scope_dir,
+                    "operation scope",
+                    root,
+                    allow_root=False,
+                    must_be_dir=True,
                 )
         if "interfaces" in op:
             strings(op.get("interfaces"), "operation interfaces")
@@ -556,7 +563,11 @@ def environment(doc: Record, root: Path | None = None) -> None:
         if "fixtures" in op:
             for fixture in strings(op.get("fixtures"), "operation fixtures"):
                 _check_env_path(
-                    fixture, "operation fixture", root, allow_root=False, must_be_dir=False
+                    fixture,
+                    "operation fixture",
+                    root,
+                    allow_root=False,
+                    must_be_dir=False,
                 )
         text(op.get("isolation"), "operation isolation")
         text(op.get("expected"), "operation expected")
@@ -746,6 +757,20 @@ def related(items: dict[str, Record], selected: str) -> dict[str, Record]:
         result[key] = items[key]
         queue.extend(strings(items[key].get("depends-on"), "dependencies", empty=True))
     return result
+
+
+def repair_reference(ticket: Record) -> tuple[str, str] | None:
+    """Resolve the failure cited by a fix without adding a dependency."""
+    links = []
+    for ref in ticket["references"]:
+        if not isinstance(ref, dict):
+            continue
+        found = re.fullmatch(rf"Repair ({TICKET}) at ({SHA})", ref.get("focus", ""))
+        if found:
+            url(ref["source"])
+            links.append(found.groups())
+    require(len(links) <= 1, "Ambiguous repair reference")
+    return links[0] if links else None
 
 
 def coverage(expected: list[str], children: dict[str, Record], *, complete: bool) -> None:
@@ -956,12 +981,30 @@ class Records:
             loaded[ticket] = record
             if target:
                 to_load.extend(record["depends-on"])
+                link = repair_reference(record)
+                if link:
+                    to_load.append(link[0])
         graph(loaded)
+        deliveries = {}
+        for ticket, item in loaded.items():
+            link = repair_reference(item)
+            if link:
+                original, _ = link
+                require(
+                    original in loaded
+                    and loaded[original]["status"] == "done"
+                    and item["type"] == "fix"
+                    and original not in related(loaded, ticket)
+                    and set(item["covers"]) <= set(loaded[original]["covers"]),
+                    "Invalid repair scope or dependency",
+                )
+            else:
+                deliveries[ticket] = item
         self.items.update(loaded)
         if not target and doc["status"] != "canceled":
             coverage(
                 strings(doc.get("acceptance"), "acceptance criteria"),
-                loaded,
+                deliveries,
                 complete=doc["status"] == "done",
             )
 
@@ -1014,6 +1057,28 @@ class Records:
             coverage(ticket["covers"], tasks, complete=ticket["status"] == "done")
         self.items.update(tasks)
 
+    def _check_additions(self, old: Record, current: Record, baseline: str) -> None:
+        prior = entries(old, "tickets") if "tickets" in old else {}
+        for key in entries(current, "tickets").keys() - prior.keys():
+            link = repair_reference(self.items[key])
+            if not link:
+                require(
+                    old["status"] != "done",
+                    "Only linked repairs may extend a completed plan",
+                )
+                continue
+            original, revision = link
+            require(
+                original in prior and git(self.root, "merge-base", revision, baseline) == revision,
+                "Missing original ticket or failed revision outside baseline history",
+            )
+            path = prior[original]["path"]
+            ticket = load(git(self.root, "show", f"{revision}:{path}").encode())
+            require(
+                ticket.get("id") == original and ticket.get("status") == "done",
+                "Missing original delivery at failed revision",
+            )
+
     def _compare(self) -> None:
         sha = match(SHA, self.baseline, "baseline SHA")
         history = git(
@@ -1033,4 +1098,14 @@ class Records:
                 require(path in self.documents, f"Deleted record {path}")
                 if path.endswith("feature.yaml") or "/tickets/" in path:
                     old = load(git(self.root, "show", f"{sha}:{path}").encode())
-                    changed(old, self.documents[path])
+                    current = self.documents[path]
+                    changed(old, current)
+                    if self.mode != "local":
+                        continue
+                    if "tickets" in current:
+                        self._check_additions(old, current, sha)
+                    elif "/tickets/" in path:
+                        require(
+                            repair_reference(old) == repair_reference(current),
+                            "Repair reference changed",
+                        )

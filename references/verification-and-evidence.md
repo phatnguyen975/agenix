@@ -54,7 +54,17 @@ Derive expected check names, decisions and mappings from approved inputs indepen
 | Remote ticket metadata | Parsed automatically from the native description (`Covers` and `Dependencies`); supply `covers` or `depends-on` on the ticket proof only to override when needed.      |
 | Remote cancellation    | On a canceled remote ticket or task, supply `cancellation` (`reason`, `affected`, `canceled-by`, `canceled-at`, `references`) when verifying parent completion.        |
 
-Read `declared`, `verified`, `ready` and `blockers` separately in the JSON output. The helper verifies Git ancestry, merged records, GitHub check runs, tracker mappings and decision comments; inspect job contents, local outputs, manual judgments and branch protections directly before accepting work.
+The verifier resolves task checks through `operations` in `docs/project/environment.yaml` at the reviewed head, checking all mapped `ci-jobs` and requiring the latest local-only result to pass on the implementation commit, its tree or the reviewed head. For remote tasks, include those `results` in the task data and confirm each task ID, revision, check, verdict and observation together in a parent discussion comment.
+
+Read `declared`, `verified`, `ready` and `blockers` separately in the JSON output. The helper checks Git ancestry, merged records, GitHub check runs, tracker mappings and decision comments; inspect job contents, local outputs, manual judgments and branch protections directly before accepting work.
+
+### Post-Merge Repairs
+
+Link the new `fix` ticket to the failed delivery through its existing `references`, using the failure evidence HTTPS URL as `source` and `Repair <original-ticket-id> at <full-merge-sha>` as `focus`. Keep the repair independent of the original ticket's closure.
+
+Supply both tickets' proofs in the same input. On the original ticket, retain `post-checks` and add a `repair` object with the repair ticket `id`, the original merge SHA as `revision` and the exact `failed-jobs` list for CI failures; omit `failed-jobs` for defects outside CI and inspect that failure evidence directly.
+
+The verifier matches the repair reference, checks each listed failure at the original merge (or passing post-checks when `failed-jobs` is omitted) and requires passing original `post-checks` at the verified repair revision. Use the final accepted delivery for feature evidence.
 
 ## Completion Criteria
 

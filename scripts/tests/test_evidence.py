@@ -1,10 +1,16 @@
 from unittest.mock import Mock
 
 from helpers.core import Invalid, Record
-from helpers.evidence import Assessment, publication, verify_jobs
-from helpers.records import SETTINGS, Records
+from helpers.evidence import Assessment, native_repair, publication, verify_jobs
+from helpers.records import ENVIRONMENT, SETTINGS, Records
 
-from .test_records import FEATURE_FILE, TICKET_FILE, RecordsCase, make_settings
+from .test_records import (
+    FEATURE_FILE,
+    TICKET_FILE,
+    RecordsCase,
+    make_environment,
+    make_settings,
+)
 
 
 class EvidenceTests(RecordsCase):
@@ -16,7 +22,13 @@ class EvidenceTests(RecordsCase):
         evidence_file = self.write(".agenix/scratch/evidence.json", "{}")
         self.assertIn(
             '"ready": true',
-            self.cli("verify-status.py", "F001-T01", "--evidence", "--input", str(evidence_file)),
+            self.cli(
+                "verify-status.py",
+                "F001-T01",
+                "--evidence",
+                "--input",
+                str(evidence_file),
+            ),
         )
         self.cli("verify-status.py", "F001-T01", "--input", str(evidence_file), expect=1)
         evidence_file.unlink()
@@ -87,7 +99,7 @@ class EvidenceTests(RecordsCase):
             "merge_commit_sha": head,
         }
         job = {
-            "name": "unit",
+            "name": "Application Gate",
             "head_sha": head,
             "status": "completed",
             "conclusion": "success",
@@ -112,13 +124,16 @@ class EvidenceTests(RecordsCase):
             "integration": head,
             "pr": "12",
             "decision": decision,
-            "checks": ["unit"],
-            "post-checks": ["unit"],
+            "checks": ["Application Gate"],
+            "post-checks": ["Application Gate"],
         }
         proofs = {
             "F001": proof,
             "F001-T01": proof,
-            "F001-T01-01": {"commit": head, "head": head},
+            "F001-T01-01": {
+                "commit": head,
+                "head": head,
+            },
         }
         records = Records(self.root)
         records.validate()
@@ -134,6 +149,187 @@ class EvidenceTests(RecordsCase):
                 publication(gh, self.feature, {**proof, **change})
         pr["merged"] = False
         self.assertFalse(Assessment(records, proofs, gh).assess("F001")["verified"])
+
+    def test_operation_evidence(self) -> None:
+        env = make_environment()
+        del env["operations"][-1]["ci-jobs"]
+        self.write(ENVIRONMENT, env)
+        self.git("add", "--all")
+        self.git("commit", "-qm", "Implement F001-T01-01")
+        head = self.git("rev-parse", "HEAD")
+        gh = Mock(root=self.root)
+        proof: Record = {"commit": head, "head": head}
+        with self.assertRaises(Invalid):
+            publication(gh, self.task, proof)
+        result = {
+            "revision": head,
+            "check": "unit",
+            "verdict": "pass",
+            "observed": "Passed",
+        }
+        self.task["results"] = [result]
+        publication(gh, self.task, proof)
+        for change in ({"revision": "f" * 40}, {"verdict": "fail"}):
+            self.task["results"] = [result, {**result, **change}]
+            with self.assertRaises(Invalid):
+                publication(gh, self.task, proof)
+        gh.api.assert_not_called()
+
+    def test_repair_delivery(self) -> None:
+        self.feature["status"] = self.ticket["status"] = self.task["status"] = "done"
+        self.save()
+        self.git("add", "--all")
+        self.git("commit", "-qm", "Implement F001-T01-01")
+        old = self.git("rev-parse", "HEAD")
+        path = TICKET_FILE.replace("T01", "T02")
+        repair: Record = {
+            **self.ticket,
+            "id": "F001-T02",
+            "status": "ready",
+            "type": "fix",
+        }
+        del repair["tasks"]
+        self.feature["tickets"].append({"id": repair["id"], "path": path})
+        self.write(path, repair)
+        self.save()
+        with self.assertRaises(Invalid):
+            Records(self.root, baseline=old).validate()
+        link: Record = {"id": repair["id"], "revision": old, "failed-jobs": ["Smoke"]}
+        repair["references"] = [
+            {
+                "source": "https://example.com/runs/123",
+                "focus": f"Repair F001-T01 at {old}",
+            }
+        ]
+        self.write(path, repair)
+        records = Records(self.root, baseline=old)
+        records.validate()
+        self.assertFalse(Assessment(records, {}).assess("F001")["verified"])
+        selected = Records(self.root, scope="F001-T01")
+        selected.validate(selected_only=True)
+        self.assertNotIn("F001-T02", selected.items)
+        for change in ({"depends-on": ["F001-T01"]}, {"type": "feature"}):
+            self.write(path, {**repair, **change})
+            with self.assertRaises(Invalid):
+                Records(self.root, baseline=old).validate()
+        repair.update(status="done", tasks=[{**self.task, "id": "F001-T02-01"}])
+        self.write(path, repair)
+        self.git("add", "--all")
+        self.git("commit", "-qm", "Repair F001-T02-01")
+        new = self.git("rev-parse", "HEAD")
+        records = Records(self.root, baseline=old)
+        records.validate()
+        gh = Mock(root=self.root, repo="example/demo")
+        gh.check.return_value = {"branch": "main"}
+        outcomes = {old: "failure", new: "success"}
+
+        def remote(path: str) -> Record:
+            if path.startswith("branches/"):
+                return {"commit": {"sha": new}}
+            if path.startswith("commits/"):
+                sha = path.split("/")[1]
+                job = {"head_sha": sha, "status": "completed"}
+                return {
+                    "total_count": 2,
+                    "check_runs": [
+                        {**job, "name": "Application Gate", "conclusion": "success"},
+                        {**job, "name": "Smoke", "conclusion": outcomes[sha]},
+                    ],
+                }
+            sha = old if path == "pulls/1" else new
+            repo = {"full_name": gh.repo}
+            return {
+                "head": {"sha": sha, "repo": repo},
+                "base": {"ref": "main", "repo": repo},
+                "merged": True,
+                "merge_commit_sha": sha,
+            }
+
+        gh.api.side_effect = remote
+        proofs: Record = {}
+        comments: list[Record] = []
+        for number, sha in (("1", old), ("2", new)):
+            key = "F001-T0" + number
+            decision = {
+                "id": number,
+                "author": "owner",
+                "body": f"Approved F001 {key} at {sha}",
+            }
+            comments.append(decision)
+            proofs[key] = {
+                "pr": number,
+                "integration": sha,
+                "head": sha,
+                "checks": ["Application Gate"],
+                "post-checks": ["Smoke"],
+                "decision": decision,
+            }
+            proofs[key + "-01"] = {
+                "commit": sha,
+                "head": sha,
+                "pr": number,
+            }
+        gh.comments.return_value = comments
+        proofs["F001"] = proofs["F001-T02"]
+        self.assertFalse(Assessment(records, proofs, gh).assess("F001-T01")["verified"])
+        for change in (
+            {"revision": new},
+            {"id": "F001-T01"},
+            {"failed-jobs": ["unrelated"]},
+            {"failed-jobs": []},
+        ):
+            proofs["F001-T01"]["repair"] = {**link, **change}
+            self.assertFalse(Assessment(records, proofs, gh).assess("F001-T01")["verified"])
+        proofs["F001-T01"]["repair"] = link
+        selected = Records(self.root, scope="F001-T01")
+        selected.validate(selected_only=True)
+        self.assertTrue(Assessment(selected, proofs, gh).assess("F001-T01")["verified"])
+        assessment = Assessment(records, proofs, gh)
+        self.assertTrue(assessment.assess("F001-T01")["verified"], assessment.assess("F001-T01"))
+        self.assertTrue(assessment.assess("F001")["verified"])
+        for sha, invalid in ((old, "success"), (new, "failure"), (old, "skipped")):
+            previous = outcomes[sha]
+            outcomes[sha] = invalid
+            self.assertFalse(Assessment(records, proofs, gh).assess("F001-T01")["verified"])
+            outcomes[sha] = previous
+        multi_link: Record = {
+            "id": repair["id"],
+            "revision": old,
+            "failed-jobs": ["Smoke", "Integration"],
+        }
+        proofs["F001-T01"]["post-checks"] = ["Smoke", "Integration"]
+        proofs["F001-T01"]["repair"] = multi_link
+        proofs["F001-T02"]["post-checks"] = ["Smoke", "Integration"]
+        old_remote = gh.api.side_effect
+
+        def multi_remote(path: str) -> Record:
+            data = old_remote(path)
+            if path.startswith("commits/"):
+                sha = path.split("/")[1]
+                data["check_runs"].append(
+                    {
+                        "head_sha": sha,
+                        "status": "completed",
+                        "name": "Integration",
+                        "conclusion": outcomes[sha],
+                    }
+                )
+                data["total_count"] = len(data["check_runs"])
+            return data
+
+        gh.api.side_effect = multi_remote
+        self.assertTrue(Assessment(records, proofs, gh).assess("F001-T01")["verified"])
+
+    def test_remote_repair_reference(self) -> None:
+        revision = "a" * 40
+        row = f"https://example.com/run | Repair F001-T01 at {revision} | Failure"
+        md_link = f"[Run 123](https://example.com/run) | Repair F001-T01 at {revision} | Failure"
+        for description in (row, f"| {row} |", f"| {md_link} |"):
+            self.assertEqual(native_repair(description), ("F001-T01", revision))
+        self.assertIsNone(native_repair("Unrelated " + revision))
+        for invalid in (row.replace("https:", "http:"), row + "\n" + row):
+            with self.assertRaises(Invalid):
+                native_repair(invalid)
 
     def test_remote_unconfirmed(self) -> None:
         (self.root / TICKET_FILE).unlink()
@@ -345,7 +541,7 @@ class EvidenceTests(RecordsCase):
             "merge_commit_sha": head,
         }
         job = {
-            "name": "unit",
+            "name": "Application Gate",
             "head_sha": head,
             "status": "completed",
             "conclusion": "success",
@@ -412,13 +608,32 @@ class EvidenceTests(RecordsCase):
                 "integration": head,
                 "pr": "12",
                 "decision": decision,
-                "checks": ["unit"],
-                "post-checks": ["unit"],
+                "checks": ["Application Gate"],
+                "post-checks": ["Application Gate"],
                 "plan": plan,
                 "tasks": [{**self.task, "key": "43"}, task2],
             },
-            "F001-T01-01": {"commit": head, "head": head, "pr": "12"},
+            "F001-T01-01": {
+                "commit": head,
+                "head": head,
+                "pr": "12",
+            },
         }
+        result = {
+            "revision": head,
+            "check": "unit",
+            "verdict": "pass",
+            "observed": "All tests passed",
+        }
+        base_proofs["F001-T01"]["tasks"][0]["results"] = [result]
+        records = Records(self.root)
+        records.validate()
+        missing_result = Assessment(records, base_proofs, gh, tracker).assess("F001-T01-01")
+        self.assertIn("Unconfirmed remote task result", missing_result["blockers"])
+        tracker.comments.return_value = [
+            plan,
+            {"id": "6", "body": f"F001-T01-01 {head} unit pass All tests passed"},
+        ]
         # Sibling task1 assesses cleanly even though task2 is canceled without local cancellation
         records = Records(self.root)
         records.validate()
@@ -442,7 +657,10 @@ class EvidenceTests(RecordsCase):
         # Parent ticket rejects malformed cancellation proof
         records = Records(self.root)
         records.validate()
-        bad_proofs = {**base_proofs, "F001-T01-02": {"cancellation": {"reason": "incomplete"}}}
+        bad_proofs = {
+            **base_proofs,
+            "F001-T01-02": {"cancellation": {"reason": "incomplete"}},
+        }
         malformed = Assessment(records, bad_proofs, gh, tracker).assess("F001-T01")
         self.assertFalse(malformed["verified"])
         self.assertIn("Expected list for affected items", malformed["blockers"])
@@ -459,7 +677,10 @@ class EvidenceTests(RecordsCase):
         bad_ref = {
             **base_proofs,
             "F001-T01-02": {
-                "cancellation": {**valid_cancel, "references": [{"source": "missing.md"}]}
+                "cancellation": {
+                    **valid_cancel,
+                    "references": [{"source": "missing.md"}],
+                }
             },
         }
         self.assertFalse(Assessment(records, bad_ref, gh, tracker).assess("F001-T01")["verified"])

@@ -22,6 +22,7 @@ from .core import (
 )
 from .github_adapter import GitHub
 from .records import (
+    ENVIRONMENT,
     SETTINGS,
     Records,
     check_cancellation,
@@ -29,6 +30,7 @@ from .records import (
     entries,
     graph,
     references,
+    repair_reference,
     strings,
     validate_item,
 )
@@ -36,7 +38,9 @@ from .tracking import Tracker, confirm, parse_remote_metadata, verify_dependenci
 from .yaml_io import load
 
 
-def verify_jobs(github: GitHub, revision: str, names: list[str]) -> None:
+def verify_jobs(
+    github: GitHub, revision: str, names: list[str], *, conclusion: str = "success"
+) -> None:
     if not names:
         return
     found: list[Record] = []
@@ -56,8 +60,8 @@ def verify_jobs(github: GitHub, revision: str, names: list[str]) -> None:
         require(
             check.get("head_sha") == revision
             and check.get("status") == "completed"
-            and check.get("conclusion") == "success",
-            "Pending, skipped, stale or failed check",
+            and check.get("conclusion") == conclusion,
+            f"Expected {conclusion} for {name} at {revision}",
         )
 
 
@@ -89,7 +93,62 @@ def merged_record(root: Path, item: Record, revision: str) -> None:
         )
 
 
-def publication(github: GitHub, item: Record, proof: Record) -> None:
+def task_checks(github: GitHub, item: Record, head: str, commit: str) -> str:
+    verification = mapping(item.get("verification"), "task verification")
+    method = str(verification.get("method", ""))
+    operations = strings(verification.get("checks"), "task checks", empty=method == "manual")
+    if not operations:
+        return method
+    environment = load(git(github.root, "show", f"{head}:{ENVIRONMENT}").encode())
+    configured = entries(environment, "operations")
+    required: set[str] = set()
+    for operation in operations:
+        require(operation in configured, f"Unknown verification check {operation}")
+        definition = configured[operation]
+        if "ci-jobs" in definition:
+            required.update(strings(definition["ci-jobs"], "operation ci-jobs"))
+            continue
+        results = [r for r in rows(item.get("results"), "local results") if r["check"] == operation]
+        require(
+            results
+            and results[-1]["verdict"] == "pass"
+            and results[-1]["revision"]
+            in (commit, head, git(github.root, "rev-parse", commit + "^{tree}")),
+            "Missing or stale local result",
+        )
+    verify_jobs(github, head, sorted(required))
+    return method
+
+
+def native_repair(description: str) -> tuple[str, str] | None:
+    """Read the references table from GitHub Markdown or Jira plain text."""
+    refs = []
+    for row in description.splitlines():
+        cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
+        if len(cells) == 3 and cells[1].startswith("Repair "):
+            source = cells[0]
+            linked = re.fullmatch(r"\[[^\]]+\]\((https://[^)\s]+)\)", source)
+            refs.append({"source": linked.group(1) if linked else source, "focus": cells[1]})
+    return repair_reference({"references": refs})
+
+
+def verify_delivery(github: GitHub, merge: str, proof: Record, repaired: str | None) -> str:
+    post = strings(proof.get("post-checks"), "merged checks")
+    if repaired:
+        link = mapping(proof["repair"], "repair")
+        require(merge == link["revision"] and repaired != merge, "Wrong repair revision")
+        ancestor(github.root, merge, repaired)
+        if "failed-jobs" in link:
+            failed = strings(link["failed-jobs"], "failed jobs")
+            require(set(failed) <= set(post), "Failure outside required checks")
+            verify_jobs(github, merge, failed, conclusion="failure")
+        else:
+            verify_jobs(github, merge, post)
+    verify_jobs(github, repaired or merge, post)
+    return repaired or merge
+
+
+def publication(github: GitHub, item: Record, proof: Record, repaired: str | None = None) -> str:
     key = item["id"]
     head = match(SHA, proof.get("head"), "reviewed head")
     task = bool(re.fullmatch(TASK, key))
@@ -101,12 +160,10 @@ def publication(github: GitHub, item: Record, proof: Record) -> None:
         ancestor(github.root, implementation, head)
         message = git(github.root, "log", "-1", "--format=%B", implementation)
         require(re.search(rf"\b{key}\b", message), "Implementation commit missing task ID")
-        verification = mapping(item.get("verification"), "task verification")
-        method = str(verification.get("method", ""))
-        checks = strings(verification.get("checks"), "task checks", empty=method == "manual")
-        verify_jobs(github, head, checks)
+        method = task_checks(github, item, head, implementation)
         if not proof.get("pr") and method != "manual" and not proof.get("decision"):
-            return
+            return head
+    delivered = head
     number = match(r"[1-9]\d*", proof.get("pr"), "pull request number")
     pr = github.api("pulls/" + number)
     require(
@@ -140,14 +197,14 @@ def publication(github: GitHub, item: Record, proof: Record) -> None:
         if current != merge:
             merged_record(github.root, item, current)
         verify_jobs(github, head, strings(proof.get("checks"), "PR checks"))
-        verify_jobs(github, merge, strings(proof.get("post-checks"), "merged checks"))
+        delivered = verify_delivery(github, merge, proof, repaired)
         verify_jobs(
             github,
             integration,
             strings(proof.get("integration-checks", []), "integration checks", empty=True),
         )
     elif method != "manual" and not proof.get("decision"):
-        return
+        return head
     decision = mapping(proof.get("decision"), "approval")
     comment = one(
         [v for v in github.comments(number) if v["id"] == decision.get("id")],
@@ -160,6 +217,7 @@ def publication(github: GitHub, item: Record, proof: Record) -> None:
         and re.search(rf"(?<![\w-]){key}(?![\w-])", comment["body"]),
         "Decision does not match approved evidence",
     )
+    return delivered
 
 
 @dataclass
@@ -169,6 +227,7 @@ class Assessment:
     github: GitHub | None = None
     tracker: Tracker | None = None
     _reports: dict[str, Record] = field(default_factory=dict)
+    _deliveries: dict[str, str] = field(default_factory=dict)
     _pending: set[str] = field(default_factory=set)
 
     def _native(self, key: str, item: Record) -> Record:
@@ -230,6 +289,24 @@ class Assessment:
                 require_cancellation=False,
                 extra_keys=frozenset({"key"}),
             )
+            for result in data.get("results", []):
+                fields = (
+                    key,
+                    result["revision"],
+                    result["check"],
+                    result["verdict"],
+                    result["observed"],
+                )
+                require(
+                    any(
+                        all(
+                            re.search(rf"(?<![\w-]){re.escape(value)}(?![\w-])", c["body"])
+                            for value in fields
+                        )
+                        for c in comments
+                    ),
+                    "Unconfirmed remote task result",
+                )
             tasks[key] = data
         graph(tasks)
         self.records.items.update(tasks)
@@ -275,7 +352,39 @@ class Assessment:
                         "Task PR mismatch",
                     )
                 require(self.assess(child)["verified"], "Child completion unverified")
-        publication(self.github, item, proof)
+        repaired = self._repair(key, proof["repair"]) if "repair" in proof else None
+        self._deliveries[key] = publication(self.github, item, proof, repaired)
+
+    def _repair(self, original: str, value: object) -> str:
+        link = mapping(value, "repair")
+        key = match(TICKET, link.get("id"), "repair ticket")
+        revision = match(SHA, link.get("revision"), "failed revision")
+        feature = original.split("-")[0]
+        require(
+            re.fullmatch(TICKET, original)
+            and key != original
+            and key in entries(self.records.items[feature], "tickets"),
+            "Invalid repair pair",
+        )
+        if self.records.mode == "local":
+            if key not in self.records.items:
+                selected = Records(self.records.root, scope=key)
+                selected.validate(selected_only=True)
+                self.records.items.update(selected.items)
+            require(
+                repair_reference(self.records.items[key]) == (original, revision),
+                "Repair reference mismatch",
+            )
+        else:
+            if not self.tracker:
+                raise Unavailable("Tracker access required")
+            native = confirm(self.tracker.get(self.records.items[key]["key"]), item=key)
+            require(
+                native_repair(native["description"]) == (original, revision),
+                "Repair reference mismatch",
+            )
+        require(self.assess(key)["verified"], "Repair completion unverified")
+        return self._deliveries[key]
 
     def assess(self, key: str) -> Record:
         if key in self._reports:
