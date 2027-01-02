@@ -1,6 +1,6 @@
 {
   "name": "phatnguyen975",
-  "description": "Structured software development workflows for AI coding agents, connecting requirements, architecture, implementation, verification, and delivery.",
+  "description": "Software engineering workflows for AI coding agents, combining reusable skills from requirements to delivery.",
   "owner": {
     "name": "Phat Nguyen",
     "url": "https://github.com/phatnguyen975"
@@ -13,18 +13,11 @@
         "source": "github",
         "repo": "phatnguyen975/agenix"
       },
-      "description": "Structured software development workflows for AI coding agents, connecting requirements, architecture, implementation, verification, and delivery.",
+      "description": "Software engineering workflows for AI coding agents, combining reusable skills from requirements to delivery.",
       "homepage": "https://github.com/phatnguyen975/agenix",
       "license": "MIT",
-      "keywords": [
-        "skills",
-        "agents",
-        "engineering",
-        "spec",
-        "tdd",
-        "review",
-        "ship"
-      ]
+      "category": "development",
+      "keywords": ["workflows", "skills", "engineering", "delivery"]
     }
   ]
 }

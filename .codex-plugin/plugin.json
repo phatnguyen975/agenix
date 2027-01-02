@@ -1,7 +1,7 @@
 {
   "name": "agenix",
   "version": "1.0.0",
-  "description": "Structured software development workflows for AI coding agents, connecting requirements, architecture, implementation, verification, and delivery.",
+  "description": "Software engineering workflows for AI coding agents, combining reusable skills from requirements to delivery.",
   "author": {
     "name": "Phat Nguyen",
     "url": "https://github.com/phatnguyen975"
@@ -11,12 +11,14 @@
   "license": "MIT",
   "interface": {
     "displayName": "Agenix",
-    "shortDescription": "SDLC workflows for AI agents",
-    "longDescription": "Structured software development workflows for AI coding agents, connecting requirements, architecture, implementation, verification, and delivery.",
+    "shortDescription": "Workflows for AI coding agents",
+    "longDescription": "Software engineering workflows for AI coding agents, combining reusable skills from requirements to delivery.",
     "developerName": "Phat Nguyen",
-    "category": "Engineering",
+    "category": "Developer Tools",
     "capabilities": ["Interactive", "Read", "Write"],
-    "websiteURL": "https://github.com/phatnguyen975/agenix"
+    "websiteURL": "https://github.com/phatnguyen975/agenix",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.png"
   },
   "skills": [
     "./skills/capabilities",

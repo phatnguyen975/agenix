@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="56" y1="24" x2="456" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#131D33"/>
+      <stop offset="55%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#060A14"/>
+    </linearGradient>
+
+    <radialGradient id="glow" cx="256" cy="218" r="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#6366F1" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0B1120" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="rim" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#94A3B8" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.16"/>
+    </linearGradient>
+
+    <linearGradient id="leftLeg" x1="124" y1="382" x2="264" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CBD5E1"/>
+      <stop offset="65%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+
+    <linearGradient id="rightLeg" x1="244" y1="118" x2="388" y2="382" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+
+    <linearGradient id="chevron" x1="200" y1="382" x2="312" y2="270" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="55%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded Squircle Container -->
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#bg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#glow)"/>
+  <rect x="25.5" y="25.5" width="461" height="461" rx="106.5" stroke="url(#rim)" stroke-width="3"/>
+
+  <!-- Left Ascending Rail (exact 1:2 slope) -->
+  <path d="M 248 126
+           Q 256 110 264 126
+           L 283 164
+           L 184 374
+           Q 180 382 171 382
+           L 134 382
+           Q 122 382 127 371
+           Z"
+        fill="url(#leftLeg)"/>
+
+  <!-- Right Descending Rail (exact mirror 1:2 slope) -->
+  <path d="M 248 126
+           Q 256 110 264 126
+           L 385 371
+           Q 390 382 378 382
+           L 341 382
+           Q 332 382 328 374
+           L 256 226
+           L 229 164
+           Z"
+        fill="url(#rightLeg)"/>
+
+  <!-- Subtle Prism Fold Highlight at Apex -->
+  <path d="M 248 126 Q 256 110 264 126 L 283 164 L 256 226 L 229 164 Z" fill="#FFFFFF" fill-opacity="0.14"/>
+
+  <!-- Inner Precision Workflow Chevron (pure 1:2 parallel geometry, uniform gutter) -->
+  <path d="M 250 278
+           Q 256 266 262 278
+           L 310 374
+           Q 314 382 305 382
+           L 284 382
+           Q 277 382 274 376
+           L 260 348
+           Q 256 340 252 348
+           L 238 376
+           Q 235 382 228 382
+           L 207 382
+           Q 198 382 202 374
+           Z"
+        fill="url(#chevron)"/>
+</svg>
