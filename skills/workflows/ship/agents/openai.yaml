@@ -1,6 +1,7 @@
 interface:
   display_name: "Agenix Ship"
-  short_description: "Verify and publish delivery"
-  default_prompt: "Use $ship with an item ID and supported step to verify its delivery."
+  short_description: "Deliver a reviewed ticket and verify completion"
+  default_prompt: "Use $ship <ticket-id> to verify readiness and deliver the reviewed ticket through its implementation PR."
+
 policy:
   allow_implicit_invocation: false

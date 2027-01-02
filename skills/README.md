@@ -66,7 +66,7 @@ Start with `guide` to choose a workflow. Each phase in `workflows/` coordinates 
 | [plan](workflows/plan/SKILL.md)                 | Choose a feature delivery strategy and plan verifiable tickets with dependencies and integration coverage.      |
 | [build](workflows/build/SKILL.md)               | Plan verifiable tasks for a ticket and implement approved changes with verification evidence.                   |
 | [review](workflows/review/SKILL.md)             | Assess ticket changes and evidence against approved specification and checks before delivery.                   |
-| [ship](workflows/ship/SKILL.md)                 | Verify and publish ticket or feature delivery with evidence and appropriate authority.                          |
+| [ship](workflows/ship/SKILL.md)                 | Deliver a reviewed ticket through its implementation PR and verify ticket and feature completion.               |
 
 ## Imported Skills
 
