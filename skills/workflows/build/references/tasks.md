@@ -17,11 +17,11 @@ Reconcile existing tasks, approvals, evidence and review findings before allocat
 
 1. **Verify and prepare records.** Apply the [breakdown checks](../../../capabilities/work-breakdown-planning/SKILL.md#verification), tracing every ID in the ticket's `covers` to non-canceled tasks and verifying the dependency graph, check timing and initial `ready` or `blocked` statuses without changing the ticket's status.
    - **Local:** Populate `tasks` in `docs/features/<feature-id>/tickets/<ticket-id>.yaml` from [local-ticket.yaml](../../../../templates/tracking/local-ticket.yaml) and run [artifact validation](../../../../references/project-content.md#artifact-validation) (`--phase build --scope <ticket-id> --baseline <full-sha>`).
-   - **GitHub or Jira:** Draft [native-task.md](../../../../templates/tracking/native-task.md) files at `.agenix/drafts/issues/<task-id>.md` without placeholders or comments, confirm the parent ticket's assignees (pausing if missing or ineligible) and preflight the batch under [remote publication](../../../../references/work-items.md#remote-publication).
+   - **GitHub or Jira:** Draft [native-task.md](../../../../templates/tracking/native-task.md) files at `.agenix/drafts/issues/<task-id>.md` without unfilled placeholders or author comments, confirm the parent ticket's assignees (pausing if missing or ineligible) and preflight the batch under [remote publication](../../../../references/work-items.md#remote-publication).
 2. **Request approval.** Present the task plan, coverage, dependencies, exceptions, checks and proposed Git or tracker writes for explicit approval.
 3. **Publish the approved plan.**
    - **Local:** Revalidate any approved updates, commit the task plan and push the ticket branch as authorized.
-   - **GitHub or Jira:** Create sub-issues or subtasks with the parent's assignees, set initial statuses and supported blocking links, read back all children to verify fields and links, and post the approved plan comment in the parent discussion citing every task ID, native key and URL.
+   - **GitHub or Jira:** Create sub-issues or subtasks in dependency order with the parent's assignees, set initial statuses and supported blocking links, read back all children to verify fields and links, and post the approved plan comment in the parent discussion citing every task ID, native key and URL.
 
 ## Next Action
 

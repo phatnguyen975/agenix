@@ -3,6 +3,7 @@ from unittest.mock import Mock
 from helpers.core import Invalid, Record
 from helpers.evidence import Assessment, native_repair, publication, verify_jobs
 from helpers.records import ENVIRONMENT, SETTINGS, Records
+from helpers.tracking import adf, parse_remote_metadata, plain
 
 from .test_records import (
     FEATURE_FILE,
@@ -706,3 +707,26 @@ class EvidenceTests(RecordsCase):
         good_proofs = {**base_proofs, "F001-T01-02": {"cancellation": valid_cancel}}
         verified = Assessment(records, good_proofs, gh, tracker).assess("F001-T01")
         self.assertTrue(verified["verified"], verified)
+
+    def test_jira_adf_links_in_plan_and_repair(self) -> None:
+        old = "a" * 40
+        repair_md = (
+            "## Details\n\n"
+            "- **Covers:** AC-01\n\n"
+            "## Dependencies\n\n"
+            "None\n\n"
+            "## References\n\n"
+            "| Source | Focus | Purpose |\n"
+            "| ------ | ----- | ------- |\n"
+            f"| [CI Run](https://github.com/example/demo/actions/runs/9) | Repair F001-T01 at {old} | Failure |\n"
+        )
+        rendered = plain(adf(repair_md))
+        self.assertEqual(parse_remote_metadata(rendered, "F001-T02"), (["AC-01"], []))
+        self.assertEqual(native_repair(rendered), ("F001-T01", old))
+        plan_text = plain(
+            adf(
+                "Approved plan:\n\n"
+                "- F001-T01-01 ([AGX-9](https://example.atlassian.net/browse/AGX-9))\n"
+            )
+        )
+        self.assertIn("https://example.atlassian.net/browse/AGX-9", plan_text)

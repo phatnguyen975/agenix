@@ -97,14 +97,65 @@ class CommonTests(unittest.TestCase):
             ["heading", "paragraph", "bulletList", "orderedList", "table", "codeBlock"],
         )
         extracted = plain(doc)
+        self.assertIn("## Outcome", extracted)
         self.assertIn("Array<string>", extracted)
-        self.assertIn("F003", extracted)
+        self.assertIn("[F003](https://example.org/f3)", extracted)
         self.assertIn("Source | Focus", extracted)
+        bare_link = {
+            "type": "doc",
+            "version": 1,
+            "content": [
+                {
+                    "type": "paragraph",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "https://example.org/plain",
+                            "marks": [
+                                {"type": "link", "attrs": {"href": "https://example.org/plain"}}
+                            ],
+                        },
+                        {"type": "text", "text": " "},
+                        {
+                            "type": "inlineCard",
+                            "attrs": {"url": "https://example.org/card"},
+                        },
+                    ],
+                }
+            ],
+        }
+        self.assertEqual(plain(bare_link), "https://example.org/plain https://example.org/card")
         covers, deps = parse_remote_metadata(
             "- **Covers:** AC-01, AC-02\n\n## Dependencies\n\nNone\n", "F001-T02"
         )
         self.assertEqual(covers, ["AC-01", "AC-02"])
         self.assertEqual(deps, [])
+        jira_repair = plain(
+            adf(
+                "## Details\n\n"
+                "- **Covers:** AC-01\n\n"
+                "## Dependencies\n\n"
+                "None\n\n"
+                "## References\n\n"
+                "| Source | Focus | Purpose |\n"
+                "| ------ | ----- | ------- |\n"
+                f"| [Failed Run](https://example.org/runs/1) | Repair F001-T01 at {'a' * 40} | Fix |\n"
+            )
+        )
+        self.assertEqual(parse_remote_metadata(jira_repair, "F001-T02"), (["AC-01"], []))
+        jira_task = plain(
+            adf(
+                "## Details\n\n"
+                "- **Covers:** AC-01\n\n"
+                "## Dependencies\n\n"
+                "- [F001-T01-01](https://example.atlassian.net/browse/AGX-9)\n\n"
+                "## Notes\n\n"
+                "- Preserve behavior verified by F001-T01-03.\n"
+            )
+        )
+        self.assertEqual(
+            parse_remote_metadata(jira_task, "F001-T01-02"), (["AC-01"], ["F001-T01-01"])
+        )
 
 
 class GithubTests(Case):

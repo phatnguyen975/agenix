@@ -54,7 +54,9 @@ Derive expected check names, decisions and mappings from approved inputs indepen
 | Remote ticket metadata | Parsed automatically from the native description (`Covers` and `Dependencies`); supply `covers` or `depends-on` on the ticket proof only to override when needed.      |
 | Remote cancellation    | On a canceled remote ticket or task, supply `cancellation` (`reason`, `affected`, `canceled-by`, `canceled-at`, `references`) when verifying parent completion.        |
 
-The verifier resolves task checks through `operations` in `docs/project/environment.yaml` at the reviewed head, checking all mapped `ci-jobs` and requiring the latest local-only result to pass on the implementation commit, its tree or the reviewed head. For remote tasks, include those `results` in the task data and confirm each task ID, revision, check, verdict and observation together in a parent discussion comment.
+The verifier resolves task checks through `operations` in `docs/project/environment.yaml` at the reviewed head. It checks all mapped `ci-jobs` and requires the latest local-only result to pass on the implementation commit, its tree or the reviewed head.
+
+In remote modes, include local-only `results` in the task data and confirm each task ID, revision, check, verdict and observation together in a parent discussion comment. Match `plan.body` and task `results` against the tracker's plain-text read-back of parent comments, while `decision` always references the GitHub delivery PR comment.
 
 Read `declared`, `verified`, `ready` and `blockers` separately in the JSON output. The helper checks Git ancestry, merged records, GitHub check runs, tracker mappings and decision comments; inspect job contents, local outputs, manual judgments and branch protections directly before accepting work.
 

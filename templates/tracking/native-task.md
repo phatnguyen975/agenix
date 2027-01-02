@@ -22,9 +22,9 @@ prerequisites.>
 
 ## References
 
-| Source                                                             | Focus                                                                        | Purpose                                                             |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| <Pinned HTTPS URL or project-relative path with optional #heading> | <Specific section, rule, symbol or item to read. Use — if self-explanatory.> | <Why this source matters for this task. Use — if self-explanatory.> |
+| Source                                                           | Focus                                                                        | Purpose                                                             |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| <Pinned HTTPS link, e.g. [label](url), or project-relative path> | <Specific section, rule, symbol or item to read. Use — if self-explanatory.> | <Why this source matters for this task. Use — if self-explanatory.> |
 
 <Add one row per task-specific source beyond the parent ticket. Omit this section if no
 additional references apply.>

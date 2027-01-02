@@ -24,8 +24,8 @@ prerequisites.>
 
 ## References
 
-| Source                                                             | Focus                                                                        | Purpose                                                               |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| <Pinned HTTPS URL or project-relative path with optional #heading> | <Specific section, rule, symbol or item to read. Use — if self-explanatory.> | <Why this source matters for this ticket. Use — if self-explanatory.> |
+| Source                                                           | Focus                                                                        | Purpose                                                               |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| <Pinned HTTPS link, e.g. [label](url), or project-relative path> | <Specific section, rule, symbol or item to read. Use — if self-explanatory.> | <Why this source matters for this ticket. Use — if self-explanatory.> |
 
 <Add one row per source that governs implementation or verification.>

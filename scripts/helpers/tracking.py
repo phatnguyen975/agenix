@@ -74,7 +74,7 @@ def parse_remote_metadata(description: str, item_id: str) -> tuple[list[str], li
         covers = [part.strip(" `") for part in cover_match[1].split(",") if part.strip(" `")]
     dep_pattern = TASK if re.fullmatch(TASK, item_id) else TICKET
     section = re.search(
-        r"(?ims)^(?:##\s+)?Dependencies\s*\n(.*?)(?=^##\s+|\Z)",
+        r"(?ims)^(?:#{1,6}\s+)?Dependencies\s*\n(.*?)(?=^#{1,6}\s+|\Z)",
         description,
     )
     if section:
@@ -330,11 +330,25 @@ def plain(doc: Record | None) -> str:
         return ""
     kind = doc.get("type")
     if kind == "text":
-        return str(doc.get("text", ""))
+        text = str(doc.get("text", ""))
+        for mark in doc.get("marks", []):
+            if isinstance(mark, dict) and mark.get("type") == "link":
+                href = (mark.get("attrs") or {}).get("href")
+                if isinstance(href, str) and href and href != text:
+                    return f"[{text}]({href})"
+        return text
+    if kind == "inlineCard":
+        url = (doc.get("attrs") or {}).get("url")
+        return str(url) if isinstance(url, str) else ""
     if kind == "hardBreak":
         return "\n"
     children = doc.get("content", [])
-    if kind in {"paragraph", "heading", "codeBlock"}:
+    if kind == "heading":
+        raw_level = (doc.get("attrs") or {}).get("level", 2)
+        level = raw_level if isinstance(raw_level, int) and 1 <= raw_level <= 6 else 2
+        text = "".join(plain(c) for c in children)
+        return f"{'#' * level} {text}" if text else ""
+    if kind in {"paragraph", "codeBlock"}:
         return "".join(plain(c) for c in children)
     if kind == "tableRow":
         return " | ".join(plain(c) for c in children)
