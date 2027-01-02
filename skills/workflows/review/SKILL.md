@@ -11,7 +11,7 @@ metadata:
 
 ## Purpose and Scope
 
-Assess ticket against its approved specification and verification commitments. Keep the implementation read-only and route fixes to `build`. Only approved review records and task status updates may change during review.
+Assess one ticket against its approved specification and verification commitments. Keep the implementation read-only and route fixes to `build`. Only approved review records and task status updates may change during review.
 
 ## Invocation
 

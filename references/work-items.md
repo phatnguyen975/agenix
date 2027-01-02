@@ -41,9 +41,9 @@ Task planning (`build <ticket-id> tasks`) does not start ticket implementation, 
 Keep parent and child statuses synchronized as delivery advances:
 
 - **Implementation starts.** Starting a task moves it to `in-progress` and moves its parent ticket to `in-progress` if still `ready`.
-- **Task local work finishes.** After self-review and all required checks pass locally with no remaining manual or PR checks, move an automated task directly to `done`. If a task still requires human verification or PR checks, move it to `in-review`; a failed manual check returns it to `in-progress`, while passing human or PR checks allow closing it to `done`.
+- **Task local work finishes.** Move an automated task directly to `done` once self-review and all local checks pass with no remaining manual or CI checks. Otherwise move it to `in-review`; a failed manual check returns it to `in-progress`, while passing manual or PR checks allow closing it to `done`.
 - **Ticket ready for review.** Once no tasks remain `ready` or `in-progress` and combined regression checks pass, move the ticket to `in-review` and keep it in `in-review` through `review`, finding fixes and `ship` until verified post-merge completion allows closing it to `done`.
-- **Feature lifecycle.** Move the feature record to `in-progress` when `spec behavior` is approved, to `in-review` when whole-feature acceptance begins on the final ticket and propose `done` on that final PR once acceptance passes.
+- **Feature lifecycle.** Move the feature to `in-progress` when `spec behavior` is approved, to `in-review` when whole-feature acceptance begins and propose `done` on that PR once acceptance passes.
 
 ## Dependency Evaluation
 
