@@ -1,0 +1,38 @@
+{
+  "name": "agenix",
+  "version": "1.0.0",
+  "description": "Software engineering workflows for AI coding agents, combining reusable skills from requirements to delivery.",
+  "license": "MIT",
+  "author": {
+    "name": "Phat Nguyen",
+    "url": "https://github.com/phatnguyen975"
+  },
+  "homepage": "https://github.com/phatnguyen975/agenix",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/phatnguyen975/agenix.git"
+  },
+  "keywords": [
+    "workflows",
+    "skills",
+    "engineering",
+    "delivery"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./.opencode-plugin/index.ts"
+  },
+  "files": [
+    ".opencode-plugin",
+    "assets",
+    "references",
+    "scripts",
+    "skills",
+    "templates",
+    "LICENSE",
+    "README.md"
+  ],
+  "dependencies": {
+    "@opencode/plugin": "^2.6.0"
+  }
+}
