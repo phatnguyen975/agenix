@@ -1,4 +1,7 @@
 interface:
   display_name: "Agenix Guide"
-  short_description: "Learn and navigate Agenix workflows"
-  default_prompt: "Use $guide to explain how to use Agenix and choose a workflow step."
+  short_description: "Explain Agenix workflows, steps and next actions"
+  default_prompt: "Use $guide to explain Agenix workflows, choose the next step or troubleshoot usage."
+
+policy:
+  allow_implicit_invocation: true

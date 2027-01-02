@@ -57,7 +57,7 @@ Start with `guide` to choose a workflow. Each phase in `workflows/` coordinates 
 
 | Skill                                           | Purpose and Use                                                                                                 |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| [guide](workflows/guide/SKILL.md)               | Explain Agenix workflows, step selection, recovery and plugin access on demand.                                 |
+| [guide](workflows/guide/SKILL.md)               | Explain Agenix workflows, invocation syntax, next actions and troubleshooting without changing project state.   |
 | [setup](workflows/setup/SKILL.md)               | Configure project settings, root instructions and artifact CI, or verify contributor readiness.                 |
 | [product](workflows/product/SKILL.md)           | Define product requirements and map approved requirements, journeys and quality goals to demonstrable features. |
 | [architecture](workflows/architecture/SKILL.md) | Design the shared architecture, engineering conventions and verification strategy for the approved product.     |
