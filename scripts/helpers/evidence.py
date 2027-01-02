@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, Protocol
 from urllib.parse import quote
 
 from .core import (
@@ -38,8 +39,49 @@ from .tracking import Tracker, confirm, parse_remote_metadata, verify_dependenci
 from .yaml_io import load
 
 
+class _GitHubReader(Protocol):
+    root: Path
+    repo: str
+
+    def api(self, path: str = "") -> Any: ...
+    def check(self) -> Record: ...
+    def comments(self, key: str) -> list[Record]: ...
+
+
+class _CachedGitHub:
+    """Per-assessment read-only cache for repeated GitHub GET calls."""
+
+    def __init__(self, inner: _GitHubReader) -> None:
+        self._inner = inner
+        self.root = inner.root
+        self.repo = inner.repo
+        self._api: dict[str, Any] = {}
+        self._comments: dict[str, list[Record]] = {}
+        self._check: Record | None = None
+
+    def api(self, path: str = "") -> Any:
+        if path not in self._api:
+            self._api[path] = self._inner.api(path)
+        return self._api[path]
+
+    def comments(self, key: str) -> list[Record]:
+        if key not in self._comments:
+            self._comments[key] = self._inner.comments(key)
+        return self._comments[key]
+
+    def check(self) -> Record:
+        if self._check is None:
+            self._check = self._inner.check()
+        return self._check
+
+
+def _detail(prefix: str, report: Record) -> str:
+    reasons = "; ".join(str(b) for b in report.get("blockers", []))
+    return f"{prefix}: {reasons}" if reasons else prefix
+
+
 def verify_jobs(
-    github: GitHub, revision: str, names: list[str], *, conclusion: str = "success"
+    github: _GitHubReader, revision: str, names: list[str], *, conclusion: str = "success"
 ) -> None:
     if not names:
         return
@@ -93,12 +135,14 @@ def merged_record(root: Path, item: Record, revision: str) -> None:
         )
 
 
-def task_checks(github: GitHub, item: Record, head: str, commit: str) -> str:
+def task_checks(github: _GitHubReader, item: Record, head: str, commit: str | None) -> str:
     verification = mapping(item.get("verification"), "task verification")
     method = str(verification.get("method", ""))
     operations = strings(verification.get("checks"), "task checks", empty=method == "manual")
     if not operations:
         return method
+    if commit is None:
+        raise Invalid("Missing implementation revision")
     environment = load(git(github.root, "show", f"{head}:{ENVIRONMENT}").encode())
     configured = entries(environment, "operations")
     required: set[str] = set()
@@ -132,7 +176,7 @@ def native_repair(description: str) -> tuple[str, str] | None:
     return repair_reference({"references": refs})
 
 
-def verify_delivery(github: GitHub, merge: str, proof: Record, repaired: str | None) -> str:
+def verify_delivery(github: _GitHubReader, merge: str, proof: Record, repaired: str | None) -> str:
     post = strings(proof.get("post-checks"), "merged checks")
     if repaired:
         link = mapping(proof["repair"], "repair")
@@ -148,7 +192,9 @@ def verify_delivery(github: GitHub, merge: str, proof: Record, repaired: str | N
     return repaired or merge
 
 
-def publication(github: GitHub, item: Record, proof: Record, repaired: str | None = None) -> str:
+def publication(
+    github: _GitHubReader, item: Record, proof: Record, repaired: str | None = None
+) -> str:
     key = item["id"]
     head = match(SHA, proof.get("head"), "reviewed head")
     task = bool(re.fullmatch(TASK, key))
@@ -156,10 +202,15 @@ def publication(github: GitHub, item: Record, proof: Record, repaired: str | Non
     if task:
         if not proof.get("pr"):
             require(head == git(github.root, "rev-parse", "HEAD"), "Stale task candidate")
-        implementation = match(SHA, proof.get("commit"), "implementation revision")
-        ancestor(github.root, implementation, head)
-        message = git(github.root, "log", "-1", "--format=%B", implementation)
-        require(re.search(rf"\b{key}\b", message), "Implementation commit missing task ID")
+        verification = mapping(item.get("verification"), "task verification")
+        method = str(verification.get("method", ""))
+        checks = strings(verification.get("checks"), "task checks", empty=method == "manual")
+        implementation: str | None = None
+        if proof.get("commit") is not None or method != "manual" or checks:
+            implementation = match(SHA, proof.get("commit"), "implementation revision")
+            ancestor(github.root, implementation, head)
+            message = git(github.root, "log", "-1", "--format=%B", implementation)
+            require(re.search(rf"\b{key}\b", message), "Implementation commit missing task ID")
         method = task_checks(github, item, head, implementation)
         if not proof.get("pr") and method != "manual" and not proof.get("decision"):
             return head
@@ -229,6 +280,11 @@ class Assessment:
     _reports: dict[str, Record] = field(default_factory=dict)
     _deliveries: dict[str, str] = field(default_factory=dict)
     _pending: set[str] = field(default_factory=set)
+    _github_reader: _CachedGitHub | None = field(default=None, init=False)
+
+    def __post_init__(self) -> None:
+        if self.github is not None:
+            self._github_reader = _CachedGitHub(self.github)
 
     def _native(self, key: str, item: Record) -> Record:
         if self.records.mode == "local" or re.fullmatch(FEATURE, key):
@@ -314,7 +370,7 @@ class Assessment:
 
     def _complete(self, item: Record) -> None:
         key = item["id"]
-        if not self.github:
+        if not self._github_reader:
             raise Unavailable("GitHub evidence required")
         proof = mapping(self.proofs.get(key), "delivery evidence")
         if re.fullmatch(FEATURE, key):
@@ -351,9 +407,12 @@ class Assessment:
                         task_proof.get("pr", proof.get("pr")) == proof.get("pr"),
                         "Task PR mismatch",
                     )
-                require(self.assess(child)["verified"], "Child completion unverified")
+                child_report = self.assess(child)
+                require(
+                    child_report["verified"], _detail(f"Child {child} unverified", child_report)
+                )
         repaired = self._repair(key, proof["repair"]) if "repair" in proof else None
-        self._deliveries[key] = publication(self.github, item, proof, repaired)
+        self._deliveries[key] = publication(self._github_reader, item, proof, repaired)
 
     def _repair(self, original: str, value: object) -> str:
         link = mapping(value, "repair")
@@ -383,7 +442,8 @@ class Assessment:
                 native_repair(native["description"]) == (original, revision),
                 "Repair reference mismatch",
             )
-        require(self.assess(key)["verified"], "Repair completion unverified")
+        repair_report = self.assess(key)
+        require(repair_report["verified"], _detail(f"Repair {key} unverified", repair_report))
         return self._deliveries[key]
 
     def assess(self, key: str) -> Record:
@@ -404,9 +464,15 @@ class Assessment:
                 self._tasks(self.records.items[key.rsplit("-", 1)[0]])
             item = self._native(key, self.records.items[key])
             report["declared"] = item["status"]
-            unmet = [v for v in item["depends-on"] if not self.assess(v)["verified"]]
+            unmet: list[tuple[str, Record]] = []
+            for dep in item["depends-on"]:
+                dep_report = self.assess(dep)
+                if not dep_report["verified"]:
+                    unmet.append((dep, dep_report))
             report["ready"] = not unmet
-            gaps.extend("Unverified dependency " + v for v in unmet)
+            gaps.extend(
+                _detail("Unverified dependency " + v, dep_report) for v, dep_report in unmet
+            )
             if item["status"] == "done" and not unmet:
                 self._complete(item)
                 report["verified"] = True

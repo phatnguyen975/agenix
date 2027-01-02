@@ -22,7 +22,7 @@ Store shared phase decisions on the phase PR. Store ticket results and decisions
 
 When approved intermediate steps stay local on a shared phase branch without a draft PR, each checkpoint commit identifies the approved candidate. If a later session lacks that approval context, confirm the exact local revision with the human before building on it and record the combined decisions on the phase PR upon publication.
 
-- **Check results.** Record `revision`, `check`, `verdict` (`pass | fail | blocked`), `observed` outcome and optional `environment` and `references`; include browser, viewport and scenario for UI checks.
+- **Check results.** Record the tested commit SHA or tree hash as `revision`, `check`, `verdict` (`pass | fail | blocked`), `observed` outcome and optional `environment` and `references`; include browser, viewport and scenario for UI checks.
 - **Human decisions.** Record the reviewed `revision`, decision `outcome` covering scope, findings, accepted risks and pending actions, `confirmed-by`, ISO 8601 `confirmed-at` and durable `references`.
 - **Delivery trail.** Link reviewed content, implementation commits, PR head, tested integration and actual default-branch revision, preserving prior results and decisions as append-only history when a candidate changes.
 
@@ -47,7 +47,7 @@ Derive expected check names, decisions and mappings from approved inputs indepen
 
 | Evidence Scope         | JSON Fields for Each Keyed Item                                                                                                                                        |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Task                   | Full-SHA `head` and implementation `commit`, plus string `pr` for a published candidate and `decision` for manual acceptance.                                          |
+| Task                   | Full-SHA `head`, implementation `commit` (optional for `manual` tasks with `checks: []`), string `pr` for a published candidate and `decision` for manual acceptance.  |
 | Ticket or feature      | String `pr`, full-SHA `head` and tested `integration`, non-empty `checks` and `post-checks`, optional `integration-checks` and approved `decision`.                    |
 | Decision object        | PR comment string `id`, verified `author` and exact `body` naming both the item ID and reviewed `head`; confirm human authority before supplying it.                   |
 | Remote task plan       | On the parent ticket, provide approved `tasks` (each with native `key`) and the parent discussion `plan` comment (`id`, `author`, `body`) citing each task ID and URL. |

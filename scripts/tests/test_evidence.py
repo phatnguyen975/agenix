@@ -515,6 +515,22 @@ class EvidenceTests(RecordsCase):
         records.validate()
         result = Assessment(records, proofs, gh, tracker).assess("F001")
         self.assertTrue(result["verified"], result)
+        no_commit_proofs = {
+            **proofs,
+            "F001-T01-01": {"head": head, "pr": "12", "decision": decision},
+        }
+        gh.api.reset_mock()
+        result_no_commit = Assessment(records, no_commit_proofs, gh, tracker).assess("F001")
+        self.assertTrue(result_no_commit["verified"], result_no_commit)
+        pull_calls = [c for c in gh.api.call_args_list if c.args == ("pulls/12",)]
+        self.assertEqual(len(pull_calls), 1)
+        bad_proofs = {**no_commit_proofs, "F001-T01-01": {"head": head, "pr": "12"}}
+        failed_child = Assessment(records, bad_proofs, gh, tracker).assess("F001-T01")
+        self.assertFalse(failed_child["verified"])
+        self.assertTrue(
+            any("Child F001-T01-01 unverified:" in b for b in failed_child["blockers"]),
+            failed_child["blockers"],
+        )
 
     def test_remote_canceled_sibling_and_cancellation_proof(self) -> None:
         (self.root / TICKET_FILE).unlink()

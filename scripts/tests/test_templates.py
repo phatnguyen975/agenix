@@ -187,6 +187,7 @@ class TemplateTests(RecordsCase):
     def test_ci_artifacts_template(self) -> None:
         raw_text = (SETUP_ASSETS / "ci-artifacts.yml").read_text(encoding="utf8")
         workflow = yaml.safe_load(raw_text)
+        self.assertEqual(workflow["name"], "Artifacts CI")
         triggers = workflow.get("on", workflow.get(True))
         self.assertEqual(set(triggers), {"pull_request", "merge_group", "push"})
         self.assertEqual(triggers["push"]["branches"], ["<default-branch>"])

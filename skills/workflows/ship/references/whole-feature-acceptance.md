@@ -4,7 +4,7 @@
 
 Use this procedure only for the [last ticket](../SKILL.md#identify-the-last-ticket). Confirm every other required delivery has verified completion, counting a qualifying repair pair as one delivery. Hold acceptance if prior evidence is missing or the remaining deliveries leave a coverage gap.
 
-Read `docs/features/<feature-id>/feature.yaml`, `spec.md`, applicable contracts, data impact and UI prototype alongside the test strategy, verified operations and ticket evidence. Move an `in-progress` feature to `in-review` on the ticket branch when acceptance begins. For a repair, preserve the original record and failure evidence.
+Read `docs/features/<feature-id>/feature.yaml`, `spec.md`, applicable contracts, data impact and UI prototype alongside the test strategy, verified operations and ticket evidence. Move an `in-progress` feature to `in-review` in the ticket worktree when acceptance begins (without a separate status-only commit), leaving the final `feature.yaml` acceptance decision to `ship` even when a ticket task supplied manual browser evidence. For a repair, preserve the original record and failure evidence.
 
 ## Method
 
